@@ -28,7 +28,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado. É o único arquivo que se edita à mão** |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação.** Limpa, publica, embute, propaga a versão e recusa entregar algo errado |
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
-| `ferramentas/testa_sim.py` | o portão de comportamento: 25 verificações que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão de comportamento: 27 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
 | `ferramentas/testa_a11y.js` | nome acessível e alvo de toque, no Chromium de verdade |
@@ -1234,6 +1234,118 @@ tela de Informações e no README.
 O desenho sai do `ferramentas/oled/mascote.py`, que usa as cores do `icone.py` com os
 mesmos parâmetros. Os olhos têm o traço fino de propósito: ali as três cores não chegam a
 se sobrepor em branco e saem como dois pequenos arco-íris.
+
+### 1.0.28 — o VE no aparelho e o AFTER com alvo (30/11/2026)
+
+**O script mudou.** A 1.0.26 é a última que o Zen Studio compilou; a 1.0.27 e esta ainda
+não passaram por ele nem pelo aparelho.
+
+Duas correções, as duas achadas numa auditoria pedida pelo Daniel depois de testes dele
+no Cronus. Nenhuma das duas era coberta pelas 25 verificações que o portão tinha — o que é,
+por si, o terceiro achado. Agora são 27: cada correção trouxe a sua, e as duas foram
+provadas contra o script da 1.0.27, que reprova nas duas.
+
+#### O campo que existia e não tinha tela
+
+O Daniel relatou que os GAMA com `FISICO` ou `FISICO + DELTA` não ofereciam essas
+alternativas no Cronus. Estava certo, e o diagnóstico foi mais estreito do que parecia: o
+campo funciona de ponta a ponta — vive em `Get_Fin`, bits 4-7 (`SHIFT_VE`), o app o escreve
+no script via `Zeta_Fin`, o motor o lê em `Ve_Liga`, e a verificação 23 do portão prova o
+comportamento. O que não existia era a **linha na tela**: a `Mnu_Gama_Cfg` (MenuDin 103)
+tinha a contagem de campos fechada em 1/2/3/4 por tipo, nenhum deles o VE, e não havia
+nenhuma `const string` com a palavra FISICO em todo o arquivo. No aparelho a opção
+simplesmente não existia: não se via em que modo o gatilho estava, nem se mudava.
+
+O valor do app nunca foi destruído por isso — `Load_Wz_Gatilho` lê a palavra inteira e o
+`Commit_Wz_Gatilho` a devolve inteira, então editar o ALT/FIN no OLED preservava os bits
+do VE. Ele era invisível, não volátil.
+
+**A janela deslizante voltou.** Com o VE, o HOLD chegou a cinco campos (botão, tempo,
+APOS/ATE, ALT/FIN, VE) e cinco não cabem nas quatro linhas de 13 px que a v7 fixou em
+13/26/39/52 — essa tela já tinha abrido mão do rodapé para caber a quarta. A saída foi a
+mesma da v3z8, agora feita como as outras quatro telas de rolagem fazem: `Wz_ScrTop`, com
+janela de **quatro** linhas em vez de duas, porque aqui o passo é o denso.
+
+E a tela deixou de ser indexada por número de linha. Duas funções respondem tudo:
+
+| | |
+|---|---|
+| `Gc_Ultimo(t)` | quantas posições a tela tem, por tipo de gatilho |
+| `Gc_Campo(t, p)` | qual campo vive na posição `p` — 0 botão, 1 tempo, 2 APOS/ATE, 3 ALT/FIN, 4 VE |
+
+Separar "onde o cursor está" de "o que ele edita" é o que permite **uma** cadeia de
+`else if` válida para os cinco tipos. Indexar por linha foi a origem do ramo órfão da v7h
+(um `else` sem `if`, que só o compilador acusaria) e do B15 da v7j.
+
+O desenho virou `Print_Gama_Cfg_Row(t, p, y)`, e o tipo e a posição entram por
+**parâmetro**. Isso não é estilo: o `Print_Hphold_Tempo`, chamado ali dentro, usa `Work_C`
+de rascunho para os dígitos decimais, e guardar o tipo num `Work_` já apagou a linha
+seguinte desta tela duas vezes (v3zb e B15). Parâmetro nenhuma outra função alcança. Pelo
+mesmo motivo a navegação trocou `Work_C`/`Work_D` por `Gc_Tipo`/`Gc_Lim`/`Gc_Cp`, e o
+desenho usa um `Gc_Dcp` próprio — o `Update_OLED` roda no meio da navegação, e o LEFT e o
+RIGHT leem o campo deles depois disso.
+
+Três detalhes de layout, cada um pago por uma colisão real:
+
+1. O rótulo do MOD saiu de `x=78` para `x=72`. A seta de rolagem fica em `x=120` — o mesmo
+   lugar da lista de MODs —, e "MOD_07" começando em 78 termina justamente em 120.
+2. **Um só** indicador, no canto do cabeçalho, com `else if`. As quatro linhas de dados
+   vão até `x=124` (o FINALIZA, 8 caracteres em `x=68`) e não sobra onde pôr seta. Com
+   cinco campos e janela de quatro, as duas setas seriam mutuamente exclusivas de todo
+   jeito; o `else if` mantém a leitura certa se a tela um dia passar de cinco.
+3. A 103 entrou na lista de telas que o `Update_OLED` **ancora** em `Wz_ScrTop = 0` no
+   `Wz_Entrando`. Sem isso ela seria desenhada uma vez com o topo da tela anterior — o
+   sintoma 2 do v3z7, linhas em branco.
+
+O valor aparece como `VE: FISICO` ou `VE: +DELTA`. O nome é o do próprio código
+(`Ve_Liga`, `Msk_Ve`), e em `x=68` cabem 8 caracteres.
+
+#### O AFTER finalizava às cegas
+
+O segundo relato do Daniel, no MOD_07 do GTA VI ("Mirar arma", AFTER no R2 com 1 s): se o
+R2 fosse apertado com o MOD **desligado**, e o MOD passasse a ligado ainda dentro da janela
+de 1 s, ele era desligado no fim da contagem. A finalização pegava uma janela em andamento
+que não era dele.
+
+A causa, no `BTN_FN_FinalAfter_v3`: a função **armava, contava e desligava sem nunca
+perguntar se havia o que finalizar**. `Work_B = 1` no aperto, `After_Ms(...)` na soltura e
+`Inst_Ativa &= ~bit` no fim, os três incondicionais.
+
+Os dados do MOD_07 explicam por que ele foi o caso que apareceu: `fonte = ---`, AFTER
+marcado FINALIZA (então `Gatilho_Alterna_G` devolve 0 — só desliga) e quem o liga é o HOLD
+no TOUCH, que alterna. Uma janela aberta no vazio ficava de pé esperando a próxima subida.
+
+**Duas guardas, e as duas são necessárias:**
+
+| onde | o que faz |
+|---|---|
+| no aperto | só arma se `Inst_Ativa` tiver o bit — janela sem alvo não se abre |
+| na contagem | se o alvo cair antes do fim, a janela fecha sem efeito |
+
+A primeira sozinha não basta: MOD ativo no aperto, que cai e torna a subir dentro da
+janela, seria morto por uma contagem que já não se refere a ele.
+
+As duas valem **só em modo FINALIZA**. Em ALTERNA o gatilho é o único caminho para ligar,
+e exigir que já estivesse ligado o deixaria sem função nenhuma — foi a primeira coisa que
+a correção precisou separar.
+
+A renovação que o Daniel descreveu — a janela recomeça a cada chamada do agente — já
+existia e não mudou: o aperto cancela a contagem em curso e rearma.
+
+#### O que a auditoria mediu e não virou correção
+
+- **Alinhamento app ↔ scripts: 1 divergência em 140 MODs**, e ela está certa. O MOD_17 do
+  GTA VI tem o AFTER no TOUCH com `veAfter` marcado, e o bit não vai para o script: TOUCH
+  não está na lista de DESTINOS, logo nenhum MOD jamais escreve nele. O `veReal()` do app
+  e o `Ve_Liga()` do script recusam pela mesma regra (`b > 13`), e o app **já avisa** —
+  o aviso está na `alertas()` desde a 1.0.23, e foi conferido contra a biblioteca.
+- **Onde estão os bytes**, medido no GTA VI gerado: desenho do OLED 13,9%, menu/wizard
+  12,4%, dispatch de estado por MOD 7,6%, campos de bits 7,2%, motor 5,7%, **persistência
+  5,2%**, dispatch de SPVAR 3,2%, config do app 1,2%. A repetição por MOD é 35,7% do
+  arquivo: **~3.487 bytes de fonte, ~950 compilados, por MOD**.
+- **Slots de variável: 481 de 1024**, e 14 ints por MOD — não é parede. A parede, se o teto
+  de 20 MODs sair da EEPROM, é a **largura das máscaras**: um bit por MOD num int de 32,
+  seguro até 31.
 
 ### 1.0.27 — o BETA sem ALFA (17/11/2026)
 

@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.27">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.27">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.28">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.28">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.27" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.28" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.27";
+const string DS_VERSAO    = "D-Sig 1.0.28";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -286,6 +286,9 @@ const string FN_BLOQ     = "BLOK";
 const string GTL_MODO_L  = "MODO:";
 const string GTL_ALT     = "ALTERNA";
 const string GTL_FIN     = "FINALIZA";
+const string GTL_VE_L    = "VE:";
+const string GTL_VE_FIS  = "FISICO";
+const string GTL_VE_DLT  = "+DELTA";
 const string FN_ATIVO    = "*";
 const string NAV_FN      = "X_CONFIG LR_PAG";
 const string MOD_EXCL_L  = "MOD_EXCL:";
@@ -512,6 +515,10 @@ int Gv_V                 = 0;
 int Bt_Cat               = 0;
 int Bt_Max               = 0;
 int Bt_Campo             = 0;
+int Gc_Tipo              = 0;
+int Gc_Lim               = 0;
+int Gc_Cp                = 0;
+int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
 int Ve_On                = FALSE;
 int Msk_Ve               = 0;
@@ -1174,12 +1181,9 @@ function Mnu_Gama_Lista() {
 }
 function Mnu_Gama_Cfg() {
     set_val(PS5_OPTIONS, 0);
-    if(Wz_Entrando) { Wz_Entrando = FALSE; }
-    Work_C = Wz_Gatilho_Lista_Cur;
-    if(Work_C == 2)      Work_D = 3;
-    else if(Work_C == 3) Work_D = 2;
-    else if(Work_C == 4) Work_D = 0;
-    else                 Work_D = 1;
+    if(Wz_Entrando) { Wz_Entrando = FALSE; Wz_ScrTop = 0; }
+    Gc_Tipo = Wz_Gatilho_Lista_Cur;
+    Gc_Lim  = Gc_Ultimo(Gc_Tipo);
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
         Commit_Wz_Gatilho(WzSlot);
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
@@ -1190,34 +1194,45 @@ function Mnu_Gama_Cfg() {
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
         Update_OLED();
     }
-    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Work_D; Update_OLED(); }
-    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Work_D) Wz_SubCursor = 0; Update_OLED(); }
+    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_Gama(); Update_OLED(); }
+    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_Gama(); Update_OLED(); }
+    Gc_Cp = Gc_Campo(Gc_Tipo, Wz_SubCursor);
     if(event_press(PS5_LEFT)) {
-        if(Wz_SubCursor == 0) {
-            if(Work_C == 0)      { Wz_Gatilho_Duplo_Btn--;  if(Wz_Gatilho_Duplo_Btn < 0)  Wz_Gatilho_Duplo_Btn = 16; }
-            else if(Work_C == 1) { Wz_Gatilho_Final_Btn--;  if(Wz_Gatilho_Final_Btn < 0)  Wz_Gatilho_Final_Btn = 16; }
-            else if(Work_C == 2) { Wz_Gatilho_Hphold_Btn--; if(Wz_Gatilho_Hphold_Btn < 0) Wz_Gatilho_Hphold_Btn = 16; }
-            else if(Work_C == 4) { Wz_Blok--; if(Wz_Blok < 0) Wz_Blok = 16; }
-            else                 { Wz_Gatilho_FA_Btn--;     if(Wz_Gatilho_FA_Btn < 0)     Wz_Gatilho_FA_Btn = 16; }
-        } else if(Wz_SubCursor == Work_D && Work_C != 4) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Work_C));
-        } else if(Wz_SubCursor == 1 && Work_C == 2) { Wz_Gatilho_Hphold_Tempo--; if(Wz_Gatilho_Hphold_Tempo < 0) Wz_Gatilho_Hphold_Tempo = 62; }
-        else if(Wz_SubCursor == 2 && Work_C == 2)   { Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo; }
-        else if(Wz_SubCursor == 1 && Work_C == 3)   { Wz_Gatilho_FA_Tempo--; if(Wz_Gatilho_FA_Tempo < 0) Wz_Gatilho_FA_Tempo = 7; }
+        if(Gc_Cp == 0) {
+            if(Gc_Tipo == 0)      { Wz_Gatilho_Duplo_Btn--;  if(Wz_Gatilho_Duplo_Btn < 0)  Wz_Gatilho_Duplo_Btn = 16; }
+            else if(Gc_Tipo == 1) { Wz_Gatilho_Final_Btn--;  if(Wz_Gatilho_Final_Btn < 0)  Wz_Gatilho_Final_Btn = 16; }
+            else if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Btn--; if(Wz_Gatilho_Hphold_Btn < 0) Wz_Gatilho_Hphold_Btn = 16; }
+            else if(Gc_Tipo == 4) { Wz_Blok--; if(Wz_Blok < 0) Wz_Blok = 16; }
+            else                  { Wz_Gatilho_FA_Btn--;     if(Wz_Gatilho_FA_Btn < 0)     Wz_Gatilho_FA_Btn = 16; }
+        } else if(Gc_Cp == 1) {
+            if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Tempo--; if(Wz_Gatilho_Hphold_Tempo < 0) Wz_Gatilho_Hphold_Tempo = 62; }
+            else             { Wz_Gatilho_FA_Tempo--;     if(Wz_Gatilho_FA_Tempo < 0)     Wz_Gatilho_FA_Tempo = 7; }
+        } else if(Gc_Cp == 2) {
+            Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
+        } else if(Gc_Cp == 3) {
+            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+        } else if(Gc_Cp == 4) {
+            Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
+        }
         Update_OLED();
     }
     if(event_press(PS5_RIGHT)) {
-        if(Wz_SubCursor == 0) {
-            if(Work_C == 0)      { Wz_Gatilho_Duplo_Btn++;  if(Wz_Gatilho_Duplo_Btn > 16)  Wz_Gatilho_Duplo_Btn = 0; }
-            else if(Work_C == 1) { Wz_Gatilho_Final_Btn++;  if(Wz_Gatilho_Final_Btn > 16)  Wz_Gatilho_Final_Btn = 0; }
-            else if(Work_C == 2) { Wz_Gatilho_Hphold_Btn++; if(Wz_Gatilho_Hphold_Btn > 16) Wz_Gatilho_Hphold_Btn = 0; }
-            else if(Work_C == 4) { Wz_Blok++; if(Wz_Blok > 16) Wz_Blok = 0; }
-            else                 { Wz_Gatilho_FA_Btn++;     if(Wz_Gatilho_FA_Btn > 16)     Wz_Gatilho_FA_Btn = 0; }
-        } else if(Wz_SubCursor == Work_D && Work_C != 4) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Work_C));
-        } else if(Wz_SubCursor == 1 && Work_C == 2) { Wz_Gatilho_Hphold_Tempo++; if(Wz_Gatilho_Hphold_Tempo > 62) Wz_Gatilho_Hphold_Tempo = 0; }
-        else if(Wz_SubCursor == 2 && Work_C == 2)   { Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo; }
-        else if(Wz_SubCursor == 1 && Work_C == 3)   { Wz_Gatilho_FA_Tempo++; if(Wz_Gatilho_FA_Tempo > 7) Wz_Gatilho_FA_Tempo = 0; }
+        if(Gc_Cp == 0) {
+            if(Gc_Tipo == 0)      { Wz_Gatilho_Duplo_Btn++;  if(Wz_Gatilho_Duplo_Btn > 16)  Wz_Gatilho_Duplo_Btn = 0; }
+            else if(Gc_Tipo == 1) { Wz_Gatilho_Final_Btn++;  if(Wz_Gatilho_Final_Btn > 16)  Wz_Gatilho_Final_Btn = 0; }
+            else if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Btn++; if(Wz_Gatilho_Hphold_Btn > 16) Wz_Gatilho_Hphold_Btn = 0; }
+            else if(Gc_Tipo == 4) { Wz_Blok++; if(Wz_Blok > 16) Wz_Blok = 0; }
+            else                  { Wz_Gatilho_FA_Btn++;     if(Wz_Gatilho_FA_Btn > 16)     Wz_Gatilho_FA_Btn = 0; }
+        } else if(Gc_Cp == 1) {
+            if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Tempo++; if(Wz_Gatilho_Hphold_Tempo > 62) Wz_Gatilho_Hphold_Tempo = 0; }
+            else             { Wz_Gatilho_FA_Tempo++;     if(Wz_Gatilho_FA_Tempo > 7)     Wz_Gatilho_FA_Tempo = 0; }
+        } else if(Gc_Cp == 2) {
+            Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
+        } else if(Gc_Cp == 3) {
+            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+        } else if(Gc_Cp == 4) {
+            Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
+        }
         Update_OLED();
     }
 }
@@ -2223,18 +2238,23 @@ function BTN_FN_FinalAfter_v3(num) {
     Work_D = Work_E >> 1;
     if(Work_C) {
         Work_B = 1;
+        if(!Gatilho_Alterna_G(num, 3) && !((Inst_Ativa >> (num - 1)) & 1)) Work_B = 0;
         Work_D = 0;
     } else {
         if(Work_B && Work_D == 0) {
             Work_D = After_Ms(Get_FA_Tempo(num));
             Work_B = 0;
         } else if(Work_D > 0) {
-            Work_D = Work_D - get_rtime();
-            if(Work_D <= 0) {
-                if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
-                else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+            if(!Gatilho_Alterna_G(num, 3) && !((Inst_Ativa >> (num - 1)) & 1)) {
                 Work_D = 0;
+            } else {
+                Work_D = Work_D - get_rtime();
+                if(Work_D <= 0) {
+                    if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
+                    else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+                    if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+                    Work_D = 0;
+                }
             }
         }
     }
@@ -3469,6 +3489,24 @@ function Ajust_Scr_Btn() {
     if(Wz_SubCursor > Wz_ScrTop + 1) Wz_ScrTop = Wz_SubCursor - 1;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
+function Ajust_Scr_Gama() {
+    if(Wz_SubCursor < Wz_ScrTop) Wz_ScrTop = Wz_SubCursor;
+    if(Wz_SubCursor > Wz_ScrTop + 3) Wz_ScrTop = Wz_SubCursor - 3;
+    if(Wz_SubCursor == 0) Wz_ScrTop = 0;
+}
+function Gc_Ultimo(t) {
+    if(t == 4) return 0;
+    if(t == 2) return 4;
+    if(t == 3) return 3;
+    return 2;
+}
+function Gc_Campo(t, p) {
+    if(t == 4) return 0;
+    if(p == 0) return 0;
+    if(t == 2) return p;
+    if(t == 3) { if(p == 1) return 1; return p + 1; }
+    return p + 2;
+}
 function Ajust_Scroll_Up() {
     if(MenuCursor < ScrollTop) ScrollTop = MenuCursor;
     if(MenuCursor == 0) ScrollTop = 0;
@@ -4500,7 +4538,7 @@ function Update_OLED() {
         if(MenuDin == 104) Load_Wz_Tipo(WzSlot);
         if(MenuDin == 105) Load_Wz_Tipo(WzSlot);
         if(MenuDin == 106) Load_Wz_Mod(Wz_Mod_Tipo);
-        if(MenuDin == 101 || MenuDin == 105 || MenuDin == 106) Wz_ScrTop = 0;
+        if(MenuDin == 101 || MenuDin == 103 || MenuDin == 105 || MenuDin == 106) Wz_ScrTop = 0;
         if(MenuDin == 102) {
             Wz_ScrTop = 0;
             if(Wz_Gatilho_Lista_Cur > 1) Wz_ScrTop = Wz_Gatilho_Lista_Cur - 1;
@@ -4572,49 +4610,19 @@ function Update_OLED() {
         return;
     }
     if(MenuDin == 103) {
-        Work_C = Wz_Gatilho_Lista_Cur;
-        if(Work_C == 0) print(5, 2, 0, 1, GTL_DUPLO[0]);
-        if(Work_C == 1) print(5, 2, 0, 1, FN_FINAL[0]);
-        if(Work_C == 2) print(5, 2, 0, 1, GTL_HPHOLD[0]);
-        if(Work_C == 3) print(5, 2, 0, 1, FN_FINAFT[0]);
-        if(Work_C == 4) print(5, 2, 0, 1, FN_BLOQ[0]);
-        Print_Inst_Label(WzSlot, 78, 2);
+        if(Wz_Gatilho_Lista_Cur == 0) print(5, 2, 0, 1, GTL_DUPLO[0]);
+        if(Wz_Gatilho_Lista_Cur == 1) print(5, 2, 0, 1, FN_FINAL[0]);
+        if(Wz_Gatilho_Lista_Cur == 2) print(5, 2, 0, 1, GTL_HPHOLD[0]);
+        if(Wz_Gatilho_Lista_Cur == 3) print(5, 2, 0, 1, FN_FINAFT[0]);
+        if(Wz_Gatilho_Lista_Cur == 4) print(5, 2, 0, 1, FN_BLOQ[0]);
+        Print_Inst_Label(WzSlot, 72, 2);
         rect_oled(0, 11, 128, 1, 0, 1);
-        if(Wz_SubCursor == 0) print(2, 13, 0, 1, SCR_SEL[0]);
-        if(Work_C == 0) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Duplo_Btn);
-        if(Work_C == 1) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Final_Btn);
-        if(Work_C == 2) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Hphold_Btn);
-        if(Work_C == 3) Print_Gatilho_Btn(15, 13, Wz_Gatilho_FA_Btn);
-        if(Work_C == 4) Print_Gatilho_Btn(15, 13, Wz_Blok);
-        if(Work_C == 2) {
-            if(Wz_SubCursor == 1) print(2, 26, 0, 1, SCR_SEL[0]);
-            print(10, 26, 0, 1, GTL_TMP_LBL[0]);
-            Print_Hphold_Tempo(68, 26, Wz_Gatilho_Hphold_Tempo);
-        } else if(Work_C == 3) {
-            if(Wz_SubCursor == 1) print(2, 26, 0, 1, SCR_SEL[0]);
-            print(10, 26, 0, 1, FT_LBL[0]);
-            Print_After_Val(68, 26, Wz_Gatilho_FA_Tempo);
-        }
-        Work_C = Wz_Gatilho_Lista_Cur;
-        if(Work_C == 2)      Work_D = 3;
-        else if(Work_C == 3) Work_D = 2;
-        else if(Work_C == 4) Work_D = 0;
-        else                 Work_D = 1;
-        if(Work_C != 4) {
-            Work_E = 26;
-            if(Work_C == 2) Work_E = 52;
-            else if(Work_C == 3) Work_E = 39;
-            if(Wz_SubCursor == Work_D) print(2, Work_E, 0, 1, SCR_SEL[0]);
-            print(10, Work_E, 0, 1, GTL_MODO_L[0]);
-            if((Wz_Fin >> Gatilho_Idx(Work_C)) & 1) print(68, Work_E, 0, 1, GTL_FIN[0]);
-            else                                    print(68, Work_E, 0, 1, GTL_ALT[0]);
-        }
-        if(Work_C == 2) {
-            if(Wz_SubCursor == 2) print(2, 39, 0, 1, SCR_SEL[0]);
-            print(10, 39, 0, 1, HOLD_MD_L[0]);
-            if(Wz_Gatilho_Hold_Modo) print(68, 39, 0, 1, HOLD_MD_ATE[0]);
-            else                     print(68, 39, 0, 1, HOLD_MD_AP[0]);
-        }
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop,     13);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 1, 26);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 2, 39);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 3, 52);
+        if(Wz_ScrTop > 0) print(120, 2, 0, 1, SCR_UP[0]);
+        else if(Wz_ScrTop + 4 <= Gc_Ultimo(Wz_Gatilho_Lista_Cur)) print(120, 2, 0, 1, SCR_DN[0]);
         return;
     }
     if(MenuDin == 104) {
@@ -5004,6 +5012,39 @@ function Print_After_Val(x, y, idx) {
     if(idx == 5) print(x, y, 0, 1, AFT_5[0]);
     if(idx == 6) print(x, y, 0, 1, AFT_6[0]);
     if(idx == 7) print(x, y, 0, 1, AFT_7[0]);
+}
+function Print_Gama_Cfg_Row(t, p, y) {
+    if(p > Gc_Ultimo(t)) return;
+    if(Wz_SubCursor == p) print(2, y, 0, 1, SCR_SEL[0]);
+    Gc_Dcp = Gc_Campo(t, p);
+    if(Gc_Dcp == 0) {
+        if(t == 0)      Print_Gatilho_Btn(15, y, Wz_Gatilho_Duplo_Btn);
+        else if(t == 1) Print_Gatilho_Btn(15, y, Wz_Gatilho_Final_Btn);
+        else if(t == 2) Print_Gatilho_Btn(15, y, Wz_Gatilho_Hphold_Btn);
+        else if(t == 4) Print_Gatilho_Btn(15, y, Wz_Blok);
+        else            Print_Gatilho_Btn(15, y, Wz_Gatilho_FA_Btn);
+        return;
+    }
+    if(Gc_Dcp == 1) {
+        if(t == 2) { print(10, y, 0, 1, GTL_TMP_LBL[0]); Print_Hphold_Tempo(68, y, Wz_Gatilho_Hphold_Tempo); }
+        else       { print(10, y, 0, 1, FT_LBL[0]);      Print_After_Val(68, y, Wz_Gatilho_FA_Tempo); }
+        return;
+    }
+    if(Gc_Dcp == 2) {
+        print(10, y, 0, 1, HOLD_MD_L[0]);
+        if(Wz_Gatilho_Hold_Modo) print(68, y, 0, 1, HOLD_MD_ATE[0]);
+        else                     print(68, y, 0, 1, HOLD_MD_AP[0]);
+        return;
+    }
+    if(Gc_Dcp == 3) {
+        print(10, y, 0, 1, GTL_MODO_L[0]);
+        if((Wz_Fin >> Gatilho_Idx(t)) & 1) print(68, y, 0, 1, GTL_FIN[0]);
+        else                               print(68, y, 0, 1, GTL_ALT[0]);
+        return;
+    }
+    print(10, y, 0, 1, GTL_VE_L[0]);
+    if((Wz_Fin >> (SHIFT_VE + Gatilho_Idx(t))) & 1) print(68, y, 0, 1, GTL_VE_DLT[0]);
+    else                                            print(68, y, 0, 1, GTL_VE_FIS[0]);
 }
 function Print_Digito(x, y, d) {
     if(d == 0) print(x, y, 0, 1, TH_00[0]);
@@ -6365,7 +6406,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.27" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.28" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -6888,7 +6929,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.27" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.28" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

@@ -2,7 +2,7 @@
 * D-Sig 1.0 — Sistema Universal de Roteamento de Sinais
 * -----------------------------------------------------------------------------------
 * DISPOSITIVO : Cronus Zen + PlayStation 5 (DualSense)   |   GPC 32-bit
-* VERSAO      : script 1.0.27  |   LAYOUT DE BITS 6   |   app D-Sig (cache dsig-1.0.27)
+* VERSAO      : script 1.0.28  |   LAYOUT DE BITS 6   |   app D-Sig (cache dsig-1.0.28)
 *   Os tres numeros andam separados de proposito. O SCRIPT e a versao deste arquivo. O
 *   LAYOUT e a posicao dos campos dentro dos SPVARs, e so muda quando um campo muda de
 *   lugar ou tamanho — mudar o layout sem mudar o app junto e o unico jeito de este
@@ -28,6 +28,10 @@
 *             TOGGLE um toque
 *             HOLD   segurar, com tempo e modo APOS/ATE
 *             AFTER  conta um atraso depois de soltar
+*           Os quatro que ligam/desligam tem ainda MODO (ALTERNA/FINALIZA) e VE
+*           (FISICO / +DELTA): o gatilho le o botao fisico, ou o fisico MAIS o DELTA
+*           que outro MOD escreve nesse botao. O VE existe desde a 1.0.23 e so ganhou
+*           tela na 1.0.28 — antes era configuravel no app e invisivel no aparelho.
 *   DELTA   o TIPO da resposta e os 4 DESTINOS:
 *             DIRECT  o destino acompanha a fonte, proporcional
 *             STATIC  o destino trava; cai por gatilho ou MOD
@@ -227,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.27";
+const string DS_VERSAO    = "D-Sig 1.0.28";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -390,6 +394,14 @@ const string FN_BLOQ     = "BLOK";       // v6c
 const string GTL_MODO_L  = "MODO:";
 const string GTL_ALT     = "ALTERNA";
 const string GTL_FIN     = "FINALIZA";
+// 1.0.28: o campo que faltava na tela. A opcao existe desde a 1.0.23 (Ve_Liga, SHIFT_VE),
+// o app a escrevia no script e o motor a obedecia — mas o OLED nao a mostrava nem a
+// deixava mudar, entao no aparelho ela simplesmente nao existia. O nome e o do codigo: o
+// gatilho VE o botao fisico, ou o fisico MAIS o DELTA que outro MOD escreve nele.
+// Em x=68 cabem 8 caracteres (~7px cada, a tela acaba em 128) — ver a nota da v7i.
+const string GTL_VE_L    = "VE:";
+const string GTL_VE_FIS  = "FISICO";
+const string GTL_VE_DLT  = "+DELTA";
 const string FN_ATIVO    = "*";
 const string NAV_FN      = "X_CONFIG LR_PAG";
 // --- FONTE_1 — MODs ---
@@ -882,6 +894,16 @@ int Gv_V                 = 0;   // o valor do Gama_Val — dedicada, atravessa c
 int Bt_Cat               = 0;   // Mnu_Beta: a categoria do BETA em edicao (Beta_Cat)
 int Bt_Max               = 0;   // Mnu_Beta: o ultimo cursor da tela
 int Bt_Campo             = 0;   // Mnu_Beta: o campo sob o cursor (0 MULT 1 THR_IN 2 THR_OUT 3 DIR)
+// 1.0.28 — Mnu_Gama_Cfg. Pelo mesmo motivo das Bt_: o Update_OLED roda no meio da funcao
+// e reescreve as Work_. O bug B15 da v7j nasceu exatamente disso — o desenho usava o
+// Work_D que a navegacao havia calculado, e lia lixo de outra funcao.
+int Gc_Tipo              = 0;   // o gatilho sob o cursor da lista (0 2CLK 1 TOGGLE 2 HOLD 3 AFTER 4 BLOK)
+int Gc_Lim               = 0;   // a ULTIMA posicao de cursor desta tela, por tipo
+int Gc_Cp                = 0;   // o CAMPO sob o cursor (ver Gc_Campo)
+// Separada do Gc_Cp de proposito: o desenho roda DENTRO do Update_OLED, chamado no meio
+// da navegacao, e o LEFT e o RIGHT leem o Gc_Cp deles depois disso. Uma variavel so
+// faria a segunda leitura ver o que o desenho deixou.
+int Gc_Dcp               = 0;   // Print_Gama_Cfg_Row: o campo da linha em desenho
 // --- 1.0.23: O GATILHO QUE ENXERGA O DELTA ---------------------------------------------
 // Todo gatilho do GAMA le o botao FISICO. O Daniel configurou, no Tomb Raiden, um AFTER
 // no R2 para derrubar a mira depois do tiro — e o tiro e um MOD (toque no TOUCH -> R2 por
@@ -2046,15 +2068,21 @@ function Mnu_Gama_Lista() {
 }
     //------------------------------------------------------
     // WIZARD v3 — GATILHO+BTN_FN: CONFIG DO TIPO (MenuDin=103)
-    // Campos por tipo: BLOQ/DUPLO=só botão(0); HPHOLD=botão(0)+tempo(1);
-    // FINALIZA=botão(0)+relig(1); FINAL_AFTER=botão(0)+tempo(1)+relig(2).
     // Botão: 0=nenhum, 1-16=BTN_BIT+1 (mesmo esquema da FONTE única).
+    // 1.0.28: os campos deixaram de ser uma lista por tipo escrita aqui e passaram a sair
+    // de duas funcoes — Gc_Ultimo(t) diz quantas posicoes a tela tem, Gc_Campo(t, p) diz
+    // qual campo vive em cada posicao. A tela rola em janela de quatro linhas (Wz_ScrTop),
+    // e e por isso que o quinto campo do HOLD cabe sem mexer em altura nenhuma:
+    //   2CLK / TOGGLE  botao + ALT/FIN + VE
+    //   HOLD           botao + tempo + APOS/ATE + ALT/FIN + VE   (o unico que rola)
+    //   AFTER          botao + tempo + ALT/FIN + VE
+    //   BLOK           botao                                      (nao liga nem desliga)
     //------------------------------------------------------
 
 // --- MenuDin = 103 — GAMA — config do gatilho sob o cursor ---
 function Mnu_Gama_Cfg() {
     set_val(PS5_OPTIONS, 0);
-    if(Wz_Entrando) { Wz_Entrando = FALSE; }
+    if(Wz_Entrando) { Wz_Entrando = FALSE; Wz_ScrTop = 0; }
     // v3zb: sem os campos de RELIG, os tipos encolheram — e o HOLD voltou a
     // caber nas 3 linhas da tela, dispensando a janela deslizante da v3z8.
     // v6c: 0=2CLK 1=TOGGLE 2=HOLD 3=AFTER 4=BLOK (o BLOK entra no FIM, nao no
@@ -2062,11 +2090,14 @@ function Mnu_Gama_Cfg() {
     // que a pessoa encontra ao abrir a tela.)
     // v7: todo GAMA que liga/desliga ganhou o campo ALT/FIN, entao cada tela tem
     // uma linha a mais. O BLOK (4) segue com uma so — ele nao liga nem desliga.
-    Work_C = Wz_Gatilho_Lista_Cur;
-    if(Work_C == 2)      Work_D = 3;   // HOLD: botao + tempo + APOS/ATE + ALT/FIN
-    else if(Work_C == 3) Work_D = 2;   // AFTER: botao + tempo + ALT/FIN
-    else if(Work_C == 4) Work_D = 0;   // BLOK: so botao
-    else                 Work_D = 1;   // 2CLK / TOGGLE: botao + ALT/FIN
+    // 1.0.28: o VE acrescentou OUTRO campo, e o HOLD chegou a cinco — um a mais do que
+    // as quatro linhas de 13px que cabem acima do rodape. A janela deslizante da v3z8
+    // voltou, agora por Wz_ScrTop (as outras quatro telas de rolagem ja usam essa
+    // global) e com QUATRO linhas em vez de duas, porque aqui o passo e o denso.
+    // As Work_ sairam: o Update_OLED chamado no meio desta funcao as reescreve, e foi
+    // disso que nasceu o B15 da v7j. Agora sao Gc_Tipo / Gc_Lim / Gc_Cp.
+    Gc_Tipo = Wz_Gatilho_Lista_Cur;
+    Gc_Lim  = Gc_Ultimo(Gc_Tipo);
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
         Commit_Wz_Gatilho(WzSlot);
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
@@ -2077,39 +2108,47 @@ function Mnu_Gama_Cfg() {
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
         Update_OLED();
     }
-    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Work_D; Update_OLED(); }
-    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Work_D) Wz_SubCursor = 0; Update_OLED(); }
+    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_Gama(); Update_OLED(); }
+    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_Gama(); Update_OLED(); }
+    // O campo sob o cursor, e nao a linha: e o que mantem uma cadeia de else-if so,
+    // valida para os cinco tipos. A v7h quebrou justamente por indexar por linha.
+    Gc_Cp = Gc_Campo(Gc_Tipo, Wz_SubCursor);
     if(event_press(PS5_LEFT)) {
-        if(Wz_SubCursor == 0) {
-            if(Work_C == 0)      { Wz_Gatilho_Duplo_Btn--;  if(Wz_Gatilho_Duplo_Btn < 0)  Wz_Gatilho_Duplo_Btn = 16; }
-            else if(Work_C == 1) { Wz_Gatilho_Final_Btn--;  if(Wz_Gatilho_Final_Btn < 0)  Wz_Gatilho_Final_Btn = 16; }
-            else if(Work_C == 2) { Wz_Gatilho_Hphold_Btn--; if(Wz_Gatilho_Hphold_Btn < 0) Wz_Gatilho_Hphold_Btn = 16; }
-            else if(Work_C == 4) { Wz_Blok--; if(Wz_Blok < 0) Wz_Blok = 16; }
-            else                 { Wz_Gatilho_FA_Btn--;     if(Wz_Gatilho_FA_Btn < 0)     Wz_Gatilho_FA_Btn = 16; }
-        // v7h CORRIGIDO: na v7 este bloco do ALT/FIN foi inserido NO MEIO da cadeia
-        // de else-if acima, e o ramo do AFTER ficou orfao dentro dele — um "else"
-        // sem "if" que o ZenStudio rejeita. O contador de chaves nao pegou porque
-        // as chaves continuavam balanceadas; so o compilador acusaria.
-        } else if(Wz_SubCursor == Work_D && Work_C != 4) {
-            // a ULTIMA linha de cada gatilho e o ALT/FIN
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Work_C));
-        } else if(Wz_SubCursor == 1 && Work_C == 2) { Wz_Gatilho_Hphold_Tempo--; if(Wz_Gatilho_Hphold_Tempo < 0) Wz_Gatilho_Hphold_Tempo = 62; }
-        else if(Wz_SubCursor == 2 && Work_C == 2)   { Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo; }
-        else if(Wz_SubCursor == 1 && Work_C == 3)   { Wz_Gatilho_FA_Tempo--; if(Wz_Gatilho_FA_Tempo < 0) Wz_Gatilho_FA_Tempo = 7; }
+        if(Gc_Cp == 0) {
+            if(Gc_Tipo == 0)      { Wz_Gatilho_Duplo_Btn--;  if(Wz_Gatilho_Duplo_Btn < 0)  Wz_Gatilho_Duplo_Btn = 16; }
+            else if(Gc_Tipo == 1) { Wz_Gatilho_Final_Btn--;  if(Wz_Gatilho_Final_Btn < 0)  Wz_Gatilho_Final_Btn = 16; }
+            else if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Btn--; if(Wz_Gatilho_Hphold_Btn < 0) Wz_Gatilho_Hphold_Btn = 16; }
+            else if(Gc_Tipo == 4) { Wz_Blok--; if(Wz_Blok < 0) Wz_Blok = 16; }
+            else                  { Wz_Gatilho_FA_Btn--;     if(Wz_Gatilho_FA_Btn < 0)     Wz_Gatilho_FA_Btn = 16; }
+        } else if(Gc_Cp == 1) {
+            if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Tempo--; if(Wz_Gatilho_Hphold_Tempo < 0) Wz_Gatilho_Hphold_Tempo = 62; }
+            else             { Wz_Gatilho_FA_Tempo--;     if(Wz_Gatilho_FA_Tempo < 0)     Wz_Gatilho_FA_Tempo = 7; }
+        } else if(Gc_Cp == 2) {
+            Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
+        } else if(Gc_Cp == 3) {
+            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+        } else if(Gc_Cp == 4) {
+            Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
+        }
         Update_OLED();
     }
     if(event_press(PS5_RIGHT)) {
-        if(Wz_SubCursor == 0) {
-            if(Work_C == 0)      { Wz_Gatilho_Duplo_Btn++;  if(Wz_Gatilho_Duplo_Btn > 16)  Wz_Gatilho_Duplo_Btn = 0; }
-            else if(Work_C == 1) { Wz_Gatilho_Final_Btn++;  if(Wz_Gatilho_Final_Btn > 16)  Wz_Gatilho_Final_Btn = 0; }
-            else if(Work_C == 2) { Wz_Gatilho_Hphold_Btn++; if(Wz_Gatilho_Hphold_Btn > 16) Wz_Gatilho_Hphold_Btn = 0; }
-            else if(Work_C == 4) { Wz_Blok++; if(Wz_Blok > 16) Wz_Blok = 0; }
-            else                 { Wz_Gatilho_FA_Btn++;     if(Wz_Gatilho_FA_Btn > 16)     Wz_Gatilho_FA_Btn = 0; }
-        } else if(Wz_SubCursor == Work_D && Work_C != 4) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Work_C));
-        } else if(Wz_SubCursor == 1 && Work_C == 2) { Wz_Gatilho_Hphold_Tempo++; if(Wz_Gatilho_Hphold_Tempo > 62) Wz_Gatilho_Hphold_Tempo = 0; }
-        else if(Wz_SubCursor == 2 && Work_C == 2)   { Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo; }
-        else if(Wz_SubCursor == 1 && Work_C == 3)   { Wz_Gatilho_FA_Tempo++; if(Wz_Gatilho_FA_Tempo > 7) Wz_Gatilho_FA_Tempo = 0; }
+        if(Gc_Cp == 0) {
+            if(Gc_Tipo == 0)      { Wz_Gatilho_Duplo_Btn++;  if(Wz_Gatilho_Duplo_Btn > 16)  Wz_Gatilho_Duplo_Btn = 0; }
+            else if(Gc_Tipo == 1) { Wz_Gatilho_Final_Btn++;  if(Wz_Gatilho_Final_Btn > 16)  Wz_Gatilho_Final_Btn = 0; }
+            else if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Btn++; if(Wz_Gatilho_Hphold_Btn > 16) Wz_Gatilho_Hphold_Btn = 0; }
+            else if(Gc_Tipo == 4) { Wz_Blok++; if(Wz_Blok > 16) Wz_Blok = 0; }
+            else                  { Wz_Gatilho_FA_Btn++;     if(Wz_Gatilho_FA_Btn > 16)     Wz_Gatilho_FA_Btn = 0; }
+        } else if(Gc_Cp == 1) {
+            if(Gc_Tipo == 2) { Wz_Gatilho_Hphold_Tempo++; if(Wz_Gatilho_Hphold_Tempo > 62) Wz_Gatilho_Hphold_Tempo = 0; }
+            else             { Wz_Gatilho_FA_Tempo++;     if(Wz_Gatilho_FA_Tempo > 7)     Wz_Gatilho_FA_Tempo = 0; }
+        } else if(Gc_Cp == 2) {
+            Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
+        } else if(Gc_Cp == 3) {
+            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+        } else if(Gc_Cp == 4) {
+            Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
+        }
         Update_OLED();
     }
 }
@@ -3414,7 +3453,16 @@ function BTN_FN_FinalAfter_v3(num) {
     Work_B = Work_E & 1;
     Work_D = Work_E >> 1;
     if(Work_C) {
+        // 1.0.28 A JANELA PRECISA DE ALVO. O AFTER armava, contava e desligava sem nunca
+        // perguntar se havia o que finalizar. Em modo FINALIZA isso produzia o sintoma que
+        // o Daniel achou no MOD_07 do GTA VI (AFTER no R2, 1 s): apertar o R2 com o MOD
+        // DESLIGADO abria uma janela sem alvo, e o MOD que subisse dentro dela — por outro
+        // gatilho, o HOLD no TOUCH — morria no fim da contagem. Finalizar e para o que
+        // esta ativo; uma janela aberta no vazio nao pode matar a proxima subida.
+        // Em modo ALTERNA a guarda NAO se aplica: ali o gatilho e o unico caminho para
+        // LIGAR, e exigir que ja estivesse ligado o deixaria sem funcao nenhuma.
         Work_B = 1;
+        if(!Gatilho_Alterna_G(num, 3) && !((Inst_Ativa >> (num - 1)) & 1)) Work_B = 0;
         Work_D = 0;
     } else {
         if(Work_B && Work_D == 0) {
@@ -3424,12 +3472,21 @@ function BTN_FN_FinalAfter_v3(num) {
             Work_D = After_Ms(Get_FA_Tempo(num));   // v5: tabela propria, persistente
             Work_B = 0;
         } else if(Work_D > 0) {
-            Work_D = Work_D - get_rtime();
-            if(Work_D <= 0) {
-                if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
-                else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+            // 1.0.28 A JANELA ACOMPANHA O ALVO. A guarda de cima sozinha nao basta: MOD
+            // ativo no aperto, que cai e torna a subir ainda dentro da janela, seria morto
+            // por uma contagem que ja nao se refere a ele. Caindo o alvo, a janela fecha
+            // sem efeito — e o proximo aperto do R2 abre outra, que e a renovacao por
+            // chamada do agente que o comportamento sempre teve.
+            if(!Gatilho_Alterna_G(num, 3) && !((Inst_Ativa >> (num - 1)) & 1)) {
                 Work_D = 0;
+            } else {
+                Work_D = Work_D - get_rtime();
+                if(Work_D <= 0) {
+                    if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
+                    else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+                    if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+                    Work_D = 0;
+                }
             }
         }
     }
@@ -5258,6 +5315,39 @@ function Ajust_Scr_Btn() {
     if(Wz_SubCursor > Wz_ScrTop + 1) Wz_ScrTop = Wz_SubCursor - 1;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
+// 1.0.28 — a janela da tela do GAMA (MenuDin 103). Quatro linhas visiveis, nao duas: as
+// outras telas rolam LISTAS (itens iguais, 20px entre eles); esta rola CAMPOS, no passo
+// denso de 13px que ja cabia quatro. So o HOLD passa de quatro, e rola exatamente um.
+function Ajust_Scr_Gama() {
+    if(Wz_SubCursor < Wz_ScrTop) Wz_ScrTop = Wz_SubCursor;
+    if(Wz_SubCursor > Wz_ScrTop + 3) Wz_ScrTop = Wz_SubCursor - 3;
+    if(Wz_SubCursor == 0) Wz_ScrTop = 0;
+}
+// A ULTIMA posicao de cursor da tela do GAMA, por tipo de gatilho. O VE (1.0.28)
+// acrescentou um campo a todo gatilho que liga/desliga; o BLOK segue com o botao so,
+// porque ele nao liga nem desliga nada.
+//   2CLK / TOGGLE  botao + ALT/FIN + VE              -> 2
+//   HOLD           botao + tempo + APOS/ATE + ALT/FIN + VE -> 4  (o unico que rola)
+//   AFTER          botao + tempo + ALT/FIN + VE       -> 3
+//   BLOK           botao                              -> 0
+function Gc_Ultimo(t) {
+    if(t == 4) return 0;
+    if(t == 2) return 4;
+    if(t == 3) return 3;
+    return 2;
+}
+// A POSICAO do cursor -> o CAMPO que vive nela. Os tipos tem conjuntos diferentes de
+// campos, e separar "onde o cursor esta" de "o que ele edita" e o que impede a cadeia de
+// else-if de voltar a ser indexada por numero de linha — que foi a origem do bug da v7h
+// (ramo orfao) e do B15 da v7j.
+//   0 botao   1 tempo   2 APOS/ATE   3 ALT/FIN   4 VE
+function Gc_Campo(t, p) {
+    if(t == 4) return 0;                             // BLOK: so o botao
+    if(p == 0) return 0;                             // todos comecam no botao
+    if(t == 2) return p;                             // HOLD: as posicoes batem com os campos
+    if(t == 3) { if(p == 1) return 1; return p + 1; }  // AFTER: nao tem APOS/ATE
+    return p + 2;                                    // 2CLK / TOGGLE: nem tempo nem APOS/ATE
+}
 // Ajusta ScrollTop quando cursor sobe
 function Ajust_Scroll_Up() {
     // Caso normal: cursor saiu pela parte de cima da janela
@@ -6675,7 +6765,11 @@ function Update_OLED() {
         // 102 e a excecao: o cursor dela (Wz_Gatilho_Lista_Cur) PERSISTE entre entradas,
         // entao o topo tem de ser reancorado nele, nao zerado — senao o cursor sairia da
         // janela de 2 linhas ao reentrar com a lista rolada.
-        if(MenuDin == 101 || MenuDin == 105 || MenuDin == 106) Wz_ScrTop = 0;
+        // 1.0.28: a 103 entra na lista. Ela passou a rolar (o VE deu cinco campos ao
+        // HOLD) e entra sempre com Wz_SubCursor=0, vindo do X da 102 — entao o topo e 0.
+        // Sem ancorar aqui ela seria desenhada uma vez com o Wz_ScrTop da tela anterior,
+        // que e exatamente o sintoma 2 descrito acima: linhas em branco.
+        if(MenuDin == 101 || MenuDin == 103 || MenuDin == 105 || MenuDin == 106) Wz_ScrTop = 0;
         if(MenuDin == 102) {
             Wz_ScrTop = 0;
             if(Wz_Gatilho_Lista_Cur > 1) Wz_ScrTop = Wz_Gatilho_Lista_Cur - 1;
@@ -6773,87 +6867,41 @@ function Update_OLED() {
     // GATILHO+BTN_FN v3 — CONFIG DO TIPO (MenuDin=103) — sem rolagem, máx 3 campos
     //----------------------------------------------------------
     if(MenuDin == 103) {
-        Work_C = Wz_Gatilho_Lista_Cur;
-        if(Work_C == 0) print(5, 2, 0, 1, GTL_DUPLO[0]);
-        if(Work_C == 1) print(5, 2, 0, 1, FN_FINAL[0]);
-        if(Work_C == 2) print(5, 2, 0, 1, GTL_HPHOLD[0]);
-        if(Work_C == 3) print(5, 2, 0, 1, FN_FINAFT[0]);
-        if(Work_C == 4) print(5, 2, 0, 1, FN_BLOQ[0]);
-        Print_Inst_Label(WzSlot, 78, 2);
+        // 1.0.28: o cabecalho le Wz_Gatilho_Lista_Cur direto. Nao ha mais Work_C aqui
+        // para o Print_Hphold_Tempo sujar — ver a nota do Print_Gama_Cfg_Row.
+        if(Wz_Gatilho_Lista_Cur == 0) print(5, 2, 0, 1, GTL_DUPLO[0]);
+        if(Wz_Gatilho_Lista_Cur == 1) print(5, 2, 0, 1, FN_FINAL[0]);
+        if(Wz_Gatilho_Lista_Cur == 2) print(5, 2, 0, 1, GTL_HPHOLD[0]);
+        if(Wz_Gatilho_Lista_Cur == 3) print(5, 2, 0, 1, FN_FINAFT[0]);
+        if(Wz_Gatilho_Lista_Cur == 4) print(5, 2, 0, 1, FN_BLOQ[0]);
+        // 1.0.28: o rotulo do MOD saiu de x=78 para x=72. A seta de rolagem desta tela
+        // fica em x=120 — o mesmo lugar da lista de MODs —, e "MOD_07" comecando em 78
+        // termina justamente em 120 (~7px por caractere): os dois se encostavam. Em 72
+        // acaba em 114 e a coluna da seta fica livre.
+        Print_Inst_Label(WzSlot, 72, 2);
         rect_oled(0, 11, 128, 1, 0, 1);
         // v7: linhas em 13/26/39/52 (eram 13/27/41). O ALT/FIN levou o HOLD a quatro
         // linhas, e a quarta so cabe sem o rodape.
         // v3zk: linhas em 13/27/41 (eram 13/32/46). Com o FOOTER_Y descido para 52, a
         // terceira linha ia ate ~56 e aparecia cortada pela metade — foi o que o Daniel
-        // viu na tela do HOLD, unico tipo que usa as tres. Vao de 14px entre elas: aperta
-        // um pouco em relacao aos 19px de antes, mas cabe inteiro acima do rodape.
-        // v3z8: o HOLD agora tem 4 campos (botao/tempo/MODO/RELIG) e a tela so cabe 3
-        // linhas. Janela deslizante derivada do proprio cursor — sem variavel de estado
-        // nova: com o cursor ate 2 mostra os campos 0-2; no campo 3 desliza para 1-3.
-        // Print_Hold_Campo faz o desenho de um campo numa altura; os demais tipos de
-        // gatilho seguem com o layout fixo de antes, intocados.
-        if(Wz_SubCursor == 0) print(2, 13, 0, 1, SCR_SEL[0]);
-        if(Work_C == 0) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Duplo_Btn);
-        if(Work_C == 1) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Final_Btn);
-        if(Work_C == 2) Print_Gatilho_Btn(15, 13, Wz_Gatilho_Hphold_Btn);
-        if(Work_C == 3) Print_Gatilho_Btn(15, 13, Wz_Gatilho_FA_Btn);
-        if(Work_C == 4) Print_Gatilho_Btn(15, 13, Wz_Blok);
-        // Linha 1: tempo (HOLD/FINAL_AFTER) ou RELIG (FINALIZA/2CLK) — cadeia else-if única
-        if(Work_C == 2) {
-            if(Wz_SubCursor == 1) print(2, 26, 0, 1, SCR_SEL[0]);
-            print(10, 26, 0, 1, GTL_TMP_LBL[0]);
-            Print_Hphold_Tempo(68, 26, Wz_Gatilho_Hphold_Tempo);
-        } else if(Work_C == 3) {
-            if(Wz_SubCursor == 1) print(2, 26, 0, 1, SCR_SEL[0]);
-            print(10, 26, 0, 1, FT_LBL[0]);
-            Print_After_Val(68, 26, Wz_Gatilho_FA_Tempo);
-        }
-        // Linha 2: RELIG (FINAL_AFTER e HOLD) — cadeia else-if única
-        // CORRIGIDO: Print_Hphold_Tempo (chamada na Linha 1 acima) usa Work_C como rascunho
-        // interno pros dígitos decimais — suja o Work_C que guardava Wz_Gatilho_Lista_Cur.
-        // Por isso a Linha 2 inteira (cursor incluso) sumia especificamente pra HOLD: a
-        // checagem "if(Work_C==3)" falhava porque Work_C já não valia mais 3 nesse ponto.
-        // Reatribuir aqui garante o valor fresco, independente do que rodou antes.
-        // v3zb: linha 3 agora e o MODO do HOLD (era o RELIG). Reatribuir Work_C aqui
-        // continua obrigatorio: Print_Hphold_Tempo, chamada na linha acima, usa Work_C
-        // como rascunho dos digitos decimais.
-        Work_C = Wz_Gatilho_Lista_Cur;
-        // v7j CORRIGIDO (bug B15). Work_D e calculado no bloco de NAVEGACAO, nunca aqui.
-        // O desenho usava o lixo que sobrou de outra funcao, entao "Wz_SubCursor == Work_D"
-        // comparava com um valor qualquer: o cursor do ALT/FIN aparecia junto com o do
-        // botao e sumia quando devia aparecer. Recalcular aqui e obrigatorio, pelo mesmo
-        // motivo que Work_C ja era reatribuido logo acima.
-        if(Work_C == 2)      Work_D = 3;   // HOLD:  botao + tempo + APOS/ATE + ALT/FIN
-        else if(Work_C == 3) Work_D = 2;   // AFTER: botao + tempo + ALT/FIN
-        else if(Work_C == 4) Work_D = 0;   // BLOK:  so botao
-        else                 Work_D = 1;   // 2CLK / TOGGLE: botao + ALT/FIN
-        // linha do ALT/FIN — sempre a ULTIMA de cada gatilho que liga/desliga.
-        if(Work_C != 4) {
-            // v7: com o ALT/FIN a tela do HOLD passou a ter QUATRO linhas. Em 13/27/41
-            // a quarta cairia em 55 e seria cortada pelo rodape (52), o mesmo problema
-            // que ja tivemos. As linhas foram para 13/26/39/52 e esta tela deixou de
-            // desenhar o rodape — como a de destino, que tambem tem quatro.
-            Work_E = 26;
-            if(Work_C == 2) Work_E = 52;
-            else if(Work_C == 3) Work_E = 39;
-            if(Wz_SubCursor == Work_D) print(2, Work_E, 0, 1, SCR_SEL[0]);
-            print(10, Work_E, 0, 1, GTL_MODO_L[0]);
-            // v7i: em x=75 o FINALIZA (8 chars) terminava em 131 e o "A" saia da tela.
-            // Todos os valores desta tela foram para x=68, para ficarem alinhados entre si.
-            if((Wz_Fin >> Gatilho_Idx(Work_C)) & 1) print(68, Work_E, 0, 1, GTL_FIN[0]);
-            else                                    print(68, Work_E, 0, 1, GTL_ALT[0]);
-        }
-        if(Work_C == 2) {
-            // v7i: rotulo e valor estavam em y=41 e o cursor em y=39 — a linha do
-            // APOS/ATE ficava deslocada das outras (13/26/39/52) e o cursor parecia
-            // apontar para o lugar errado. Tudo alinhado em 39.
-            if(Wz_SubCursor == 2) print(2, 39, 0, 1, SCR_SEL[0]);
-            print(10, 39, 0, 1, HOLD_MD_L[0]);
-            if(Wz_Gatilho_Hold_Modo) print(68, 39, 0, 1, HOLD_MD_ATE[0]);
-            else                     print(68, 39, 0, 1, HOLD_MD_AP[0]);
-        }
-        // v7: sem rodape — com quatro linhas nao ha espaco, e as instrucoes sao as
-        // mesmas de todas as outras telas.
+        // viu na tela do HOLD, unico tipo que usa as tres.
+        // 1.0.28 A JANELA DESLIZANTE VOLTOU, e agora e a unica regra de layout desta
+        // tela. O VE deu um quinto campo ao HOLD, e cinco nao cabem em quatro linhas.
+        // A geometria da v7 fica igual — 13/26/39/52, sem rodape —, so que alimentada
+        // por Wz_ScrTop em vez de uma cadeia de alturas por tipo. Com isso o proximo
+        // campo que alguem acrescentar nao volta a mexer no desenho.
+        // O tipo e a posicao vao por PARAMETRO: e o que imuniza o desenho contra o
+        // Print_Hphold_Tempo, que usa Work_C de rascunho para os digitos decimais e ja
+        // apagou a linha seguinte desta tela duas vezes (v3zb e o B15 da v7j).
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop,     13);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 1, 26);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 2, 39);
+        Print_Gama_Cfg_Row(Wz_Gatilho_Lista_Cur, Wz_ScrTop + 3, 52);
+        // Um SO indicador, no canto do cabecalho: as quatro linhas de dados vao ate
+        // x=124 (o FINALIZA, 8 caracteres em x=68) e nao tem onde por seta. O else-if
+        // mantem a leitura correta se um dia a tela passar de cinco campos.
+        if(Wz_ScrTop > 0) print(120, 2, 0, 1, SCR_UP[0]);
+        else if(Wz_ScrTop + 4 <= Gc_Ultimo(Wz_Gatilho_Lista_Cur)) print(120, 2, 0, 1, SCR_DN[0]);
         return;
     }
     //----------------------------------------------------------
@@ -7386,6 +7434,51 @@ function Print_After_Val(x, y, idx) {
     if(idx == 5) print(x, y, 0, 1, AFT_5[0]);
     if(idx == 6) print(x, y, 0, 1, AFT_6[0]);
     if(idx == 7) print(x, y, 0, 1, AFT_7[0]);
+}
+// 1.0.28 — UMA LINHA da tela do GAMA (MenuDin 103), na altura y. O tipo de gatilho (t) e
+// a posicao do cursor (p) entram por PARAMETRO, e isso nao e estilo: o
+// Print_Hphold_Tempo, chamado aqui dentro, usa Work_C de rascunho para os digitos
+// decimais. Guardar t num Work_ foi o que apagou a linha seguinte na v3zb e produziu o
+// B15 da v7j. Parametro nenhuma outra funcao alcanca.
+// Posicao fora do conjunto do tipo nao desenha nada — e assim que a janela de quatro
+// linhas cobre tipos de 1, 3, 4 e 5 campos sem nenhuma conta de altura.
+function Print_Gama_Cfg_Row(t, p, y) {
+    if(p > Gc_Ultimo(t)) return;
+    if(Wz_SubCursor == p) print(2, y, 0, 1, SCR_SEL[0]);
+    Gc_Dcp = Gc_Campo(t, p);
+    if(Gc_Dcp == 0) {
+        if(t == 0)      Print_Gatilho_Btn(15, y, Wz_Gatilho_Duplo_Btn);
+        else if(t == 1) Print_Gatilho_Btn(15, y, Wz_Gatilho_Final_Btn);
+        else if(t == 2) Print_Gatilho_Btn(15, y, Wz_Gatilho_Hphold_Btn);
+        else if(t == 4) Print_Gatilho_Btn(15, y, Wz_Blok);
+        else            Print_Gatilho_Btn(15, y, Wz_Gatilho_FA_Btn);
+        return;
+    }
+    if(Gc_Dcp == 1) {
+        if(t == 2) { print(10, y, 0, 1, GTL_TMP_LBL[0]); Print_Hphold_Tempo(68, y, Wz_Gatilho_Hphold_Tempo); }
+        else       { print(10, y, 0, 1, FT_LBL[0]);      Print_After_Val(68, y, Wz_Gatilho_FA_Tempo); }
+        return;
+    }
+    if(Gc_Dcp == 2) {
+        print(10, y, 0, 1, HOLD_MD_L[0]);
+        if(Wz_Gatilho_Hold_Modo) print(68, y, 0, 1, HOLD_MD_ATE[0]);
+        else                     print(68, y, 0, 1, HOLD_MD_AP[0]);
+        return;
+    }
+    if(Gc_Dcp == 3) {
+        print(10, y, 0, 1, GTL_MODO_L[0]);
+        // v7i: em x=75 o FINALIZA (8 chars) terminava em 131 e o "A" saia da tela.
+        // Todos os valores desta tela estao em x=68, alinhados entre si.
+        if((Wz_Fin >> Gatilho_Idx(t)) & 1) print(68, y, 0, 1, GTL_FIN[0]);
+        else                               print(68, y, 0, 1, GTL_ALT[0]);
+        return;
+    }
+    // Gc_Dcp == 4 — o VE. Os bits vivem na MESMA palavra do ALT/FIN, deslocados por
+    // SHIFT_VE: e por isso que editar um aqui nao pode apagar o outro, e nao apaga —
+    // o XOR mexe num bit so, e o Load_Wz/Commit_Wz_Gatilho levam a palavra inteira.
+    print(10, y, 0, 1, GTL_VE_L[0]);
+    if((Wz_Fin >> (SHIFT_VE + Gatilho_Idx(t))) & 1) print(68, y, 0, 1, GTL_VE_DLT[0]);
+    else                                            print(68, y, 0, 1, GTL_VE_FIS[0]);
 }
 // ===== V3-e: impressão numérica dígito-a-dígito (reaproveita TH_00="0" e CIC_1-9="1".."9") =====
 function Print_Digito(x, y, d) {

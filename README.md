@@ -107,18 +107,22 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.27.** O **BETA passa a valer sem ALFA**: o MULT vira a intensidade da resposta
-do DELTA (um STATIC travado em 50%) e o DIR vira o sentido dos destinos de eixo. A versão
-anterior, a 1.0.26, compila sem erros no Zen Studio; a 1.0.27 mudou o script e ainda não
-passou por ele. O histórico de cada versão está no [`LEIAME.md`](LEIAME.md). **O script ainda não passou
-pelo compilador do Zen Studio nem pelo aparelho**: antes de confiar nela, faça o Build e
-confira 0 erros e 0 avisos.
+**Versão 1.0.28.** Duas correções achadas numa auditoria. O **GAMA ganhou no aparelho o
+campo `VE`** (FISICO / +DELTA), que existia desde a 1.0.23 no app e no motor mas não tinha
+tela — era configurável no computador e invisível no Cronus. Com ele o HOLD chegou a cinco
+campos, e a tela voltou a rolar em **janela deslizante**. E o **GAMA AFTER deixou de
+finalizar às cegas**: a janela de atraso só se abre se houver MOD ativo para desligar, e
+se fecha sem efeito caso ele caia antes do fim — antes ela matava o que subisse dentro
+dela. A versão anterior validada no compilador é a 1.0.26; a 1.0.27 e a 1.0.28 mudaram o
+script e ainda não passaram por ele. O histórico de cada versão está no
+[`LEIAME.md`](LEIAME.md). **O script ainda não passou pelo compilador do Zen Studio nem
+pelo aparelho**: antes de confiar nela, faça o Build e confira 0 erros e 0 avisos.
 
 A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos no compilador
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **25 verificações** que executam o script num
+Cada publicação passa por um portão de **27 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem
@@ -146,7 +150,7 @@ rodou no aparelho tem as SPVARs zeradas e é pulado.
 | `D-Sig.gpc` | o script avulso, sem comentários, pronto para o Zen Studio |
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado.** É o arquivo que se edita |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação** |
-| `ferramentas/testa_sim.py` | o portão: as 25 verificações, que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão: as 27 verificações, que **executam** o script |
 | `ferramentas/sim/` | o simulador — transpila o GPC para C e roda os cenários |
 | `ferramentas/decodifica.py` | lê um `.znbk` e mostra os MODs de cada slot; `--confere` compara com um script |
 

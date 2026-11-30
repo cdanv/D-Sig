@@ -175,7 +175,7 @@ def constroi(gpc, nome, tmp):
     if r.returncode != 0:
         return False, 'transpilar: ' + (r.stderr.strip().split('\n')[-1] if r.stderr else '?')
     exes = {}
-    for prog in ('harness', 'fuzz', 'tri', 'zeta', 'mig', 'beta'):
+    for prog in ('harness', 'fuzz', 'tri', 'zeta', 'mig', 'beta', 'gama'):
         fonte = os.path.join(SIM, prog + '.c')
         if not os.path.exists(fonte):
             return False, f'{prog}.c nao existe em ../sim'
@@ -326,6 +326,18 @@ try:
               ('%d conferencias' % sum(1 for _x in _lb if _x.strip().startswith('ok')))
               if r.returncode == 0 else
               '; '.join(_x.strip()[5:70] for _x in _lb if _x.strip().startswith('NAO'))[:150])
+        # A TELA DO GAMA (1.0.28). Mesma ideia, outro caminho: o campo VE existia no app,
+        # no script e no motor — a verificacao 23 provava o motor — e nao existia na tela
+        # do aparelho. Cinco versoes com o portao verde e a opcao invisivel no Cronus.
+        # Este navega ate ela e tambem prova a janela deslizante do HOLD, que passou a
+        # ter cinco campos. Ver o cabecalho do sim/gama.c.
+        r = roda([res['gama']])
+        _lg = (r.stdout or '').strip().split('\n')
+        passo('a tela do GAMA tem o campo VE, e a janela desliza no HOLD',
+              r.returncode == 0,
+              ('%d conferencias' % sum(1 for _x in _lg if _x.strip().startswith('ok')))
+              if r.returncode == 0 else
+              '; '.join(_x.strip()[5:70] for _x in _lg if _x.strip().startswith('NAO'))[:150])
 
     # --- 2. o gerado pelo app, com O TEMPLATE QUE VAI SER PUBLICADO ----------
     # O index.html real ainda tem o template antigo neste ponto do embutir.py, entao
@@ -703,6 +715,42 @@ try:
                     passo('o gatilho marcado enxerga o DELTA de outro MOD, e so ele',
                           not _difv, '; '.join(_difv) if _difv else
                           'AFTER ve o R2 escrito; o de controle nao; o proprio DELTA nao conta')
+
+                    # --- 10b. o AFTER SO FINALIZA O QUE ESTAVA ATIVO (1.0.28) --
+                    # O achado do Daniel no MOD_07 do GTA VI. O AFTER armava, contava e
+                    # desligava sem perguntar se havia alvo: apertar o botao com o MOD
+                    # DESLIGADO abria uma janela vazia, e o MOD que subisse dentro dela
+                    # morria no fim da contagem. Aqui o MOD_11 (out2=L3) e o caso puro:
+                    # sem ALFA, TOGGLE no TOUCH para ligar, AFTER no R2 em FINALIZA, 50 ms.
+                    #   a) R2 com o MOD desligado, TOUCH dentro da janela -> o L3 FICA DE PE
+                    #   b) R2 com o MOD ligado -> o L3 cai, que e a funcao do AFTER
+                    #   c) ativo no aperto, cai e torna a subir dentro da janela -> fica
+                    # Na 1.0.27 (a) reprova: o L3 sobe aos 580 e cai por volta dos 620.
+                    _difa = []
+                    # a) R2 500-560 (MOD desligado); TOUCH liga aos 580
+                    _ta2 = _du('500 4 100\n560 4 0\n580 14 100\n640 14 0\nEND 1200\n', [2])['2']
+                    if _ta2 != [(0, 0), (580, 100)]:
+                        _difa.append('janela sem alvo matou o L3: ' +
+                                     ' '.join('%d:%d' % x for x in _ta2))
+                    # b) TOUCH liga aos 300; R2 500-560 finaliza ~50 ms depois da soltura
+                    _tb2 = _du('300 14 100\n360 14 0\n500 4 100\n560 4 0\nEND 1200\n', [2])['2']
+                    if not (len(_tb2) == 3 and _tb2[0] == (0, 0) and _tb2[1] == (300, 100)
+                            and 600 <= _tb2[2][0] <= 650 and _tb2[2][1] == 0):
+                        _difa.append('o AFTER nao finalizou o que estava ativo: ' +
+                                     ' '.join('%d:%d' % x for x in _tb2))
+                    # c) ligado aos 300, R2 500-560, o TOUCH desliga aos 570 e religa aos 590:
+                    #    a janela perdeu o alvo e nao pode derrubar a subida nova
+                    _tc2 = _du('300 14 100\n360 14 0\n500 4 100\n560 4 0\n570 14 100\n'
+                               '580 14 0\n590 14 100\n600 14 0\nEND 1200\n', [2])['2']
+                    # o traco certo tem QUATRO transicoes e termina DE PE: sobe aos 300,
+                    # o TOUCH desliga aos 570, religa aos 590 — e fica. Na 1.0.27 vem uma
+                    # quinta, o 610:0, que e a janela orfa derrubando a subida nova.
+                    if not (len(_tc2) == 4 and _tc2[-1] == (590, 100)):
+                        _difa.append('a janela derrubou a subida nova: ' +
+                                     ' '.join('%d:%d' % x for x in _tc2))
+                    passo('o AFTER so finaliza o MOD que estava ativo', not _difa,
+                          '; '.join(_difa) if _difa else
+                          'janela sem alvo nao abre; com alvo finaliza; alvo que cai cancela')
 
                     # --- 11. o BETA SEM ALFA (1.0.27) --------------------------
                     # Tres MODs sem ALFA ligados pelo TOGGLE no L2 (indice 1), apertado a
