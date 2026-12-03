@@ -72,7 +72,12 @@ def mod(a, b, c):
     v = _faixa('TRIO', (c >> 5) & 0x1FFF, 17 ** 3)
     m['g2clk'], r = divmod(v, 17 * 17)
     m['gTog'], m['gAfter'] = divmod(r, 17)
-    m['lat'] = (c >> 18) & 15
+    # 1.0.29: os bits 18-21 sao um campo por tipo — o LAT no TURBO, o AUTO-FIM no
+    # STATIC, nada no DIRECT. Ler os dois do mesmo lugar sem olhar o tipo faria o
+    # round-trip do importador divergir do que o app gravou.
+    _v = (c >> 18) & 15
+    m['lat'] = _v if m['tipo'] == 2 else 4
+    m['autofim'] = _v if m['tipo'] == 1 else 0
     m['ciclos'] = (c >> 22) & 7
     return m
 

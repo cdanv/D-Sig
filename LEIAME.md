@@ -28,7 +28,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado. É o único arquivo que se edita à mão** |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação.** Limpa, publica, embute, propaga a versão e recusa entregar algo errado |
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
-| `ferramentas/testa_sim.py` | o portão de comportamento: 27 verificações que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão de comportamento: 28 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
 | `ferramentas/testa_a11y.js` | nome acessível e alvo de toque, no Chromium de verdade |
@@ -1408,6 +1408,98 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.29 — o auto-finalizador do STATIC (03/12/2026)
+
+**O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.
+
+O mesmo recurso que entrou na **D-Sig RAM 1.0.6**, pedido para as duas linhas. O STATIC
+travava até que algo o desligasse; agora ele pode ter um prazo próprio. O padrão é
+desligado, e a regra dentro da janela é a mesma dos outros tempos do projeto: cada
+acionamento renova o prazo em vez de ser ignorado ou de encerrar antes.
+
+#### Não custou um bit nem uma variável, e isso foi conferido antes de escrever
+
+Não havia onde pôr um campo novo. A saída foi reusar o que num STATIC é lixo:
+
+| recurso | dono original | por que sobra no STATIC |
+|---|---|---|
+| bits 18-21 do SPVAR_C | `LAT` do TURBO | `Get_Turbo_Lat` só é lido em `Executar_Turbo_Fonte` e `Disparo_Unico`, ambos atrás de `DST_TIPO_TURBO` |
+| `DS_TrbSt_X_nn` | cronômetro do TURBO | fora do TURBO só é tocado por um `Set_TrbSt_X(num, 0)` no `Aplicar_RespOff_Inst` — que é o zerar certo ao finalizar |
+
+**Nesta linha havia uma pergunta a mais, e ela foi a primeira a ser respondida: a EEPROM.**
+Um contador que rodasse a cada volta do `main` e gravasse em memória persistente mataria o
+aparelho. Conferido: `DS_TrbSt_X_nn` é `int` comum, e `Set_Spvar_C` só mexe nos espelhos em
+RAM — o único `set_pvar` do script está numa função de persistência, chamada
+explicitamente. O auto-fim não toca a EEPROM.
+
+Os acessores são casca sobre os mesmos bits, de propósito, para que não exista uma segunda
+representação do mesmo campo:
+
+```c
+function Get_Estatc_Autofim(num)    { return Get_Turbo_Lat(num); }
+function Set_Estatc_Autofim(num, v) { Set_Turbo_Lat(num, v); }
+```
+
+#### A armadilha: os 11 STATIC da biblioteca já tinham valor ali
+
+O `modVazio()` do app põe `lat: 4` em **qualquer** MOD, e o `spvars()` gravava esses bits
+sem olhar o tipo. Medido na biblioteca real antes de publicar: dos 11 MODs STATIC, **dez
+chegavam com 4** (40 ms) e um com 2. Publicar o auto-fim sem guarda teria feito os onze
+começarem a se soltar sozinhos.
+
+**E aqui a EEPROM voltou, agora como salvação.** Nesta linha ela guarda o que foi ajustado
+no aparelho, e quem a protege é o **selo** — que é um hash FNV-1a de
+`JSON.stringify(j.mods) + j.nome`, ou seja, do **modelo** do app, não dos bits. Acrescentar
+o campo `autofim` muda o selo de todo jogo, então gravar a 1.0.29 faz o `Config_Inicial`
+rodar e reaplicar a configuração do app por cima da EEPROM. É assim que os zeros chegam ao
+Cronus em vez de os 4 antigos sobreviverem. Se o selo não cobrisse o modelo, este porte
+exigiria uma migração.
+
+Os bits viraram **um campo por tipo** em quatro lugares — `spvars()` e `deSpvars()` no app,
+`Commit_Wz_Tipo` no script e o `decodifica.py` da bancada:
+
+```js
+C|=((m.tipo===2?m.lat:(m.tipo===1?m.autofim:0))&15)<<18;
+```
+
+#### A suposição errada, herdada da linha RAM
+
+O STATIC **sem ALFA** escreve por `Estatc_Escrever_Dst_Val(...)` e dá `return` ainda dentro
+do ramo `FONTE_NENHUMA`: nunca chega em `Executar_Estatc_Fonte` e nunca acende
+`Estatc_Travado`. Daí os dois modos do `Estatc_Autofim(num, modo)`: o modo 0, com ALFA,
+solta a trava e levanta o teto; o modo 1, sem ALFA, tira o bit do `Inst_Ativa` e chama
+`Aplicar_RespOff_Inst`. O caminho de saída é diferente porque o caminho de entrada é
+diferente. Na linha RAM isso só apareceu quando a conferência reprovou.
+
+#### A tela: cinco itens em quatro linhas
+
+Aqui o DIRECT/STATIC tem **quatro saídas** (na linha RAM são duas), e essa é a única tela
+do script que **não desenha o rodapé** — foi assim que as quatro linhas em 14/26/38/50
+couberam, com a última indo a ~60. Não há onde pôr uma quinta: os 64px acabam ali.
+
+Então a tela passou a **rolar**, mantendo as quatro visíveis e deslizando uma — o mesmo
+que a 1.0.28 fez com a tela do GAMA. O ajustador de janela de quatro linhas que ela criou
+era idêntico ao que isto precisava, então ele deixou de ser "do GAMA": virou
+`Ajust_Scr_4L`, e as duas telas o usam. Duas funções iguais seriam duas verdades a manter.
+O `Print_Dst4_Row` guarda o índice porque a tela agora pede `Wz_ScrTop + 3`, que chega a 4.
+
+#### O portão foi a 28, e a 28ª foi escrita porque as 27 passaram
+
+Com o recurso pronto o portão fechou verde **com os dois hashes de comportamento
+inalterados** — nenhuma das 27 tocava no auto-fim. Portão que não pode reprovar não prova
+nada, então `sim/autofim.c` entrou: monta dois MODs **na EEPROM simulada** (como o
+`beta.c`), com valores gerados pelo `spvars()` do próprio app, e mede subida, prazo,
+renovação e o OFF.
+
+Provado contra três sabotagens: tirar a chamada do ramo sem ALFA → 5 reprovações; quebrar
+o `---` → 2; e fazer o app voltar a gravar `m.lat` num STATIC → os 11 MODs da biblioteca
+reaparecem com prazo, e o ida-e-volta do importador devolve um `autofim` de 40 ms que
+ninguém configurou.
+
+**Um defeito achado de passagem:** o `empacotar.py` não listava o `sim/gama.c`, criado na
+1.0.28. O pacote sairia sem ele e o portão não rodaria de dentro da cópia — que é a única
+coisa que faz aquela ferramenta valer. Corrigido junto, com o `autofim.c`.
+
 ### O que continua em aberto, e não impede nada
 
 0. **Deletar um MOD grava dezenas de SPVARs numa única volta do `main`.** Medido no
@@ -1434,6 +1526,6 @@ voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação n
 python3 ferramentas/embutir.py
 ```
 
-Ele audita a estrutura **e** roda o portão de comportamento: 25
+Ele audita a estrutura **e** roda o portão de comportamento: 28
 verificações, cada uma conferida contra uma sabotagem deliberada. Se
 fechar, não publicou nada.

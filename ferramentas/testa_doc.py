@@ -138,6 +138,16 @@ def confere(readme, gpc, app, n_verif=None, raiz=None):
             and re.search(r'PS5_L1', g) and re.search(r'PS5_R1', g),
             'L1/L3 e R1/R3 no script', 'falta um deles')
 
+    # 1.0.29: a linha a mais do STATIC e o AUTO-FIM, e ela tem de existir nos DOIS lados.
+    # Sem este laco o script podia ganhar a linha e o app nao oferecer o campo (ou o
+    # contrario), que e a divergencia app<->script que mais caro custou neste projeto.
+    m_cur = re.search(r"Work_B = (\d+);\s*if\(Wz_Tipo == DST_TIPO_ESTATC\) Work_B = (\d+);", g)
+    extra_gpc = (int(m_cur.group(2)) - int(m_cur.group(1))) if m_cur else None
+    tem_campo_app = bool(re.search(r"m\.tipo===1\)\{[^}]*'Auto-fim'", a, re.S))
+    ver('o AUTO-FIM do STATIC existe no app e no script',
+        extra_gpc == 1 and tem_campo_app,
+        f'script: {extra_gpc} linha a mais no STATIC', f'app oferece o campo: {tem_campo_app}')
+
     # --- 8. o numero de verificacoes do portao -------------------------------
     nv_doc = re.search(r'port[aã]o de \*\*(\d+) verifica', md)
     if nv_doc and n_verif is not None:

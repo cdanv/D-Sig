@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.28">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.28">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.29">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.29">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.28" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.29" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.28";
+const string DS_VERSAO    = "D-Sig 1.0.29";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -260,6 +260,7 @@ const string CMB_P1     = "D1:";
 const string CMB_P2     = "D2:";
 const string CMB_P3     = "D3:";
 const string CMB_P4     = "D4:";
+const string DST_AFIM_L = "AUTO-FIM:";
 const string CIC_ATV = "ATIVO";
 const string CIC_1 = "1"; const string CIC_2 = "2"; const string CIC_3 = "3"; const string CIC_4 = "4"; const string CIC_5 = "5";
 const string CIC_6 = "6"; const string CIC_7 = "7";
@@ -1194,8 +1195,8 @@ function Mnu_Gama_Cfg() {
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
         Update_OLED();
     }
-    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_Gama(); Update_OLED(); }
-    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_Gama(); Update_OLED(); }
+    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_4L(); Update_OLED(); }
+    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_4L(); Update_OLED(); }
     Gc_Cp = Gc_Campo(Gc_Tipo, Wz_SubCursor);
     if(event_press(PS5_LEFT)) {
         if(Gc_Cp == 0) {
@@ -1303,20 +1304,24 @@ function Mnu_Delta_Dst() {
             Update_OLED();
         }
     } else {
-        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = 3; Update_OLED(); }
-        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > 3) Wz_SubCursor = 0; Update_OLED(); }
+        Work_B = 3;
+        if(Wz_Tipo == DST_TIPO_ESTATC) Work_B = 4;
+        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0)      Wz_SubCursor = Work_B; Ajust_Scr_4L(); Update_OLED(); }
+        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Work_B) Wz_SubCursor = 0;      Ajust_Scr_4L(); Update_OLED(); }
         if(event_press(PS5_LEFT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1--; if(Wz_Cmb_D1 < 0) Wz_Cmb_D1 = 18; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2--; if(Wz_Cmb_D2 < 0) Wz_Cmb_D2 = 18; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3--; if(Wz_Cmb_D3 < 0) Wz_Cmb_D3 = 18; }
-            else                       { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else                       { Wz_Turbo_Lat--; if(Wz_Turbo_Lat < 0) Wz_Turbo_Lat = 15; }
             Update_OLED();
         }
         if(event_press(PS5_RIGHT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1++; if(Wz_Cmb_D1 > 18) Wz_Cmb_D1 = 0; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2++; if(Wz_Cmb_D2 > 18) Wz_Cmb_D2 = 0; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3++; if(Wz_Cmb_D3 > 18) Wz_Cmb_D3 = 0; }
-            else                       { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else                       { Wz_Turbo_Lat++; if(Wz_Turbo_Lat > 15) Wz_Turbo_Lat = 0; }
             Update_OLED();
         }
     }
@@ -2274,6 +2279,8 @@ function Set_Estatc_Teto(num, v) {
     if(v) Work_A = Work_A | 4;
     Set_GT_Relig(num, Work_A);
 }
+function Get_Estatc_Autofim(num)      { return Get_Turbo_Lat(num); }
+function Set_Estatc_Autofim(num, v)   { Set_Turbo_Lat(num, v); }
 function Estatc_Neg(num)         { return (Get_GT_Relig(num) >> 3) & 1; }
 function Set_Estatc_Neg(num, v) {
     Work_A = Get_GT_Relig(num) & (~8);
@@ -2309,9 +2316,11 @@ function Executar_Estatc_Fonte(num) {
         }
         if(!Estatc_Teto(num)) {
             if(Zona_Ativa_Fonte(num)) {
-                if(!Estatc_Travado(num)) Set_Estatc_Neg(num, 0);
+                if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
                 Set_Estatc_Travado(num, 1);
             }
+        } else if(!Zona_Ativa_Fonte(num)) {
+            Set_Estatc_Teto(num, 0);
         }
         if(Estatc_Travado(num)) {
             Work_E = Estatc_Val(num);
@@ -2326,6 +2335,21 @@ function Executar_Estatc_Fonte(num) {
     Est_Tmp = Work_E;
     if(Ler_Fonte(num) < 0) Est_Tmp = -Work_E;
     Estatc_Escrever_Dst_Val(Dst_Mask(num), Work_E, Est_Tmp);
+}
+function Estatc_Autofim(num, modo) {
+    Work_A = Get_Estatc_Autofim(num);
+    if(Work_A == 0) return;
+    if(modo == 0 && !Estatc_Travado(num)) return;
+    Work_B = Get_TrbSt_X(num) + get_rtime();
+    if(Work_B < Trb_Lat_Ms(Work_A)) { Set_TrbSt_X(num, Work_B); return; }
+    Set_TrbSt_X(num, 0);
+    if(modo == 0) {
+        Set_Estatc_Travado(num, 0);
+        Set_Estatc_Teto(num, 1);
+        return;
+    }
+    Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+    Aplicar_RespOff_Inst(num);
 }
 function Executar_Turbo_Fonte(num) {
     if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) Work_B = 1;
@@ -2761,6 +2785,7 @@ function Run_Instance_v3(num) {
         }
         Gama_Val(num, 100);
         Estatc_Escrever_Dst_Val(Dst_Mask(num), Gv_V, Gv_V * Gama_Sinal(num));
+        Estatc_Autofim(num, 1);
         return;
     }
     if(Get_F1_Tipo(num) == DST_TIPO_DIRECT) {
@@ -2769,7 +2794,7 @@ function Run_Instance_v3(num) {
             Escrever_Destino(Dst_Mask(num), Cond_Aplicar_Fonte(num, Work_D));
         }
     }
-    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) Executar_Estatc_Fonte(num);
+    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) { Executar_Estatc_Fonte(num); Estatc_Autofim(num, 0); }
     if(Get_F1_Tipo(num) == DST_TIPO_TURBO)  Executar_Turbo_Fonte(num);
 }
 function Tem_Gatilho_Estado(num) {
@@ -3489,7 +3514,7 @@ function Ajust_Scr_Btn() {
     if(Wz_SubCursor > Wz_ScrTop + 1) Wz_ScrTop = Wz_SubCursor - 1;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
-function Ajust_Scr_Gama() {
+function Ajust_Scr_4L() {
     if(Wz_SubCursor < Wz_ScrTop) Wz_ScrTop = Wz_SubCursor;
     if(Wz_SubCursor > Wz_ScrTop + 3) Wz_ScrTop = Wz_SubCursor - 3;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
@@ -4396,7 +4421,9 @@ function Commit_Wz_Tipo(num) {
     Set_Combo_Dst(num, 2, Wz_Cmb_D2); Set_Combo_Tmp(num, 2, Wz_Cmb_T2);
     Set_Combo_Dst(num, 3, Wz_Cmb_D3); Set_Combo_Tmp(num, 3, Wz_Cmb_T3);
     Set_Combo_Dst(num, 4, Wz_Cmb_D4); Set_Combo_Tmp(num, 4, Wz_Cmb_T4);
-    Set_Turbo_Lat(num,    Wz_Turbo_Lat);
+    if(Wz_Tipo == DST_TIPO_DIRECT)      Set_Turbo_Lat(num, 0);
+    else if(Wz_Tipo == DST_TIPO_ESTATC) Set_Estatc_Autofim(num, Wz_Turbo_Lat);
+    else                                Set_Turbo_Lat(num, Wz_Turbo_Lat);
     Set_Turbo_Modo(num,   Wz_Turbo_Modo);
     Set_Turbo_Ciclos(num, Wz_Turbo_Ciclos);
 }
@@ -4646,10 +4673,12 @@ function Update_OLED() {
             if(Wz_ScrTop > 0)  print(120, 14, 0, 1, SCR_UP[0]);
             if(Wz_ScrTop + 2 <= 10) print(120, FOOTER_Y, 0, 1, SCR_DN[0]);
         } else {
-            Print_Dst4_Row(0, 14);
-            Print_Dst4_Row(1, 26);
-            Print_Dst4_Row(2, 38);
-            Print_Dst4_Row(3, 50);
+            Print_Dst4_Row(Wz_ScrTop,     14);
+            Print_Dst4_Row(Wz_ScrTop + 1, 26);
+            Print_Dst4_Row(Wz_ScrTop + 2, 38);
+            Print_Dst4_Row(Wz_ScrTop + 3, 50);
+            if(Wz_ScrTop > 0) print(120, 14, 0, 1, SCR_UP[0]);
+            if(Wz_Tipo == DST_TIPO_ESTATC && Wz_ScrTop == 0) print(120, 50, 0, 1, SCR_DN[0]);
             return;
         }
         print(5, FOOTER_Y, 0, 1, NAV_WZ[0]);
@@ -4920,11 +4949,14 @@ function Print_Turbo_Dst_Row(idx, y) {
     print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T4);
 }
 function Print_Dst4_Row(idx, y) {
+    if(idx < 0 || idx > 4) return;
+    if(idx == 4 && Wz_Tipo != DST_TIPO_ESTATC) return;
     if(idx == Wz_SubCursor) print(2, y, 0, 1, SCR_SEL[0]);
     if(idx == 0) { print(12, y, 0, 1, CMB_P1[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D1); return; }
     if(idx == 1) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
     if(idx == 2) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
-    print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4);
+    if(idx == 3) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
+    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Lat_Val(80, y, Wz_Turbo_Lat);
 }
 function Print_Cmb_Dst(x, y, v) {
     if(v == 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
@@ -5339,7 +5371,7 @@ function normMod(mm,idx){
   ['gBlok','g2clk','gTog','gHold','gAfter'].forEach(function(k){faixa(k,BOTOES.length)});
   // v5: o AFTER passou de 63 para 8 valores; o que vier acima cai no padrao (500ms).
   faixa('gHoldT',THOLD.length); faixa('gAfterT',TAFTER.length);
-  faixa('tipo',3); faixa('lat',TLAT.length); faixa('modo',4); faixa('ciclos',8);
+  faixa('tipo',3); faixa('lat',TLAT.length); faixa('autofim',TLAT.length); faixa('modo',4); faixa('ciclos',8);
   quatro('dst',DESTINOS.length); quatro('tmp',TPASSO.length);
   // referencia ZETA a um MOD que nao existe (ou a si mesmo, ou repetida) nao sobrevive
   ['excl','assoc','bloq'].forEach(function(r){var a=mm[r], ok=Array.isArray(a), v={}, i;
@@ -5437,7 +5469,7 @@ var ZEN_TXT='O Cronus guarda 256 KB de scripts, e cada D-Sig ocupa cerca de 51 K
   'cabem 4 com folga, e um 5º só se os cinco forem dos menores.';
 function modVazio(){return{nota:'',d1:0,d2:0,d3:0,d4:0,fonte:0,passivo:0,mult:9,tin:1,tout:0,dir:1,
   delay:0,gBlok:0,fin2clk:0,finTog:0,finHold:0,finAfter:0,g2clk:0,gTog:0,gHold:0,gHoldT:25,gHoldM:0,gAfter:0,gAfterT:5,
-  tipo:0,dst:[0,0,0,0],tmp:[3,3,3,3],lat:4,modo:0,ciclos:0,excl:[],assoc:[],bloq:[]}}
+  tipo:0,dst:[0,0,0,0],tmp:[3,3,3,3],lat:4,autofim:0,modo:0,ciclos:0,excl:[],assoc:[],bloq:[]}}
 // O nome do dominio vai para um const string e e impresso em print(12,25,1,1,...).
 // Fonte 1 tem 12 px por caractere; de x=12 a x=127 sao 116 px, logo 9 caracteres.
 // Aspas e barra invertida quebrariam o const string e gerariam .gpc que nao
@@ -5704,7 +5736,18 @@ function resumo(j,i){
     var qd=[];
     if(temGatilhoEstado(m))qd.push('um GAMA');
     if(m.bloq.length||m.excl.length||m.assoc.length)qd.push('um ZETA');
-    if(qd.length)p.push('DELTA STATIC: <em>trava</em> '+alvo+' até que '+qd.join(' ou ')+' desligue.');
+    // 1.0.29: o AUTO-FIM entra aqui porque muda a frase inteira. Sem ele, um STATIC sem
+    // GAMA e sem ZETA ficava descrito como 'nada configurado o desliga' — com o auto-fim
+    // ligado isso passaria a ser falso, e é exatamente o MOD em que ele é mais usado.
+    // A renovação é citada porque é contra-intuitiva: reacionar dentro da janela NÃO
+    // encerra mais cedo nem é ignorado, ele empurra o prazo para a frente.
+    if(m.autofim){
+      p.push('DELTA STATIC: <em>trava</em> '+alvo+' e <em>solta sozinho</em> '+TLAT[m.autofim]+
+        ' depois de subir'+(qd.length?', ou antes disso se '+qd.join(' ou ')+' desligar':'')+'.');
+      p.push('Acionar de novo dentro desses '+TLAT[m.autofim]+' <em>renova</em> o prazo — '+
+        'a contagem recomeça a cada acionamento, não encerra antes.');
+    }
+    else if(qd.length)p.push('DELTA STATIC: <em>trava</em> '+alvo+' até que '+qd.join(' ou ')+' desligue.');
     else p.push('DELTA STATIC: <em>trava</em> '+alvo+' — e nada configurado o desliga.');
   }
   else{
@@ -6012,7 +6055,12 @@ function spvars(m){
   C|=(m.gHold&31);
   var trio=(m.g2clk*17+m.gTog)*17+m.gAfter;
   C|=(trio&8191)<<5;
-  C|=(m.lat&15)<<18;
+  // 1.0.29: OS BITS 18-21 SAO UM CAMPO POR TIPO — o LAT no TURBO, o AUTO-FIM no STATIC,
+  // nada no DIRECT. Antes daqui saia m.lat para qualquer tipo, e isso nao era inofensivo:
+  // o modVazio poe lat:4 em QUALQUER MOD, entao os 11 MODs STATIC da biblioteca do Daniel
+  // chegavam aqui com 4 ja gravado — e com o auto-fim lendo esses bits, os onze passariam
+  // a se soltar sozinhos em 40 ms. Quem nao e dono do campo escreve zero.
+  C|=((m.tipo===2?m.lat:(m.tipo===1?m.autofim:0))&15)<<18;
   C|=(m.ciclos&7)<<22;
   C|=(pt&127)<<25;
   return[A|0,B|0,C|0]}
@@ -6047,7 +6095,8 @@ function deSpvars(A,B,C){
   m.gHold=faixa('HOLD_BTN',C&31,BOTOES.length);
   v=faixa('TRIO',(C>>>5)&8191,17*17*17);
   m.gAfter=v%17; v=(v-m.gAfter)/17; m.gTog=v%17; m.g2clk=(v-m.gTog)/17;
-  m.lat=(C>>>18)&15;
+  v=(C>>>18)&15;   // 1.0.29: o mesmo campo, lido conforme o tipo (ver spvars)
+  if(m.tipo===2)m.lat=v; else if(m.tipo===1)m.autofim=v;
   m.ciclos=(C>>>22)&7;
   return m}
 
@@ -6406,7 +6455,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.28" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.29" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -6738,6 +6787,10 @@ function telaMod(A){
 
   var sd=document.createElement('section');sd.innerHTML='<h2>DELTA</h2>';
   sd.appendChild(fld('Tipo',sel(m.tipo,['DIRECT','STATIC','TURBO'],function(v){m.tipo=v;up()})));
+  // 1.0.29: o AUTO-FIM do STATIC. Mesmos bits e mesma tabela da Latência do TURBO (um
+  // MOD nunca é os dois), por isso '---' aqui significa OFF, que é o padrão.
+  if(m.tipo===1){
+    sd.appendChild(fld('Auto-fim',sel(m.autofim,TLAT,function(v){m.autofim=v;up()})))}
   if(m.tipo===2){
     sd.appendChild(fld('Latência',sel(m.lat,TLAT,function(v){m.lat=v;up()})));
     sd.appendChild(fld('Modo',sel(m.modo,['ABS','POS','NEG','ABSF'],function(v){m.modo=v;up()})));
@@ -6929,7 +6982,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.28" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.29" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.28";
+const string DS_VERSAO    = "D-Sig 1.0.29";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -128,6 +128,7 @@ const string CMB_P1     = "D1:";
 const string CMB_P2     = "D2:";
 const string CMB_P3     = "D3:";
 const string CMB_P4     = "D4:";
+const string DST_AFIM_L = "AUTO-FIM:";
 const string CIC_ATV = "ATIVO";
 const string CIC_1 = "1"; const string CIC_2 = "2"; const string CIC_3 = "3"; const string CIC_4 = "4"; const string CIC_5 = "5";
 const string CIC_6 = "6"; const string CIC_7 = "7";
@@ -1062,8 +1063,8 @@ function Mnu_Gama_Cfg() {
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
         Update_OLED();
     }
-    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_Gama(); Update_OLED(); }
-    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_Gama(); Update_OLED(); }
+    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_4L(); Update_OLED(); }
+    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_4L(); Update_OLED(); }
     Gc_Cp = Gc_Campo(Gc_Tipo, Wz_SubCursor);
     if(event_press(PS5_LEFT)) {
         if(Gc_Cp == 0) {
@@ -1171,20 +1172,24 @@ function Mnu_Delta_Dst() {
             Update_OLED();
         }
     } else {
-        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = 3; Update_OLED(); }
-        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > 3) Wz_SubCursor = 0; Update_OLED(); }
+        Work_B = 3;
+        if(Wz_Tipo == DST_TIPO_ESTATC) Work_B = 4;
+        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0)      Wz_SubCursor = Work_B; Ajust_Scr_4L(); Update_OLED(); }
+        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Work_B) Wz_SubCursor = 0;      Ajust_Scr_4L(); Update_OLED(); }
         if(event_press(PS5_LEFT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1--; if(Wz_Cmb_D1 < 0) Wz_Cmb_D1 = 18; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2--; if(Wz_Cmb_D2 < 0) Wz_Cmb_D2 = 18; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3--; if(Wz_Cmb_D3 < 0) Wz_Cmb_D3 = 18; }
-            else                       { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else                       { Wz_Turbo_Lat--; if(Wz_Turbo_Lat < 0) Wz_Turbo_Lat = 15; }
             Update_OLED();
         }
         if(event_press(PS5_RIGHT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1++; if(Wz_Cmb_D1 > 18) Wz_Cmb_D1 = 0; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2++; if(Wz_Cmb_D2 > 18) Wz_Cmb_D2 = 0; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3++; if(Wz_Cmb_D3 > 18) Wz_Cmb_D3 = 0; }
-            else                       { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else                       { Wz_Turbo_Lat++; if(Wz_Turbo_Lat > 15) Wz_Turbo_Lat = 0; }
             Update_OLED();
         }
     }
@@ -2142,6 +2147,8 @@ function Set_Estatc_Teto(num, v) {
     if(v) Work_A = Work_A | 4;
     Set_GT_Relig(num, Work_A);
 }
+function Get_Estatc_Autofim(num)      { return Get_Turbo_Lat(num); }
+function Set_Estatc_Autofim(num, v)   { Set_Turbo_Lat(num, v); }
 function Estatc_Neg(num)         { return (Get_GT_Relig(num) >> 3) & 1; }
 function Set_Estatc_Neg(num, v) {
     Work_A = Get_GT_Relig(num) & (~8);
@@ -2177,9 +2184,11 @@ function Executar_Estatc_Fonte(num) {
         }
         if(!Estatc_Teto(num)) {
             if(Zona_Ativa_Fonte(num)) {
-                if(!Estatc_Travado(num)) Set_Estatc_Neg(num, 0);
+                if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
                 Set_Estatc_Travado(num, 1);
             }
+        } else if(!Zona_Ativa_Fonte(num)) {
+            Set_Estatc_Teto(num, 0);
         }
         if(Estatc_Travado(num)) {
             Work_E = Estatc_Val(num);
@@ -2194,6 +2203,21 @@ function Executar_Estatc_Fonte(num) {
     Est_Tmp = Work_E;
     if(Ler_Fonte(num) < 0) Est_Tmp = -Work_E;
     Estatc_Escrever_Dst_Val(Dst_Mask(num), Work_E, Est_Tmp);
+}
+function Estatc_Autofim(num, modo) {
+    Work_A = Get_Estatc_Autofim(num);
+    if(Work_A == 0) return;
+    if(modo == 0 && !Estatc_Travado(num)) return;
+    Work_B = Get_TrbSt_X(num) + get_rtime();
+    if(Work_B < Trb_Lat_Ms(Work_A)) { Set_TrbSt_X(num, Work_B); return; }
+    Set_TrbSt_X(num, 0);
+    if(modo == 0) {
+        Set_Estatc_Travado(num, 0);
+        Set_Estatc_Teto(num, 1);
+        return;
+    }
+    Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+    Aplicar_RespOff_Inst(num);
 }
 function Executar_Turbo_Fonte(num) {
     if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) Work_B = 1;
@@ -2629,6 +2653,7 @@ function Run_Instance_v3(num) {
         }
         Gama_Val(num, 100);
         Estatc_Escrever_Dst_Val(Dst_Mask(num), Gv_V, Gv_V * Gama_Sinal(num));
+        Estatc_Autofim(num, 1);
         return;
     }
     if(Get_F1_Tipo(num) == DST_TIPO_DIRECT) {
@@ -2637,7 +2662,7 @@ function Run_Instance_v3(num) {
             Escrever_Destino(Dst_Mask(num), Cond_Aplicar_Fonte(num, Work_D));
         }
     }
-    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) Executar_Estatc_Fonte(num);
+    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) { Executar_Estatc_Fonte(num); Estatc_Autofim(num, 0); }
     if(Get_F1_Tipo(num) == DST_TIPO_TURBO)  Executar_Turbo_Fonte(num);
 }
 function Tem_Gatilho_Estado(num) {
@@ -3357,7 +3382,7 @@ function Ajust_Scr_Btn() {
     if(Wz_SubCursor > Wz_ScrTop + 1) Wz_ScrTop = Wz_SubCursor - 1;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
-function Ajust_Scr_Gama() {
+function Ajust_Scr_4L() {
     if(Wz_SubCursor < Wz_ScrTop) Wz_ScrTop = Wz_SubCursor;
     if(Wz_SubCursor > Wz_ScrTop + 3) Wz_ScrTop = Wz_SubCursor - 3;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
@@ -4264,7 +4289,9 @@ function Commit_Wz_Tipo(num) {
     Set_Combo_Dst(num, 2, Wz_Cmb_D2); Set_Combo_Tmp(num, 2, Wz_Cmb_T2);
     Set_Combo_Dst(num, 3, Wz_Cmb_D3); Set_Combo_Tmp(num, 3, Wz_Cmb_T3);
     Set_Combo_Dst(num, 4, Wz_Cmb_D4); Set_Combo_Tmp(num, 4, Wz_Cmb_T4);
-    Set_Turbo_Lat(num,    Wz_Turbo_Lat);
+    if(Wz_Tipo == DST_TIPO_DIRECT)      Set_Turbo_Lat(num, 0);
+    else if(Wz_Tipo == DST_TIPO_ESTATC) Set_Estatc_Autofim(num, Wz_Turbo_Lat);
+    else                                Set_Turbo_Lat(num, Wz_Turbo_Lat);
     Set_Turbo_Modo(num,   Wz_Turbo_Modo);
     Set_Turbo_Ciclos(num, Wz_Turbo_Ciclos);
 }
@@ -4514,10 +4541,12 @@ function Update_OLED() {
             if(Wz_ScrTop > 0)  print(120, 14, 0, 1, SCR_UP[0]);
             if(Wz_ScrTop + 2 <= 10) print(120, FOOTER_Y, 0, 1, SCR_DN[0]);
         } else {
-            Print_Dst4_Row(0, 14);
-            Print_Dst4_Row(1, 26);
-            Print_Dst4_Row(2, 38);
-            Print_Dst4_Row(3, 50);
+            Print_Dst4_Row(Wz_ScrTop,     14);
+            Print_Dst4_Row(Wz_ScrTop + 1, 26);
+            Print_Dst4_Row(Wz_ScrTop + 2, 38);
+            Print_Dst4_Row(Wz_ScrTop + 3, 50);
+            if(Wz_ScrTop > 0) print(120, 14, 0, 1, SCR_UP[0]);
+            if(Wz_Tipo == DST_TIPO_ESTATC && Wz_ScrTop == 0) print(120, 50, 0, 1, SCR_DN[0]);
             return;
         }
         print(5, FOOTER_Y, 0, 1, NAV_WZ[0]);
@@ -4788,11 +4817,14 @@ function Print_Turbo_Dst_Row(idx, y) {
     print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T4);
 }
 function Print_Dst4_Row(idx, y) {
+    if(idx < 0 || idx > 4) return;
+    if(idx == 4 && Wz_Tipo != DST_TIPO_ESTATC) return;
     if(idx == Wz_SubCursor) print(2, y, 0, 1, SCR_SEL[0]);
     if(idx == 0) { print(12, y, 0, 1, CMB_P1[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D1); return; }
     if(idx == 1) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
     if(idx == 2) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
-    print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4);
+    if(idx == 3) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
+    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Lat_Val(80, y, Wz_Turbo_Lat);
 }
 function Print_Cmb_Dst(x, y, v) {
     if(v == 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }

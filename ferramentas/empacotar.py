@@ -75,7 +75,10 @@ else:
 # simulador de fora e o pacote reprovou na propria prova, com "nao achei o simulador" —
 # que e exatamente o erro que o usuario receberia ao clonar o repositorio. Pacote que
 # nunca foi executado da propria pasta e pacote que ninguem testou.
-SIMFILES = ['gpc2c.py', 'gpcrt.h', 'harness.c', 'fuzz.c', 'tri.c', 'zeta.c', 'mig.c', 'beta.c']
+# 1.0.29: o gama.c entrou na 1.0.28 e ficou FORA desta lista — o pacote saia sem ele e o
+# portao nao rodava de dentro da copia, que e a unica coisa que faz esta ferramenta valer.
+SIMFILES = ['gpc2c.py', 'gpcrt.h', 'harness.c', 'fuzz.c', 'tri.c', 'zeta.c', 'mig.c',
+            'beta.c', 'gama.c', 'autofim.c']
 
 RAIZ = [
     'index.html', 'D-Sig.gpc', 'manifest.json', 'sw.js',

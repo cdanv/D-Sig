@@ -175,7 +175,7 @@ def constroi(gpc, nome, tmp):
     if r.returncode != 0:
         return False, 'transpilar: ' + (r.stderr.strip().split('\n')[-1] if r.stderr else '?')
     exes = {}
-    for prog in ('harness', 'fuzz', 'tri', 'zeta', 'mig', 'beta', 'gama'):
+    for prog in ('harness', 'fuzz', 'tri', 'zeta', 'mig', 'beta', 'gama', 'autofim'):
         fonte = os.path.join(SIM, prog + '.c')
         if not os.path.exists(fonte):
             return False, f'{prog}.c nao existe em ../sim'
@@ -338,6 +338,17 @@ try:
               ('%d conferencias' % sum(1 for _x in _lg if _x.strip().startswith('ok')))
               if r.returncode == 0 else
               '; '.join(_x.strip()[5:70] for _x in _lg if _x.strip().startswith('NAO'))[:150])
+        # O AUTO-FIM do STATIC (1.0.29). Escrito porque o portao fechou verde COM o
+        # recurso dentro e SEM nenhuma verificacao toca-lo: os dois hashes de
+        # comportamento ficaram inalterados, o que e a definicao de teste que nao
+        # prova nada. Ver o cabecalho do sim/autofim.c.
+        r = roda([res['autofim']])
+        _la = (r.stdout or '').strip().split('\n')
+        passo('o AUTO-FIM solta o STATIC no prazo, renova no reacionamento e respeita o OFF',
+              r.returncode == 0,
+              ('%d conferencias' % sum(1 for _x in _la if _x.strip().startswith('ok')))
+              if r.returncode == 0 else
+              '; '.join(_x.strip()[5:70] for _x in _la if _x.strip().startswith('NAO'))[:150])
 
     # --- 2. o gerado pelo app, com O TEMPLATE QUE VAI SER PUBLICADO ----------
     # O index.html real ainda tem o template antigo neste ponto do embutir.py, entao

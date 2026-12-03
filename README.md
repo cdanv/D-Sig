@@ -107,6 +107,35 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
+**Versão 1.0.29.** O **STATIC ganhou um auto-finalizador.**
+
+O STATIC trava o destino e só cai por gatilho finalizador, por outro MOD ou pelo teto do
+THR_OUT. Agora ele pode ter um **prazo**: vencido, solta-se sozinho. O padrão é `---`
+(desligado), e a tabela é a mesma da Latência do TURBO — 16 valores, de 10 a 750 ms. Cada
+acionamento novo dentro da janela **renova** o prazo, como os outros tempos do projeto.
+
+**Não custou memória nova, e isso foi medido.** O tempo mora nos bits 18-21 do SPVAR_C,
+que são o `LAT` do TURBO: num MOD STATIC esses bits são lixo, porque `Get_Turbo_Lat` só é
+lido dentro de `Executar_Turbo_Fonte` e do `Disparo_Unico`, ambos atrás de
+`DST_TIPO_TURBO`. O cronômetro mora no `DS_TrbSt_X_nn`, a célula opaca de estado do TURBO
+— que é `int` comum, RAM, **nunca EEPROM**: o contador roda a cada volta do `main` e não
+grava nada. Fora do TURBO essa célula só é tocada por um `Set_TrbSt_X(num, 0)` no
+`Aplicar_RespOff_Inst`, que é exatamente o zerar certo ao finalizar.
+
+**Os bits viraram um campo por tipo**, e isso não era opcional: o app põe `lat: 4` de
+padrão em **qualquer** MOD, então os 11 MODs STATIC da biblioteca já chegavam com valor
+gravado ali — dez com 4 (40 ms) e um com 2. Sem o guarda, os onze passariam a se soltar
+sozinhos. Nesta linha há um agravante: a EEPROM guarda o que foi ajustado no aparelho, e
+quem a protege é o **selo**, que é hash do modelo do app. Acrescentar o campo muda o selo
+de todo jogo, então gravar a 1.0.29 **descarta a EEPROM e reaplica a configuração do
+app** — é por isso que os zeros chegam ao Cronus em vez de os 4 antigos sobreviverem.
+
+Na tela do aparelho, o DELTA do STATIC passou a ter **cinco linhas** — as quatro saídas
+mais o `AUTO-FIM:` — e por isso rola, pelo mesmo mecanismo da tela do GAMA. As quatro
+linhas visíveis ficam; a janela desliza uma. Não cabia uma quinta linha fixa: a quarta já
+vai a ~60 e os 64px da tela acabam ali. **As saídas continuam sendo quatro** nos dois
+tipos, e o DIRECT nunca rola.
+
 **Versão 1.0.28.** Duas correções achadas numa auditoria. O **GAMA ganhou no aparelho o
 campo `VE`** (FISICO / +DELTA), que existia desde a 1.0.23 no app e no motor mas não tinha
 tela — era configurável no computador e invisível no Cronus. Com ele o HOLD chegou a cinco
@@ -114,7 +143,7 @@ campos, e a tela voltou a rolar em **janela deslizante**. E o **GAMA AFTER deixo
 finalizar às cegas**: a janela de atraso só se abre se houver MOD ativo para desligar, e
 se fecha sem efeito caso ele caia antes do fim — antes ela matava o que subisse dentro
 dela. A versão anterior validada no compilador é a 1.0.26; a 1.0.27 e a 1.0.28 mudaram o
-script e ainda não passaram por ele. O histórico de cada versão está no
+script e ainda não passaram por ele — a 1.0.29 também não. O histórico de cada versão está no
 [`LEIAME.md`](LEIAME.md). **O script ainda não passou pelo compilador do Zen Studio nem
 pelo aparelho**: antes de confiar nela, faça o Build e confira 0 erros e 0 avisos.
 
@@ -122,7 +151,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **27 verificações** que executam o script num
+Cada publicação passa por um portão de **28 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

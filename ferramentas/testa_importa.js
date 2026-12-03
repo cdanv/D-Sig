@@ -28,7 +28,12 @@ if (modo === 'gera') {
       Object.assign(m, { d1: r(2), d2: r(2), d3: r(2), d4: r(2), fonte: 1 + r(22), passivo: r(2),
         tipo: r(3), dst: [r(19), r(19), r(19), r(19)], tmp: [r(8), r(8), r(8), r(8)], mult: r(19),
         dir: r(3), tin: r(21), tout: r(20), gHoldM: r(2), gHoldT: r(63), delay: r(4), gAfterT: r(8),
-        modo: r(4), gHold: r(17), g2clk: r(17), gTog: r(17), gAfter: r(17), lat: r(16), ciclos: r(8) });
+        modo: r(4), gHold: r(17), g2clk: r(17), gTog: r(17), gAfter: r(17), lat: r(16), autofim: r(16), ciclos: r(8) });
+      // 1.0.29: os bits 18-21 sao UM campo por tipo, e o importador devolve o que caiba
+      // naquele tipo. O molde tem de dizer a mesma coisa, senao esta verificacao reprova
+      // por desalinhamento do proprio molde e esconde o que ela deveria estar medindo.
+      if (m.tipo !== 2) m.lat = 4;       // o padrao do modVazio
+      if (m.tipo !== 1) m.autofim = 0;
       sv.push(...w.spvars(m)); ms.push(m);
     }
     sv.push(r(1e9), r(1e9), r(1e9), r(1e9));

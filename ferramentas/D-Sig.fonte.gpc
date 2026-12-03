@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.28";
+const string DS_VERSAO    = "D-Sig 1.0.29";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -358,6 +358,9 @@ const string CMB_P1     = "D1:";   // v3zr: 4 destinos (DIRECT/STATIC) ou 4 pass
 const string CMB_P2     = "D2:";
 const string CMB_P3     = "D3:";
 const string CMB_P4     = "D4:";
+// 1.0.29: rotulo do AUTO-FIM do STATIC. Em x=12, 9 caracteres a ~7px terminam em 75, e o
+// valor vai em x=80 — nao da para usar o x=45 dos destinos, que ficaria por baixo.
+const string DST_AFIM_L = "AUTO-FIM:";
 const string CIC_ATV = "ATIVO";
 const string CIC_1 = "1"; const string CIC_2 = "2"; const string CIC_3 = "3"; const string CIC_4 = "4"; const string CIC_5 = "5";
 const string CIC_6 = "6"; const string CIC_7 = "7";
@@ -2108,8 +2111,8 @@ function Mnu_Gama_Cfg() {
         MenuDin = 102; Wz_SubCursor = 0; Wz_Entrando = TRUE;
         Update_OLED();
     }
-    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_Gama(); Update_OLED(); }
-    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_Gama(); Update_OLED(); }
+    if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = Gc_Lim; Ajust_Scr_4L(); Update_OLED(); }
+    if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Gc_Lim) Wz_SubCursor = 0; Ajust_Scr_4L(); Update_OLED(); }
     // O campo sob o cursor, e nao a linha: e o que mantem uma cadeia de else-if so,
     // valida para os cinco tipos. A v7h quebrou justamente por indexar por linha.
     Gc_Cp = Gc_Campo(Gc_Tipo, Wz_SubCursor);
@@ -2230,22 +2233,27 @@ function Mnu_Delta_Dst() {
             Update_OLED();
         }
     } else {
-        // v3zr: DIRECT/STATIC agora tem 4 destinos, nao mais mascara de 18 —
-        // cabe tudo na tela, sem rolagem.
-        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0) Wz_SubCursor = 3; Update_OLED(); }
-        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > 3) Wz_SubCursor = 0; Update_OLED(); }
+        // v3zr: DIRECT/STATIC agora tem 4 destinos, nao mais mascara de 18.
+        // 1.0.29: o STATIC tem um quinto item, o AUTO-FIM, e a tela rola um. O DIRECT
+        // segue em quatro. As SAIDAS continuam sendo quatro nos dois tipos.
+        Work_B = 3;
+        if(Wz_Tipo == DST_TIPO_ESTATC) Work_B = 4;
+        if(event_press(PS5_UP))   { Wz_SubCursor--; if(Wz_SubCursor < 0)      Wz_SubCursor = Work_B; Ajust_Scr_4L(); Update_OLED(); }
+        if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Work_B) Wz_SubCursor = 0;      Ajust_Scr_4L(); Update_OLED(); }
         if(event_press(PS5_LEFT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1--; if(Wz_Cmb_D1 < 0) Wz_Cmb_D1 = 18; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2--; if(Wz_Cmb_D2 < 0) Wz_Cmb_D2 = 18; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3--; if(Wz_Cmb_D3 < 0) Wz_Cmb_D3 = 18; }
-            else                       { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
+            else                       { Wz_Turbo_Lat--; if(Wz_Turbo_Lat < 0) Wz_Turbo_Lat = 15; }
             Update_OLED();
         }
         if(event_press(PS5_RIGHT)) {
             if(Wz_SubCursor == 0)      { Wz_Cmb_D1++; if(Wz_Cmb_D1 > 18) Wz_Cmb_D1 = 0; }
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2++; if(Wz_Cmb_D2 > 18) Wz_Cmb_D2 = 0; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3++; if(Wz_Cmb_D3 > 18) Wz_Cmb_D3 = 0; }
-            else                       { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else if(Wz_SubCursor == 3) { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
+            else                       { Wz_Turbo_Lat++; if(Wz_Turbo_Lat > 15) Wz_Turbo_Lat = 0; }
             Update_OLED();
         }
     }
@@ -3519,6 +3527,20 @@ function Set_Estatc_Teto(num, v) {
     if(v) Work_A = Work_A | 4;
     Set_GT_Relig(num, Work_A);
 }
+// ===== 1.0.29: AUTO-FIM DO STATIC — o tempo =====
+// O STATIC trava e espera que algo o desligue. Com o AUTO-FIM ele tem um prazo proprio.
+//
+// NAO HA CAMPO NOVO, e nao havia onde por um: o registro de 96 bits esta cheio. Estes
+// sao os bits 18-21 do SPVAR_C, o LAT do TURBO, que num STATIC sao lixo — Get_Turbo_Lat
+// so e lido dentro de Executar_Turbo_Fonte e do Disparo_Unico, ambos atras de
+// DST_TIPO_TURBO. Um MOD nunca e STATIC e TURBO ao mesmo tempo.
+//
+// A TABELA e a propria Trb_Lat_Ms (16 valores, 0 a 750 ms): mesma largura, mesmos bits,
+// nenhuma tabela nova. O indice 0 devolve 0, entao o OFF e o proprio zero — nao precisa
+// de valor reservado, e um MOD gravado antes desta versao chega com 0 e nao muda de
+// comportamento, que era a condicao para mexer nisto.
+function Get_Estatc_Autofim(num)      { return Get_Turbo_Lat(num); }
+function Set_Estatc_Autofim(num, v)   { Set_Turbo_Lat(num, v); }
 // v3zw: SINAL do STATIC em destino de EIXO. Um eixo tem direcao, e o STATIC precisa
 // saber qual — travar sempre no positivo cobriria so metade do curso e deixaria de fora
 // justamente "andar para frente", que no LY e negativo.
@@ -3580,9 +3602,20 @@ function Executar_Estatc_Fonte(num) {
         // eixo, e para que destravar pelo teto e travar de novo nao deixe residuo.
         if(!Estatc_Teto(num)) {
             if(Zona_Ativa_Fonte(num)) {
-                if(!Estatc_Travado(num)) Set_Estatc_Neg(num, 0);
+                // 1.0.29: a BORDA DE SUBIDA e onde o relogio do auto-fim zera — cada
+                // acionamento novo dentro da janela renova o prazo, como os outros tempos
+                // do projeto. Nao pode ser por quadro: enquanto o botao esta segurado o
+                // STATIC e reafirmado todo quadro, e zerar ali faria o prazo so comecar
+                // depois de soltar, que nao e o que foi pedido.
+                if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
                 Set_Estatc_Travado(num, 1);
             }
+        } else if(!Zona_Ativa_Fonte(num)) {
+            // 1.0.29: VOLTOU AO REPOUSO, pode travar de novo. Antes isto so existia dentro
+            // do ramo do THR_OUT, que e exclusivo do CAT_GATILHO — um botao comum que
+            // destravasse pelo auto-fim ficaria com o teto preso para sempre e o MOD nunca
+            // mais travaria. A regra e a mesma que ja estava escrita ali, generalizada.
+            Set_Estatc_Teto(num, 0);
         }
         if(Estatc_Travado(num)) {
             Work_E = Estatc_Val(num);   // Estatc_Val usa Work_E/Pipe_Val por dentro; a
@@ -3601,6 +3634,34 @@ function Executar_Estatc_Fonte(num) {
     Est_Tmp = Work_E;
     if(Ler_Fonte(num) < 0) Est_Tmp = -Work_E;
     Estatc_Escrever_Dst_Val(Dst_Mask(num), Work_E, Est_Tmp);
+}
+// ===== 1.0.29: AUTO-FIM DO STATIC — a contagem =====
+// O CRONOMETRO tambem nao e variavel nova: e o DS_TrbSt_X_nn, a celula opaca de estado do
+// TURBO. Fora do TURBO ela so e tocada por um Set_TrbSt_X(num, 0) no Aplicar_RespOff_Inst,
+// que e exatamente o zerar certo ao finalizar — e e int comum, RAM, nunca EEPROM: o
+// contador roda a cada volta do main e nao grava nada.
+//
+// DOIS MODOS, porque ha DOIS CAMINHOS de STATIC e eles saem por lugares diferentes:
+//   modo 0  com ALFA   — chamado depois de Executar_Estatc_Fonte, que acende Estatc_Travado
+//   modo 1  sem ALFA   — chamado no ramo FONTE_NENHUMA, que escreve e volta sem travar
+function Estatc_Autofim(num, modo) {
+    Work_A = Get_Estatc_Autofim(num);
+    if(Work_A == 0) return;                          // OFF — o indice 0 da tabela
+    if(modo == 0 && !Estatc_Travado(num)) return;    // sem trava, nao ha o que contar
+    Work_B = Get_TrbSt_X(num) + get_rtime();
+    if(Work_B < Trb_Lat_Ms(Work_A)) { Set_TrbSt_X(num, Work_B); return; }
+    Set_TrbSt_X(num, 0);
+    if(modo == 0) {
+        // O TETO e obrigatorio, nao enfeite: com a fonte ainda acionada, soltar a trava
+        // sem ele faria o Executar_Estatc_Fonte retravar no quadro seguinte e o destino
+        // piscaria na frequencia do quadro. Ele cai sozinho quando a fonte volta ao
+        // repouso, pelo ramo que a 1.0.29 acrescentou la.
+        Set_Estatc_Travado(num, 0);
+        Set_Estatc_Teto(num, 1);
+        return;
+    }
+    Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+    Aplicar_RespOff_Inst(num);
 }
 // ===== V3-g: TURBO — adaptado de Executar_Turbo_X, mesma máquina de oscilação, reaproveita
 // Get/Set_TrbSt_X como célula de estado opaca (não precisa de variável nova).
@@ -4229,6 +4290,10 @@ function Run_Instance_v3(num) {
         // destinos de eixo, no sinal do DIR (era sempre positivo — LY travava "para tras").
         Gama_Val(num, 100);
         Estatc_Escrever_Dst_Val(Dst_Mask(num), Gv_V, Gv_V * Gama_Sinal(num));
+        // 1.0.29: o STATIC SEM ALFA escreve aqui e volta — nunca passa pelo
+        // Executar_Estatc_Fonte. O auto-fim tem de ser chamado neste ramo tambem, no
+        // modo 1, senao ele so funcionaria no STATIC que tem fonte. Era esse o furo.
+        Estatc_Autofim(num, 1);
         return;
     }
     if(Get_F1_Tipo(num) == DST_TIPO_DIRECT) {
@@ -4253,7 +4318,7 @@ function Run_Instance_v3(num) {
         // DIGITAL nada muda — Aplicar_Acc ja ignorava acumulador zerado.
         // Fonte PASSIVO com destino no PROPRIO eixo continua suprimida por Suprime_Fonte.
     }
-    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) Executar_Estatc_Fonte(num);
+    if(Get_F1_Tipo(num) == DST_TIPO_ESTATC) { Executar_Estatc_Fonte(num); Estatc_Autofim(num, 0); }
     if(Get_F1_Tipo(num) == DST_TIPO_TURBO)  Executar_Turbo_Fonte(num);
 }
 // A instância está ativa agora? (SEMPRE_ATIVO sem gatilho = sempre; senão consulta Inst_Ativa)
@@ -5315,10 +5380,12 @@ function Ajust_Scr_Btn() {
     if(Wz_SubCursor > Wz_ScrTop + 1) Wz_ScrTop = Wz_SubCursor - 1;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
-// 1.0.28 — a janela da tela do GAMA (MenuDin 103). Quatro linhas visiveis, nao duas: as
-// outras telas rolam LISTAS (itens iguais, 20px entre eles); esta rola CAMPOS, no passo
-// denso de 13px que ja cabia quatro. So o HOLD passa de quatro, e rola exatamente um.
-function Ajust_Scr_Gama() {
+// 1.0.28 — a janela de QUATRO linhas visiveis, nao duas: as telas que rolam LISTAS tem
+// itens iguais a 20px, estas rolam CAMPOS no passo denso de 13px, que ja cabia quatro.
+// 1.0.29: nasceu para a tela do GAMA (MenuDin 103) e agora serve tambem a de DESTINO
+// (MenuDin 105), que passou a ter cinco itens no STATIC. As duas rolam exatamente um, e
+// o corpo era identico — duas funcoes iguais seriam duas verdades a manter.
+function Ajust_Scr_4L() {
     if(Wz_SubCursor < Wz_ScrTop) Wz_ScrTop = Wz_SubCursor;
     if(Wz_SubCursor > Wz_ScrTop + 3) Wz_ScrTop = Wz_SubCursor - 3;
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
@@ -6540,7 +6607,14 @@ function Commit_Wz_Tipo(num) {
     Set_Combo_Dst(num, 2, Wz_Cmb_D2); Set_Combo_Tmp(num, 2, Wz_Cmb_T2);
     Set_Combo_Dst(num, 3, Wz_Cmb_D3); Set_Combo_Tmp(num, 3, Wz_Cmb_T3);
     Set_Combo_Dst(num, 4, Wz_Cmb_D4); Set_Combo_Tmp(num, 4, Wz_Cmb_T4);
-    Set_Turbo_Lat(num,    Wz_Turbo_Lat);
+    // 1.0.29: os bits 18-21 sao UM CAMPO POR TIPO — LAT no TURBO, AUTO-FIM no STATIC,
+    // nada no DIRECT. O risco aqui e grande: o app poe lat:4 de padrao em QUALQUER MOD,
+    // e medido na biblioteca real, os 11 MODs STATIC chegavam TODOS com valor nesses bits
+    // (dez com 4, um com 2). Sem este zero, um MOD que foi TURBO e virou DIRECT levaria
+    // um auto-fim que a tela do DIRECT nem mostra.
+    if(Wz_Tipo == DST_TIPO_DIRECT)      Set_Turbo_Lat(num, 0);
+    else if(Wz_Tipo == DST_TIPO_ESTATC) Set_Estatc_Autofim(num, Wz_Turbo_Lat);
+    else                                Set_Turbo_Lat(num, Wz_Turbo_Lat);
     Set_Turbo_Modo(num,   Wz_Turbo_Modo);
     Set_Turbo_Ciclos(num, Wz_Turbo_Ciclos);
 }
@@ -6931,15 +7005,21 @@ function Update_OLED() {
             if(Wz_ScrTop > 0)  print(120, 14, 0, 1, SCR_UP[0]);   // v3zj: era 13, colava na linha do cabecalho
             if(Wz_ScrTop + 2 <= 10) print(120, FOOTER_Y, 0, 1, SCR_DN[0]);
         } else {
-            // v3zr: quatro linhas fixas, sem rolagem. Fonte 0 e rotulo curto (D1..D4)
+            // v3zr: quatro linhas, sem rolagem. Fonte 0 e rotulo curto (D1..D4)
             // para o nome do destino nao encostar no valor — TRIANGLE e o mais longo.
             // v3zt: quatro linhas em 14/26/38/50. A ultima vai ate ~60, o que so cabe
             // porque esta tela NAO desenha o rodape — e a unica com 4 linhas, e as
             // instrucoes (LT/RT X_OK O_SAI) sao as mesmas de todas as outras telas.
-            Print_Dst4_Row(0, 14);
-            Print_Dst4_Row(1, 26);
-            Print_Dst4_Row(2, 38);
-            Print_Dst4_Row(3, 50);
+            // 1.0.29: passou a ROLAR, porque o STATIC ganhou um quinto item, o AUTO-FIM.
+            // As quatro linhas FICAM — a janela desliza uma, como a do GAMA. Nao havia
+            // onde por uma quinta: a quarta ja vai a ~60 e os 64px da tela acabam ali.
+            // O DIRECT segue com 4 itens e nunca rola; o STATIC tem 5.
+            Print_Dst4_Row(Wz_ScrTop,     14);
+            Print_Dst4_Row(Wz_ScrTop + 1, 26);
+            Print_Dst4_Row(Wz_ScrTop + 2, 38);
+            Print_Dst4_Row(Wz_ScrTop + 3, 50);
+            if(Wz_ScrTop > 0) print(120, 14, 0, 1, SCR_UP[0]);
+            if(Wz_Tipo == DST_TIPO_ESTATC && Wz_ScrTop == 0) print(120, 50, 0, 1, SCR_DN[0]);
             return;
         }
         print(5, FOOTER_Y, 0, 1, NAV_WZ[0]);
@@ -7313,12 +7393,21 @@ function Print_Turbo_Dst_Row(idx, y) {
 // v3zr: uma das quatro linhas de destino do DIRECT/STATIC. Layout enxuto: rotulo D1..D4
 // em x=12, valor em x=45. Com fonte 0 o nome mais longo (TRIANGLE, 8 chars ~ 56px)
 // termina em ~101, bem dentro dos 128 — sem corte e sem sobrepor.
+// 1.0.29: a funcao continua com o nome Dst4 porque QUATRO sao as SAIDAS do DIRECT/STATIC
+// nesta linha. A quinta linha nao e uma saida: e o AUTO-FIM, e so existe no STATIC.
+// Os guardas de indice existem porque a tela agora ROLA — ela pede idx = Wz_ScrTop+3, que
+// com o ScrTop em 1 chega a 4, e no DIRECT esse item nao deve ser desenhado.
 function Print_Dst4_Row(idx, y) {
+    if(idx < 0 || idx > 4) return;
+    if(idx == 4 && Wz_Tipo != DST_TIPO_ESTATC) return;
     if(idx == Wz_SubCursor) print(2, y, 0, 1, SCR_SEL[0]);
     if(idx == 0) { print(12, y, 0, 1, CMB_P1[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D1); return; }
     if(idx == 1) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
     if(idx == 2) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
-    print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4);
+    if(idx == 3) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
+    // O valor sai do Wz_Turbo_Lat de proposito: sao os MESMOS bits, e um MOD nunca e
+    // STATIC e TURBO ao mesmo tempo. Variavel nova aqui seria uma segunda verdade.
+    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Lat_Val(80, y, Wz_Turbo_Lat);
 }
 function Print_Cmb_Dst(x, y, v) {
     if(v == 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
