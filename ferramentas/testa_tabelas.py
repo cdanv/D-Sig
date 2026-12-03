@@ -79,6 +79,12 @@ PARES = [
     ('TPASSO', 'Trb_Tempo_Ms',    'tempo de cada passo do TURBO'),
     ('TLAT',   'Trb_Lat_Ms',      'latencia entre passos do TURBO'),
     ('TAFTER', 'After_Ms',        'atraso do GAMA AFTER'),
+    # 1.0.30: o AUTO-FIM ganhou tabela propria. Ela divide os BITS com o LAT mas nao
+    # divide mais os VALORES, e um par app<->script que ninguem confere e exatamente o
+    # tipo de divergencia que este arquivo existe para pegar. Na linha RAM ela passou
+    # despercebida na primeira rodada: tabela nova entrando nos DOIS lados ao mesmo
+    # tempo nao tem como ser vista por uma lista de pares escrita a mao.
+    ('TAFIM',  'Afim_Ms',         'AUTO-FIM do DELTA STATIC'),
     ('TDELAY', 'Delay_Ms',        'DELAY do MOD'),
 ]
 for nome_app, fn, desc in PARES:

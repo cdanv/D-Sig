@@ -107,12 +107,31 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
+**Versão 1.0.30.** O **AUTO-FIM do STATIC ganhou tabela de tempo própria**, de `0.05s` a
+`4.00s`.
+
+Na 1.0.29 ele reusava a tabela da Latência do TURBO, que vai de 10 a 750 ms. Economizava —
+os dois campos moram nos **mesmos bits** (SPVAR_C 18-21) — mas media a coisa errada: a
+Latência é o intervalo *entre disparos* de um TURBO, e o AUTO-FIM é *quanto tempo um
+destino fica travado*. Com teto de 750 ms o AUTO-FIM era um pulso, não um prazo.
+
+Os bits continuam os mesmos e **nenhum bit novo foi gasto**. A nova tabela:
+
+`---` · `0.05s` · `0.10s` · `0.25s` · `0.50s` · `1.00s` · `1.50s` · `2.00s` · `2.50s` · `3.00s` · `3.50s` · `4.00s`
+
+**E não mexe no selo nem na EEPROM.** O selo é hash do *modelo* do app, não dos bits:
+trocar o que um índice significa não muda o JSON dos MODs, então nenhum jogo é marcado
+como alterado. E não há aparelho com AUTO-FIM gravado — o recurso entrou na 1.0.29, que
+ainda não passou pelo compilador. Sobram 4 dos 16 valores que os bits comportam; mudá-los
+é de graça só enquanto ninguém usar o campo.
+
 **Versão 1.0.29.** O **STATIC ganhou um auto-finalizador.**
 
 O STATIC trava o destino e só cai por gatilho finalizador, por outro MOD ou pelo teto do
 THR_OUT. Agora ele pode ter um **prazo**: vencido, solta-se sozinho. O padrão é `---`
-(desligado), e a tabela é a mesma da Latência do TURBO — 16 valores, de 10 a 750 ms. Cada
-acionamento novo dentro da janela **renova** o prazo, como os outros tempos do projeto.
+(desligado), e a tabela era a mesma da Latência do TURBO — 16 valores, de 10 a 750 ms;
+desde a 1.0.30 ela é própria, de `0.05s` a `4.00s`. Cada acionamento novo dentro da janela
+**renova** o prazo, como os outros tempos do projeto.
 
 **Não custou memória nova, e isso foi medido.** O tempo mora nos bits 18-21 do SPVAR_C,
 que são o `LAT` do TURBO: num MOD STATIC esses bits são lixo, porque `Get_Turbo_Lat` só é
@@ -143,7 +162,7 @@ campos, e a tela voltou a rolar em **janela deslizante**. E o **GAMA AFTER deixo
 finalizar às cegas**: a janela de atraso só se abre se houver MOD ativo para desligar, e
 se fecha sem efeito caso ele caia antes do fim — antes ela matava o que subisse dentro
 dela. A versão anterior validada no compilador é a 1.0.26; a 1.0.27 e a 1.0.28 mudaram o
-script e ainda não passaram por ele — a 1.0.29 também não. O histórico de cada versão está no
+script e ainda não passaram por ele — a 1.0.29 e a 1.0.30 também não. O histórico de cada versão está no
 [`LEIAME.md`](LEIAME.md). **O script ainda não passou pelo compilador do Zen Studio nem
 pelo aparelho**: antes de confiar nela, faça o Build e confira 0 erros e 0 avisos.
 

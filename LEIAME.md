@@ -1408,6 +1408,61 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.30 — o AUTO-FIM ganhou tabela própria (03/12/2026)
+
+**O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.
+
+Mesma mudança da **D-Sig RAM 1.0.8**, feita aqui pela regra de paridade: os tempos do
+AUTO-FIM do STATIC passam a ser `50 100 250 500 1000 1500 2000 2500 3000 3500 4000` ms.
+Com o `---`, são 12 valores, e os bits do campo comportam 16.
+
+#### O que estava errado era reusar os VALORES, não os bits
+
+Na 1.0.29 o AUTO-FIM nasceu reusando a `Trb_Lat_Ms`. Para os **bits** o argumento vale e
+continua valendo: os dois campos moram em SPVAR_C 18-21 e o que os distingue é o tipo do
+DELTA, que já era consultado. Mas a Latência mede o intervalo *entre disparos* de um TURBO
+— dezenas de milissegundos — e o AUTO-FIM mede *quanto tempo um destino fica travado* —
+segundos. Com teto de 750 ms, era um pulso, não um prazo.
+
+Custou `Afim_Ms`, `Print_Afim_Val`, doze `const string` e **nenhum bit**.
+
+#### Por que nesta linha isso também não mexe na EEPROM
+
+Aqui há persistência, então a pergunta é obrigatória: trocar uma tabela reinterpreta todo
+índice já gravado, e há índices gravados em aparelho. Duas razões para estar seguro, e as
+duas foram conferidas antes de mexer:
+
+- **O selo não muda.** Ele é FNV-1a sobre o *modelo* do app (`JSON.stringify(j.mods)` mais
+  o nome), não sobre os bits. Trocar o que um índice **significa** não altera o JSON dos
+  MODs, logo nenhum jogo é marcado como alterado e nenhum `Config_Inicial` é forçado.
+- **Não existe aparelho com AUTO-FIM gravado.** O recurso entrou na 1.0.29, publicada hoje
+  e ainda não compilada. E na biblioteca real os 11 MODs STATIC estão todos em `---`.
+
+#### O cursor e o MOD que troca de tipo
+
+A tela do DELTA tem dois trechos sobre o mesmo `Wz_Turbo_Lat`: o do TURBO, onde ele é
+Latência e vai até 15, e o do DIRECT/STATIC (sub-cursor 4, a quinta linha), onde é AUTO-FIM
+e agora para em **11**. Só o segundo mudou.
+
+O `Wz_Turbo_Lat` é carregado de `Get_Turbo_Lat(num)` seja qual for o tipo, então um MOD que
+era TURBO com Latência 15 e vira STATIC chega com 15, fora da tabela nova. Por isso
+`Afim_Ms` e `Print_Afim_Val` são totais: o último ramo é `>= 11`, não `== 11`.
+
+#### O portão não sabia que havia um par novo
+
+A verificação de tabelas compara app e script valor por valor, e existe exatamente para
+pegar divergência de tabela. Na linha RAM ela passou **verde** na primeira rodada depois da
+mudança, porque a lista de pares é escrita à mão e `TAFIM`/`Afim_Ms` não estava nela —
+tabela nova entrando nos dois lados ao mesmo tempo não tem como ser vista por uma lista
+estática. O par entrou nas duas linhas, com quatro sabotagens provadas em cada:
+
+| sabotagem | o que reprovou |
+|---|---|
+| o app muda `2.00s` para `2.50s` | `idx 7: app 2500 ms, script 2000 ms` |
+| o script muda `1000` para `1200` | `idx 5: app 1000 ms, script 1200 ms` |
+| o app perde o último valor | `app tem 11 valores, script tem 12` |
+| o `Estatc_Autofim` volta a `Trb_Lat_Ms` | 6 reprovações no `sim/autofim.c` |
+
 ### 1.0.29 — o auto-finalizador do STATIC (03/12/2026)
 
 **O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.

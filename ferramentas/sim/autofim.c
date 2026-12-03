@@ -50,7 +50,7 @@ static void tap(int b){IV[b]=100;step(2);IV[b]=0;step(2);}   /* 4 quadros = 40 m
 static int falhas=0;
 static void ver(const char*n,int ok){printf("  %s  %s\n",ok?"ok ":"NAO",n); if(!ok)falhas++;}
 int main(void){
-  static const int SP[2][3]={{1073817603,-1525086948,-1238363904},
+  static const int SP[2][3]={{1073817603,-1525086948,-1240723200},
                              {1073752067,-1525086948,-1241510176}};
   int k,q;
   memset(PVAR,0,sizeof(PVAR));

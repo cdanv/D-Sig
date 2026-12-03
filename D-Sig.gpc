@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.29";
+const string DS_VERSAO    = "D-Sig 1.0.30";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -114,6 +114,10 @@ const string LATT_6  = "60ms";  const string LATT_7  = "80ms";  const string LAT
 const string LATT_9  = "120ms"; const string LATT_10 = "150ms"; const string LATT_11 = "200ms";
 const string LATT_12 = "250ms"; const string LATT_13 = "350ms"; const string LATT_14 = "500ms";
 const string LATT_15 = "750ms";
+const string AFIM_0  = "---";   const string AFIM_1  = "0.05s"; const string AFIM_2  = "0.10s";
+const string AFIM_3  = "0.25s"; const string AFIM_4  = "0.50s"; const string AFIM_5  = "1.00s";
+const string AFIM_6  = "1.50s"; const string AFIM_7  = "2.00s"; const string AFIM_8  = "2.50s";
+const string AFIM_9  = "3.00s"; const string AFIM_10 = "3.50s"; const string AFIM_11 = "4.00s";
 const string AFT_0 = "50ms";  const string AFT_1 = "100ms"; const string AFT_2 = "150ms";
 const string AFT_3 = "200ms"; const string AFT_4 = "300ms"; const string AFT_5 = "500ms";
 const string AFT_6 = "1.0s";  const string AFT_7 = "2.0s";
@@ -1181,7 +1185,7 @@ function Mnu_Delta_Dst() {
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2--; if(Wz_Cmb_D2 < 0) Wz_Cmb_D2 = 18; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3--; if(Wz_Cmb_D3 < 0) Wz_Cmb_D3 = 18; }
             else if(Wz_SubCursor == 3) { Wz_Cmb_D4--; if(Wz_Cmb_D4 < 0) Wz_Cmb_D4 = 18; }
-            else                       { Wz_Turbo_Lat--; if(Wz_Turbo_Lat < 0) Wz_Turbo_Lat = 15; }
+            else                       { Wz_Turbo_Lat--; if(Wz_Turbo_Lat < 0 || Wz_Turbo_Lat > 11) Wz_Turbo_Lat = 11; }
             Update_OLED();
         }
         if(event_press(PS5_RIGHT)) {
@@ -1189,7 +1193,7 @@ function Mnu_Delta_Dst() {
             else if(Wz_SubCursor == 1) { Wz_Cmb_D2++; if(Wz_Cmb_D2 > 18) Wz_Cmb_D2 = 0; }
             else if(Wz_SubCursor == 2) { Wz_Cmb_D3++; if(Wz_Cmb_D3 > 18) Wz_Cmb_D3 = 0; }
             else if(Wz_SubCursor == 3) { Wz_Cmb_D4++; if(Wz_Cmb_D4 > 18) Wz_Cmb_D4 = 0; }
-            else                       { Wz_Turbo_Lat++; if(Wz_Turbo_Lat > 15) Wz_Turbo_Lat = 0; }
+            else                       { Wz_Turbo_Lat++; if(Wz_Turbo_Lat > 11) Wz_Turbo_Lat = 0; }
             Update_OLED();
         }
     }
@@ -2209,7 +2213,7 @@ function Estatc_Autofim(num, modo) {
     if(Work_A == 0) return;
     if(modo == 0 && !Estatc_Travado(num)) return;
     Work_B = Get_TrbSt_X(num) + get_rtime();
-    if(Work_B < Trb_Lat_Ms(Work_A)) { Set_TrbSt_X(num, Work_B); return; }
+    if(Work_B < Afim_Ms(Work_A)) { Set_TrbSt_X(num, Work_B); return; }
     Set_TrbSt_X(num, 0);
     if(modo == 0) {
         Set_Estatc_Travado(num, 0);
@@ -3021,6 +3025,20 @@ function Trb_Lat_Ms(idx) {
     if(idx == 13) return 350;
     if(idx == 14) return 500;
     return 750;
+}
+function Afim_Ms(idx) {
+    if(idx ==  0) return 0;
+    if(idx ==  1) return 50;
+    if(idx ==  2) return 100;
+    if(idx ==  3) return 250;
+    if(idx ==  4) return 500;
+    if(idx ==  5) return 1000;
+    if(idx ==  6) return 1500;
+    if(idx ==  7) return 2000;
+    if(idx ==  8) return 2500;
+    if(idx ==  9) return 3000;
+    if(idx == 10) return 3500;
+    return 4000;
 }
 function Trb_Valor_Eixo(mod, pack, raw) {
     Work_N = pack & 0x7FF;
@@ -4824,7 +4842,7 @@ function Print_Dst4_Row(idx, y) {
     if(idx == 1) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
     if(idx == 2) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
     if(idx == 3) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
-    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Lat_Val(80, y, Wz_Turbo_Lat);
+    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Afim_Val(80, y, Wz_Turbo_Lat);
 }
 function Print_Cmb_Dst(x, y, v) {
     if(v == 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
@@ -4847,6 +4865,20 @@ function Print_Lat_Val(x, y, idx) {
     if(idx == 13) print(x, y, 0, 1, LATT_13[0]);
     if(idx == 14) print(x, y, 0, 1, LATT_14[0]);
     if(idx == 15) print(x, y, 0, 1, LATT_15[0]);
+}
+function Print_Afim_Val(x, y, idx) {
+    if(idx ==  0) print(x, y, 0, 1, AFIM_0[0]);
+    if(idx ==  1) print(x, y, 0, 1, AFIM_1[0]);
+    if(idx ==  2) print(x, y, 0, 1, AFIM_2[0]);
+    if(idx ==  3) print(x, y, 0, 1, AFIM_3[0]);
+    if(idx ==  4) print(x, y, 0, 1, AFIM_4[0]);
+    if(idx ==  5) print(x, y, 0, 1, AFIM_5[0]);
+    if(idx ==  6) print(x, y, 0, 1, AFIM_6[0]);
+    if(idx ==  7) print(x, y, 0, 1, AFIM_7[0]);
+    if(idx ==  8) print(x, y, 0, 1, AFIM_8[0]);
+    if(idx ==  9) print(x, y, 0, 1, AFIM_9[0]);
+    if(idx == 10) print(x, y, 0, 1, AFIM_10[0]);
+    if(idx >= 11) print(x, y, 0, 1, AFIM_11[0]);
 }
 function Print_TrbTmp_Val(x, y, idx) {
     if(idx == 0) print(x, y, 0, 1, TRBT_0[0]);
