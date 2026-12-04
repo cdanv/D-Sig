@@ -129,3 +129,160 @@ Três itens que o estudo encontrou e que dependem de decisão, não de medição
    ser um número só, configurável.
 3. **D1 e D2 exigem duplo clique; D3 e D4 exigem segurar.** Quem não consegue duplo clique
    perde dois dos quatro domínios, e perde justamente os dois primeiros.
+
+---
+
+## 2. ALFA (a fonte)
+
+Para repetir esta seção: `cd ferramentas && python3 medir.py alfa`. Medida nas duas
+linhas, **as 64 linhas de saída são idênticas**.
+
+### 2.1 O que é
+
+**ALFA é a fonte do sinal** — de onde vem o que o MOD vai responder. São 23 opções (`---`,
+touch, os quatro eixos, os dois gatilhos, os botões) mais o campo **ATIVO/PASSIVO**.
+
+O ALFA pode estar vazio, e aí a fonte é outra. **São três casos, e só três:**
+
+| caso | quem é a fonte | medido |
+|---|---|---|
+| tem ALFA | o eixo/gatilho/botão escolhido | `LY=70 → RY=70`, no mesmo quadro |
+| sem ALFA, com GAMA que liga | **o GAMA** | HOLD no CIRCLE → o destino espelha o botão |
+| sem ALFA e sem GAMA que liga | **o DELTA do alvo do ZETA ASSOC** | sobe 10 ms após o anfitrião |
+
+Em **todos os três**, o BETA é o condicionador da resposta do DELTA (§2.5).
+
+### 2.2 Onde mora
+
+| | |
+|---|---|
+| a fonte | `SPVAR_A`, lida por `Get_Fonte_Tipo` / `Get_Fonte_Num` |
+| ATIVO/PASSIVO | `SPVAR_A` bit `SHIFT_FONTE_PASSIVO = 10` |
+| o DELAY | 2 bits em `SHIFT_DELAY` — 4 valores: OFF, 300, 700, 1200 ms |
+| quem lê | `Run_Instance_v3`, e `Suprime_Fonte` / `Suprime_Gatilhos` para o PASSIVO |
+
+### 2.3 O órfão
+
+Um MOD **sem ALFA e sem GAMA que ligue** não tem como subir por conta própria. Ele é
+adotado pelo alvo do seu **ZETA ASSOC**, e é obrigatório ter um: medido, o mesmo MOD sem
+relação nenhuma **nunca sobe**.
+
+`Adotar_Orfao(m)` tem quatro guardas, nesta ordem, e a terceira é a que responde:
+
+```c
+if(Get_Fonte_Tipo(m) != FONTE_NENHUMA) return;   // tem ALFA: não é órfão
+if(Tem_Gatilho_Estado(m)) return;                // tem GAMA que liga: não é órfão
+Work_A = Get_F1_Assoc(m);  if(!Work_A) return;   // SÓ o ASSOC adota
+Work_A = Work_A & Mod_Apto;                      // e o alvo tem de estar no domínio ativo
+```
+
+Medido, com um MOD órfão apontado para um anfitrião:
+
+| relação ZETA no órfão | o órfão sobe? |
+|---|---|
+| **ASSOC** | sim, 10 ms depois do anfitrião |
+| EXCL | não |
+| BLOQ | não |
+| nenhuma | não |
+
+**Os 10 ms não são atraso de adoção: é a volta.** O órfão segue a *resposta* do alvo
+(`Bloq_Snap_Resp`), não a ativação dele, e a resposta do quadro só fica pronta no fim do
+`Run_Pipeline`. Ele sobe na **borda** dessa resposta — de pé neste quadro e não no
+anterior.
+
+**"Sem GAMA" quer dizer "sem GAMA que LIGUE".** Um gatilho marcado FINALIZA não liga nada
+(`Gatilho_Alterna_G` devolve 0), logo não conta como gatilho de estado, e o MOD volta a ser
+órfão. Medido:
+
+| MOD com TOGGLE no SQUARE | ligado pelo próprio botão | adotado pelo ASSOC |
+|---|---|---|
+| modo **ALTERNA** | sim (alterna a cada batida) | **não** |
+| modo **FINALIZA** | **nunca sobe** | **sim**, 10 ms após o anfitrião |
+
+É o MOD_03 do futebol, que ficava inerte antes da v7a — o gatilho não ligava por ser
+FINALIZA e o ASSOC não o adotava por ele "ter GAMA".
+
+### 2.4 ATIVO / PASSIVO
+
+O campo não fala do MOD: fala da **fonte**. ATIVO = presença física, o sinal da fonte chega
+ao jogo. PASSIVO = sinal suprimido.
+
+| configuração | o que chega ao jogo | medido |
+|---|---|---|
+| gatilho L2, ATIVO | o L2 **e** a resposta | `L2=80` e `RY=80` |
+| gatilho L2, PASSIVO | só a resposta | **o L2 não aparece**, `RY=80` |
+| botão CROSS, ATIVO | o CROSS e a resposta | `CR=100` e `RY=100` |
+| botão CROSS, PASSIVO | só a resposta | **o CROSS não aparece** |
+| **sem ALFA**, ATIVO | o botão do GAMA e a resposta | `CI=100` e `SQ=100` |
+| **sem ALFA**, PASSIVO | só a resposta | **o CIRCLE não aparece** |
+
+As duas últimas linhas são a parte que mais se esquece: **com a fonte em `---` o campo
+continua valendo, e é ele que decide se os botões do GAMA chegam ao jogo.**
+`Suprime_Gatilhos(num)` zera os cinco — BLOK, 2CLK, TOGGLE, HOLD e AFTER —, e é chamada em
+três pontos do `Run_Instance_v3`, incluindo **dentro da trava de entrada**: travada, a
+instância não detecta nem responde, mas ainda suprime, senão o botão vazaria para o jogo
+justamente quando o MOD está em silêncio.
+
+**A fonte que é também o destino.** Medido com ALFA L2, destino L2, THR_IN 50, MULT x1.5:
+
+| entrada no L2 | ATIVO | PASSIVO |
+|---|---|---|
+| 30 (fora da zona) | **30** — passa cru | **0** — suprimido |
+| 80 (dentro) | 100 (80 × 1,5 saturado) | 100 |
+
+É a frase "fora da subordinação o sinal passa normalmente", medida. E ela é exata por um
+motivo mecânico: **fora da zona nenhum DELTA escreve naquele botão**, e o que não se
+escreve fica sendo o físico. Em PASSIVO a supressão escreve 0, então fora da zona não chega
+nada.
+
+### 2.5 O BETA condiciona os três casos
+
+Medido, com a mesma entrada e três MULTs:
+
+| | x0.5 | x1.0 | x1.9 |
+|---|---|---|---|
+| com ALFA (LY em 50) | 25 | 50 | 95 |
+| sem ALFA (o GAMA é a fonte) | 50 | 100 | 100 |
+| órfão adotado por ASSOC | 50 | 100 | 100 |
+
+As duas últimas linhas dizem uma coisa que a tela não diz: **sem fonte não há valor a
+multiplicar, e o MULT passa a ser a amplitude.** Então x1.0 e x1.9 saem iguais — ambos
+saturam em 100 — e quem configura x1.9 num MOD sem ALFA não está pedindo nada que o x1.0 já
+não faça. O DIR continua valendo normalmente: medido, o órfão com DIR negativo sai −100.
+
+### 2.6 O DELAY
+
+**O DELAY é o atraso da resposta do DELTA, contado do momento em que a fonte sobe.**
+Confirmado, e com o mesmo erro em todos os casos:
+
+| | tela | medido | erro |
+|---|---|---|---|
+| com ALFA | 300 ms | 290 ms | **−10 ms** |
+| com ALFA | 700 ms | 690 ms | −10 ms |
+| com ALFA | 1200 ms | 1190 ms | −10 ms |
+| sem ALFA (GAMA é a fonte) | 300 ms | 290 ms | −10 ms |
+| sem ALFA | 700 ms | 690 ms | −10 ms |
+
+Os −10 ms são o **item 2 do plano** do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e a causa é
+uma linha: `Delay_Passou` arma com `Set_Dly(...)` e no **mesmo quadro** faz
+`Work_N - get_rtime()`, então o prazo nasce com um quadro já andado. É a regra 1 — *um
+prazo não conta o quadro em que arma* — aplicada ao contrário.
+
+Três coisas que o DELAY **não** faz, e que valem estar escritas:
+
+1. **Não atrasa a descida.** Medido com TOGGLE + DELAY 300 ms e duas batidas: sobe em
+   290 ms, cai em 520 ms — no quadro da segunda batida, sem atraso nenhum.
+2. **Com ALFA, exige a fonte de pé até o prazo.** Toque de 80 ms com DELAY 300 ms: a
+   resposta **nunca sobe**. Solte antes e o prazo morre.
+3. **Sem ALFA, não exige nada de pé.** O mesmo DELAY 300 ms num TOGGLE sobe em 290 ms
+   depois de um toque de 20 ms — porque ali quem está de pé é o *estado* que o gatilho
+   ligou, não o dedo. É a observação do modelo ("o GAMA assume a fonte com as condições
+   Modo e Delay"), e a diferença entre os dois casos é consequência, não escolha.
+
+### 2.7 Em aberto
+
+1. **x1.9 e x1.0 são indistinguíveis sem ALFA** (§2.5). Ou a tela avisa, ou o campo some
+   quando não há fonte — hoje ele aceita uma configuração que não tem efeito.
+2. **O −10 ms do DELAY** (§2.6). Item 2 do plano, ainda sem decisão.
+3. **O ATIVO/PASSIVO num MOD sem ALFA fala do GAMA**, mas na tela ele continua no bloco da
+   fonte, que está vazia. É a configuração mais útil do campo e a mais escondida.

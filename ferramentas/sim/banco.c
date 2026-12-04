@@ -28,6 +28,13 @@
  *                bitmap de MODs: bit 0 = MOD_01. ELAS NAO MORAM NAS TRES SPVARs — sao
  *                mascaras proprias, e o Config_Zeta() do init as zera. Por isso vem
  *                DEPOIS do BOOT, e exigem SUJO para o Recalc_Mascaras refazer o resto.
+ *   F n v        o Fin_nn do MOD n: FINALIZA nos bits 0-3, VE nos bits 4-7, na ordem do
+ *                Gatilho_Idx (0/4=2CLK 1/5=TOGGLE 2/6=HOLD 3/7=AFTER). TAMBEM NAO MORA NAS
+ *                SPVARs: o app o emite em Zeta_Fin(), dentro do Config_Zeta, ao lado do
+ *                ZETA, porque Zeta_Um ja gasta os quatro parametros que este projeto se
+ *                permite. Sem esta ordem o banco media ALTERNA onde a tela dizia FINALIZA
+ *                — e a culpa era do banco: o Fin ficava em zero.
+ *   L n v        o botao do BLOK do MOD n (1-based, como Set_Blok espera). Mesmo motivo.
  *   SUJO         marca Cfg_Sujo (preciso depois de semear ZETA apos o BOOT)
  *   W b [b...]   passa a observar estas saidas (indices do gpcrt.h)
  *   I b v        poe a entrada b no valor v, no instante corrente
@@ -106,6 +113,8 @@ int main(void) {
                                    for (i=0;i<nobs;i++) ult[i] = OV[obs[i]]; }
     else if (!strcmp(c, "Z"))    { int e, as, bl; scanf("%d %d %d %d", &n, &e, &as, &bl);
                                    Set_F1_Excl(n,e); Set_F1_Assoc(n,as); Set_F1_Bloq(n,bl); }
+    else if (!strcmp(c, "F"))    { scanf("%d %d", &n, &v); Set_Fin(n, v); }
+    else if (!strcmp(c, "L"))    { scanf("%d %d", &n, &v); Set_Blok(n, v); }
     else if (!strcmp(c, "BOOT0")) { gpc_init();
                                    for (i=0;i<43;i++) quadro();
                                    T = 0;

@@ -123,9 +123,12 @@ def roda(roteiro):
     roda.estado = estado
     return ev, marcas, cham
 
-def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT'):
+def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT', fin=(), blok=()):
     """Roteiro completo: observa, semeia, da boot, religa o ZETA e executa as ordens.
-    zeta = lista de (mod, excl, assoc, bloq), cada mascara um bitmap (bit 0 = MOD_01)."""
+    zeta = lista de (mod, excl, assoc, bloq), cada mascara um bitmap (bit 0 = MOD_01).
+    fin/blok = listas de (mod, valor). Como o ZETA, eles NAO moram nas tres SPVARs: o
+    gerador os emite em Zeta_Fin()/Zeta_Blk(), e o Config_Zeta() do init os zera. Quem
+    chama trincas() pega os valores prontos em ['fin'] e ['blok'] — ver cena_de()."""
     l = ['W ' + ' '.join(str(x) for x in watch)]
     tri = sp if isinstance(sp[0], (list, tuple)) else [sp]
     for k, t in enumerate(tri):
@@ -137,8 +140,18 @@ def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT'):
     if EEPROM: l.append('E 64 1')          # a marca de "migrado" do init da linha antiga
     l.append(boot)
     for n, e, a, b in zeta: l.append('Z %d %d %d %d' % (n, e, a, b))
-    if zeta: l += ['SUJO', 'T0']           # semear ZETA gasta quadros; o relogio volta a 0
+    for n, v in fin:  l.append('F %d %d' % (n, v))
+    for n, v in blok: l.append('L %d %d' % (n, v))
+    if zeta or fin or blok: l += ['SUJO', 'T0']   # semear gasta quadros; o relogio volta a 0
     return '\n'.join(l + list(ordens) + ['Q']) + '\n'
+
+def cena_de(casos, ordens, watch=(), zeta=(), slot=1, boot='BOOT'):
+    """Como cena(), mas a partir da saida de trincas(): leva o fin/blok de cada MOD sem
+    que quem mede tenha de lembrar deles. casos = lista de dicts {'sp','fin','blok'}."""
+    cs = [casos] if isinstance(casos, dict) else list(casos)
+    return cena([c['sp'] for c in cs], ordens, watch=watch, zeta=zeta, slot=slot, boot=boot,
+                fin =[(slot + k, c['fin'])  for k, c in enumerate(cs) if c.get('fin')],
+                blok=[(slot + k, c['blok']) for k, c in enumerate(cs) if c.get('blok')])
 
 def toque(btn, dur_ms, folga_ms=0):
     o = ['I %d 100' % btn, 'S %d' % dur_ms, 'I %d 0' % btn]
@@ -362,6 +375,127 @@ def b_delta(T):
         if t == 0 and v == 0: continue          # a linha de base das quatro saidas
         print('     %5d ms  %-9s %s' % (t, nm[b], 'sobe' if v else 'cai'))
 
+def b_alfa(T):
+    print('A FONTE DO SINAL. Quem e a fonte, quem chega ao jogo, e o que o DELAY conta.')
+    L2x, CRx, oL2 = g('L2'), g('CROSS'), id_('L2')
+    def um(spec, ordens, watch, **kw):
+        c = trincas({'x': spec})['x']
+        return roda(cena_de(c, ordens, watch=watch, **kw))[0], c
+    def fmt(ev, nomes):
+        return ' '.join('%d:%s=%d' % (t, nomes[b], v) for t, b, v in ev) or '(a saida nunca sobe)'
+    N = {L2x: 'L2', RY: 'RY', CI: 'CI', SQ: 'SQ', CRx: 'CR', g('L1'): 'L1'}
+
+    print('\n  1. QUEM E A FONTE — os tres casos do modelo.')
+    ev, _ = um({'d1': 1, 'gTog': ib('CIRCLE'), 'tipo': 0, 'fonte': if_('LY'),
+                'dst': [id_('RY'), 0, 0, 0]},
+               toque(CI, 20, 50) + ['I %d 70' % LY, 'S 50', 'I %d 0' % LY, 'S 50'], [RY])
+    print('     com ALFA (LY):        %s' % fmt(ev, N))
+    ev, _ = um({'d1': 1, 'gHold': ib('CIRCLE'), 'gHoldT': 0, 'tipo': 0,
+                'dst': [id_('SQUARE'), 0, 0, 0]},
+               ['I %d 100' % CI, 'S 300', 'I %d 0' % CI, 'S 200'], [SQ])
+    print('     sem ALFA, GAMA HOLD:  %s' % fmt(ev, N))
+    print('     (sem ALFA o DIRECT espelha o BOTAO do gatilho: e o GAMA que virou fonte)')
+    A = dict(STATIC, **TOG)
+    for rot, z, esp in (('com ZETA ASSOC', [(2, 0, 1, 0)], 'adotado'),
+                        ('sem relacao',    [],             'inerte'),
+                        ('com EXCL',       [(2, 1, 0, 0)], 'inerte'),
+                        ('com BLOQ',       [(2, 0, 0, 1)], 'inerte')):
+        t = trincas({'a': A, 'b': {'d1': 1, 'tipo': 1, 'dst': [id_('L1'), 0, 0, 0]}})
+        ev, _, _ = roda(cena_de([t['a'], t['b']], toque(CI, 20, 300), watch=[SQ, g('L1')], zeta=z))
+        print('     orfao %-14s %s' % (rot + ':', fmt([e for e in ev if e[1] == g('L1')], N)))
+    print('     (SO o ASSOC adota — Adotar_Orfao() le Get_F1_Assoc e mais nada. O orfao sobe')
+    print('      10 ms depois do anfitriao: ele segue o DELTA do alvo, uma volta atras)')
+
+    print('\n  2. ATIVO / PASSIVO — o sinal da fonte chega ao jogo?')
+    for fonte, rot, ordens in ((if_('L2'), 'gatilho L2', ['I %d 80' % L2x, 'S 60', 'I %d 0' % L2x, 'S 60']),
+                               (if_('CROSS'), 'botao CROSS', ['I %d 100' % CRx, 'S 60', 'I %d 0' % CRx, 'S 60'])):
+        for pas, qual in ((0, 'ATIVO'), (1, 'PASSIVO')):
+            ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': fonte, 'passivo': pas,
+                        'dst': [id_('RY'), 0, 0, 0]}, ordens, [L2x if fonte == if_('L2') else CRx, RY])
+            print('     %-12s %-8s %s' % (rot, qual, fmt(ev, N)))
+    print('     (em PASSIVO a fonte desaparece da saida; a resposta no RY continua igual)')
+    for pas, qual in ((0, 'ATIVO'), (1, 'PASSIVO')):
+        ev, _ = um({'d1': 1, 'tipo': 1, 'passivo': pas, 'gTog': ib('CIRCLE'),
+                    'dst': [id_('SQUARE'), 0, 0, 0]}, toque(CI, 20, 80), [CI, SQ])
+        print('     sem ALFA     %-8s %s' % (qual, fmt(ev, N)))
+    print('     (com a fonte em "---" o campo continua valendo: e ele que decide se o')
+    print('      BOTAO do GAMA chega ao jogo — Suprime_Gatilhos() zera os cinco)')
+
+    print('\n  3. A FONTE QUE E TAMBEM O DESTINO (L2 -> L2, THR_IN 50, MULT x1.5)')
+    for pas, qual in ((0, 'ATIVO'), (1, 'PASSIVO')):
+        ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'passivo': pas, 'tin': 10,
+                    'mult': 14, 'dst': [oL2, 0, 0, 0]},
+                   ['I %d 30' % L2x, 'S 60', 'I %d 80' % L2x, 'S 60', 'I %d 0' % L2x, 'S 60'], [L2x])
+        print('     %-8s %s' % (qual, fmt(ev, N)))
+    print('     (ATIVO: 30 esta FORA da zona, nenhum DELTA escreve e o fisico passa cru;')
+    print('      80 entra na zona e sai 80x1,5 saturado em 100. PASSIVO: fora da zona,')
+    print('      nada chega ao jogo. E a frase "fora da subordinacao o sinal passa")')
+
+    print('\n  4. O DELAY — atraso da resposta a contar da SUBIDA da fonte')
+    for d, ms in ((1, 300), (2, 700), (3, 1200)):
+        ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'delay': d,
+                    'dst': [id_('RY'), 0, 0, 0]},
+                   ['I %d 80' % L2x, 'S %d' % (ms + 200), 'I %d 0' % L2x, 'S 100'], [RY])
+        s = [t for t, b, v in ev if v]
+        print('     com ALFA  %-6s tela=%-5d medido=%-5s erro=%s ms'
+              % (T['TDELAY'][d], ms, s[0] if s else 'nao sobe', s[0] - ms if s else '-'))
+    for d, ms in ((1, 300), (2, 700)):
+        ev, _ = um({'d1': 1, 'tipo': 1, 'gTog': ib('CIRCLE'), 'delay': d,
+                    'dst': [id_('RY'), 0, 0, 0]}, toque(CI, 20, ms + 200), [RY])
+        s = [t for t, b, v in ev if v]
+        print('     sem ALFA  %-6s tela=%-5d medido=%-5s erro=%s ms'
+              % (T['TDELAY'][d], ms, s[0] if s else 'nao sobe', s[0] - ms if s else '-'))
+    ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'delay': 1,
+                'dst': [id_('RY'), 0, 0, 0]}, ['I %d 80' % L2x, 'S 80', 'I %d 0' % L2x, 'S 500'], [RY])
+    print('     fonte SOLTA antes do prazo (80 ms de toque, DELAY 300 ms): %s' % fmt(ev, N))
+    ev, _ = um({'d1': 1, 'tipo': 1, 'gTog': ib('CIRCLE'), 'delay': 1,
+                'dst': [id_('L1'), 0, 0, 0]}, toque(CI, 20, 500) + toque(CI, 20, 400), [g('L1')])
+    print('     o DELAY atrasa a DESCIDA tambem? %s' % fmt(ev, N))
+    print('     (a segunda batida cai em 520 ms, no quadro dela: o DELAY so atrasa a SUBIDA)')
+    print('     O -10 ms e o mesmo de sempre: Delay_Passou() arma e no MESMO quadro desconta')
+    print('     o get_rtime(), entao o prazo nasce com um quadro andado. Item 2 do plano.')
+
+    print('\n  5. O BETA condiciona o DELTA nos TRES casos')
+    print('     %-28s %s' % ('', '  '.join('%7s' % r for r in ('x0.5', 'x1.0', 'x1.9'))))
+    def linha(rot, f):
+        print('     %-28s %s' % (rot, '  '.join('%7s' % f(mm) for mm in (4, 9, 18))))
+    def com_alfa(mm):
+        ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': if_('LY'), 'mult': mm,
+                    'dst': [id_('RY'), 0, 0, 0]}, ['I %d 50' % LY, 'S 60'], [RY])
+        return ([v for t, b, v in ev] or [0])[-1]
+    def sem_alfa(mm):
+        ev, _ = um({'d1': 1, 'tipo': 1, 'gTog': ib('CIRCLE'), 'mult': mm,
+                    'dst': [id_('RY'), 0, 0, 0]}, toque(CI, 20, 100), [RY])
+        return ([v for t, b, v in ev] or [0])[-1]
+    def orfao(mm):
+        t = trincas({'a': A, 'b': {'d1': 1, 'tipo': 1, 'mult': mm, 'dst': [id_('RY'), 0, 0, 0]}})
+        ev, _, _ = roda(cena_de([t['a'], t['b']], toque(CI, 20, 200), watch=[RY], zeta=[(2, 0, 1, 0)]))
+        return ([v for t, b, v in ev] or [0])[-1]
+    linha('com ALFA (LY em 50):', com_alfa)
+    linha('sem ALFA (STATIC):', sem_alfa)
+    linha('orfao adotado:', orfao)
+    for dr, rot in ((0, 'NEG'), (1, 'POS')):
+        t = trincas({'a': A, 'b': {'d1': 1, 'tipo': 1, 'dir': dr, 'dst': [id_('RY'), 0, 0, 0]}})
+        ev, _, _ = roda(cena_de([t['a'], t['b']], toque(CI, 20, 200), watch=[RY], zeta=[(2, 0, 1, 0)]))
+        print('     e o DIR do orfao, %-20s %s' % (rot + ':', fmt(ev, N)))
+    print('     (sem fonte nao ha valor a multiplicar: o MULT passa a ser a AMPLITUDE, e')
+    print('      o x1.9 satura no mesmo 100 do x1.0 — a saida nao distingue os dois)')
+
+    print('\n  6. "SEM GAMA" quer dizer "sem GAMA QUE LIGUE"')
+    for fz, rot in ((0, 'ALTERNA'), (1, 'FINALIZA')):
+        c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('CIRCLE'), 'finTog': fz,
+                           'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+        ev, _, _ = roda(cena_de(c, toque(CI, 20, 150) * 3, watch=[SQ]))
+        print('     TOGGLE em %-9s (Fin=%d) tres batidas: %s' % (rot, c['fin'], fmt(ev, N)))
+    for fz, rot in ((0, 'ALTERNA'), (1, 'FINALIZA')):
+        t = trincas({'a': A, 'b': {'d1': 1, 'tipo': 1, 'gTog': ib('SQUARE'), 'finTog': fz,
+                                   'dst': [id_('L1'), 0, 0, 0]}})
+        ev, _, _ = roda(cena_de([t['a'], t['b']], toque(CI, 20, 300), watch=[g('L1')], zeta=[(2, 0, 1, 0)]))
+        print('     e com ASSOC, o MOD de TOGGLE %-9s e adotado? %s' % (rot, fmt(ev, N)))
+    print('     (um gatilho em FINALIZA nao liga nada — Gatilho_Alterna_G() devolve 0 — logo')
+    print('      nao conta como gatilho de estado e o MOD volta a ser orfao. E o MOD_03 do')
+    print('      futebol, que ficava inerte antes da v7a)')
+
 def b_beta(T):
     print('AS CONDICOES DA FONTE. Entrada no LY, saida no RY, MOD ligado, DIRECT.')
     E = [0, 10, 25, 50, 75, 100, -50, -100]
@@ -559,7 +693,7 @@ def b_tremor(T):
     print('     e o BLOK (gBlok) tambem nao resolve isso — ele bloqueia por OUTRO botao,')
     print('     nao por tempo. Nao existe hoje um tempo minimo de contato no D-Sig.')
 
-BATERIAS = [('dominio', b_dominio), ('gama', b_gama), ('delta', b_delta), ('beta', b_beta),
+BATERIAS = [('dominio', b_dominio), ('alfa', b_alfa), ('gama', b_gama), ('delta', b_delta), ('beta', b_beta),
             ('zeta', b_zeta), ('menu', b_menu), ('carga', b_carga), ('tremor', b_tremor), ('ancora', b_ancora)]
 
 def main():
