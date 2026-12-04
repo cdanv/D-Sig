@@ -1413,6 +1413,39 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.32 — os eixos do touchpad são eixos (04/12/2026)
+
+**O script e o app mudaram.** Continuam sem passar pelo Zen Studio nem pelo aparelho.
+
+Pedido do Daniel na análise do BETA: *"Quando o ALFA possui Eixos ou FINGERS (eixos dos
+touch) as condições do BETA devem ser as mesmas."*
+
+O que havia era uma categoria `CAT_TOUCH` que dava ao `TOUCH_X`/`TOUCH_Y` **só o MULT**. E
+ela nunca descreveu o que o motor fazia. Medido antes de mexer, com destino `RY` e as
+entradas 30, 80, −80:
+
+| fonte | sem condição | THR_IN 50 | DIR POS | DIR NEG |
+|---|---|---|---|---|
+| `TOUCH_X` (antes) | 30, 80, −80 | **0**, 80, −80 | 30, 80, **−80** | 30, 80, −80 |
+| `LY` (um eixo) | 30, 80, −80 | **0**, 80, −80 | 30, 80, **0** | **0**, **0**, −80 |
+
+A linha do THR_IN é igual: o `Zona_Ativa_Fonte` sempre aplicou os dois thresholds ao touch,
+porque ele cai no ramo comum e não no de botão. **A única diferença real era o DIR** — e a
+tela, que prometia "SOMENTE_MULT", prometia menos do que o motor já entregava.
+
+A `EIXOS` do app sempre listou `TOUCH_X` e `TOUCH_Y`. Quem os tirava de `'eixo'` era a linha
+imediatamente **acima** do `indexOf`, no `catFonte`. O conserto é tirar essa linha, e no
+script mandar o `Get_Fonte_Categoria` devolver `CAT_EIXO` para os dois.
+
+Com isso o `CAT_TOUCH` ficou sem uso e **saiu inteiro**: o `define`, o ramo do `Bt_Max`, a
+tela própria do OLED e a `const string F1_SOMENTE`, que só aquela tela usava. Uma categoria
+a menos para manter em dois lugares.
+
+**Nenhum dos 140 MODs da biblioteca usa `TOUCH` como fonte**, conferido antes da mudança.
+Nada configurado muda de comportamento; o que muda é o que o app passa a oferecer.
+
+Medido depois, as quatro linhas de `TOUCH_X` ficaram **idênticas** às de `LY`.
+
 ### 1.0.31 — todo tempo em milissegundos, e a tela parou de ter cópia própria (04/12/2026)
 
 **O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.

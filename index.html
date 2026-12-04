@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.31">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.31">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.32">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.32">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.31" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.32" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.31";
+const string DS_VERSAO    = "D-Sig 1.0.32";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -202,7 +202,6 @@ const string NAV_WZ    = "LT/RT X_OK O_SAI";
 const string SCR_UP = "^";
 const string SCR_SEL = ">";
 const string SCR_DN = "v";
-const string F1_SOMENTE  = "SOMENTE_MULT";
 const string F1_AX_F1X = "TOUCH_X";
 const string F1_AX_F1Y = "TOUCH_Y";
 const string F1_AX_LX  = "LX";
@@ -371,7 +370,6 @@ define FONTE_LEFT     = 19;
 define FONTE_RIGHT    = 20;
 define FONTE_TOUCH    = 21;
 define FONTE_SHARE    = 22;
-define CAT_TOUCH   = 0;
 define CAT_EIXO    = 1;
 define CAT_GATILHO = 2;
 define CAT_BOTAO   = 3;
@@ -1094,8 +1092,7 @@ function Mnu_Beta() {
     set_val(PS5_OPTIONS, 0);
     if(Wz_Entrando) { Wz_Entrando = FALSE; Wz_ScrTop = 0; }
     Bt_Cat = Beta_Cat(Wz_Fonte_Tipo);
-    if(Bt_Cat == CAT_TOUCH)          Bt_Max = 0;
-    else if(Bt_Cat == CAT_GATILHO)   Bt_Max = 2;
+    if(Bt_Cat == CAT_GATILHO)        Bt_Max = 2;
     else if(Bt_Cat == CAT_NENHUMA)   Bt_Max = 1;
     else                             Bt_Max = 3;
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
@@ -4218,7 +4215,7 @@ function Beta_Cat(tipo) {
     return Get_Fonte_Categoria(tipo);
 }
 function Get_Fonte_Categoria(tipo) {
-    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_TOUCH;
+    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_EIXO;
     if(tipo == FONTE_LX || tipo == FONTE_LY || tipo == FONTE_RX || tipo == FONTE_RY) return CAT_EIXO;
     if(tipo == FONTE_L2 || tipo == FONTE_R2) return CAT_GATILHO;
     return CAT_BOTAO;
@@ -4612,11 +4609,6 @@ function Update_OLED() {
         if(Work_C == CAT_NENHUMA) {
             Print_Cond_Row(0, ROW0_Y, Work_C);
             Print_Sinal_Row(ROW1_Y);
-        } else if(Work_C == CAT_TOUCH) {
-            rect_oled(0, 18, 128, 20, 0, 1);
-            print(3, 22, 1, 1, F1_MULT_LBL[0]);
-            Print_Mult_Label(78, 22, Wz_Cond_Mult);
-            print(3, 44, 0, 1, F1_SOMENTE[0]);
         } else {
             Print_Cond_Row(Wz_ScrTop,     ROW0_Y, Work_C);
             Print_Cond_Row(Wz_ScrTop + 1, ROW1_Y, Work_C);
@@ -5514,7 +5506,6 @@ if(PERDIDOS.length){
 // ---------- categoria da fonte ----------
 function catFonte(f){var n=FONTES[f];
   if(n==='---')return'nenhuma';
-  if(n==='TOUCH_X'||n==='TOUCH_Y')return'touch';
   if(EIXOS.indexOf(n)>=0)return'eixo';
   if(GATS.indexOf(n)>=0)return'gatilho';
   return'botao'}
@@ -5619,9 +5610,11 @@ function resumoLista(m){
   var P=[], x, g=[], z=[], mm=function(v){return String(v+1).padStart(2,'0')};
   if(FONTES[m.fonte]!=='---'){
     x=FONTES[m.fonte]; var cf=catFonte(m.fonte);
-    // Sem 'touch': o script filtra direcao dentro de if(Work_C == CAT_EIXO), logo
-    // TOUCH_X e TOUCH_Y ignoram o DIR. O editor ja nao oferecia o campo para touch, e o
-    // resumo de dentro do MOD ja nao mencionava — so esta lista afirmava a restricao.
+    // 1.0.32: o 'touch' SAIU do catFonte, e com ele a categoria CAT_TOUCH do script. A
+    // lista EIXOS sempre teve TOUCH_X e TOUCH_Y; quem os tirava de 'eixo' era a linha
+    // imediatamente ACIMA do indexOf. Agora os eixos do touchpad tem as condicoes de um
+    // eixo, DIR incluido — decisao do Daniel na analise do BETA. Nenhum dos 140 MODs da
+    // biblioteca usava TOUCH como fonte, entao nada configurado muda de comportamento.
     if(cf==='eixo')x+=' '+['NEG','ABS','POS'][m.dir];
     if(cf!=='botao'){x+=' ≥'+THR[m.tin]+(m.tout?' ≤'+THR[m.tout]:'');if(m.mult!==9)x+=' '+MULT[m.mult]}
     if(m.passivo)x+=' PASSIVO';   // v7n: mesma palavra do campo e do OLED
@@ -6428,7 +6421,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.31" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.32" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -6955,7 +6948,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.31" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.32" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

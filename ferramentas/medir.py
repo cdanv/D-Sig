@@ -38,7 +38,10 @@ SIM  = os.path.join(AQUI, 'sim')
 # Os indices do gpcrt.h (o simulador), que NAO sao os indices das listas do app.
 BOT = {'L1':0,'L2':1,'L3':2,'R1':3,'R2':4,'R3':5,'CROSS':6,'CIRCLE':7,'SQUARE':8,
        'TRIANGLE':9,'UP':10,'DOWN':11,'LEFT':12,'RIGHT':13,'TOUCH':14,'SHARE':15,
-       'OPTIONS':16,'PS':17,'LX':18,'LY':19,'RX':20,'RY':21}
+       'OPTIONS':16,'PS':17,'LX':18,'LY':19,'RX':20,'RY':21,
+       # os indices do touchpad, do gpcrt.h. Nao sao botoes nem destinos: entram aqui
+       # porque TOUCH_X e TOUCH_Y SAO fontes, e sem eles o banco nao sabe alimenta-las.
+       'FINGER1':22,'FINGER2':23,'FINGER1X':24,'FINGER1Y':25,'FINGER2X':26,'FINGER2Y':27}
 # As tres listas do app, que sao tres listas diferentes de propósito: TOUCH e SHARE podem
 # ser GATILHO mas nao DESTINO, e os eixos podem ser DESTINO mas nao GATILHO.
 BOTOES   = ['---','L1','L2','L3','R1','R2','R3','CROSS','CIRCLE','SQUARE','TRIANGLE',

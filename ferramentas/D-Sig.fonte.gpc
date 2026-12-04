@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.31";
+const string DS_VERSAO    = "D-Sig 1.0.32";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -292,7 +292,6 @@ const string SCR_SEL = ">";
 const string SCR_DN = "v";
 // --- FONTE_1 — Eixos ---
 
-const string F1_SOMENTE  = "SOMENTE_MULT";
 const string F1_AX_F1X = "TOUCH_X";
 const string F1_AX_F1Y = "TOUCH_Y";
 const string F1_AX_LX  = "LX";
@@ -578,8 +577,8 @@ define SHIFT_FONTE_PASSIVO = 10;  // v3zc
 // v3q: FONTE_NENHUMA(0) inserida no topo — "---" = instância sem fonte, mesma ideia do
 // "---" dos gatilhos. Todo o resto deslocou +1; o offset dos botões virou -7 (era -6).
 define FONTE_NENHUMA  = 0;   // "---" — sem fonte; só os gatilhos comandam a instância
-define FONTE_FINGER_X = 1;   // categoria: touch
-define FONTE_FINGER_Y = 2;   // categoria: touch
+define FONTE_FINGER_X = 1;   // categoria: eixo (bipolar) — ver CAT_EIXO
+define FONTE_FINGER_Y = 2;   // categoria: eixo (bipolar)
 define FONTE_LX       = 3;   // categoria: eixo (bipolar)
 define FONTE_LY       = 4;   // categoria: eixo
 define FONTE_RX       = 5;   // categoria: eixo
@@ -602,8 +601,16 @@ define FONTE_RIGHT    = 20;  // categoria: botão   (BTN_BIT_RT=13)
 define FONTE_TOUCH    = 21;  // categoria: botão   (BTN_BIT_TCH=14)
 define FONTE_SHARE    = 22;  // categoria: botão   (BTN_BIT_SHR=15)
 // --- Categorias de fonte (determinam quais condicionais mostrar/aplicar) ---
-define CAT_TOUCH   = 0;   // só MULT
-define CAT_EIXO    = 1;   // MULT+THR_IN+THR_OUT+DIR (bipolar: LX/LY/RX/RY)
+// 1.0.32: O CAT_TOUCH SAIU. Ele dava ao TOUCH_X/TOUCH_Y so o MULT, e isso nunca descreveu
+// o que o motor fazia: o Zona_Ativa_Fonte ja aplicava THR_IN e THR_OUT aos dois (eles caem
+// no ramo comum, nao no de botao), e o unico campo que de fato lhes faltava era o DIR.
+// Entao a tela prometia menos do que o motor entregava E o motor entregava menos do que um
+// eixo. Os eixos do touchpad SAO eixos, bipolares como um analogico — a propria lista EIXOS
+// do app sempre os listou; o que os tirava de la era a linha ACIMA dela no catFonte.
+// Decisao do Daniel na analise do BETA: as condicoes de um eixo do touch sao as de um eixo.
+// Nenhum dos 140 MODs da biblioteca usava TOUCH como fonte, entao a mudanca nao altera
+// nenhuma configuracao existente — so passa a oferecer o DIR a quem escolher o touch.
+define CAT_EIXO    = 1;   // MULT+THR_IN+THR_OUT+DIR (bipolar: TOUCH_X/Y, LX/LY/RX/RY)
 define CAT_GATILHO = 2;   // MULT+THR_IN+THR_OUT, SEM DIR (unipolar: L2/R2)
 define CAT_BOTAO   = 3;   // sem condicional nenhum
 // 1.0.27: categoria SO DO MENU, para a fonte "---". O motor continua tratando o "---"
@@ -1990,10 +1997,10 @@ function Mnu_Beta() {
     // proprias. Eram Work_C e Work_D, e o Update_OLED que roda no meio desta funcao as
     // reescreve — o checador de Work_ ja apontava isso.
     Bt_Cat = Beta_Cat(Wz_Fonte_Tipo);
-    // v3ze: sem o INV — TOUCH so MULT(0); GATILHO MULT/THR_IN/THR_OUT(0-2);
-    // EIXO acrescenta o DIR(3). 1.0.27: SEM ALFA, MULT(0) e SINAL(1), que e o DIR.
-    if(Bt_Cat == CAT_TOUCH)          Bt_Max = 0;
-    else if(Bt_Cat == CAT_GATILHO)   Bt_Max = 2;
+    // v3ze: sem o INV — GATILHO MULT/THR_IN/THR_OUT(0-2); EIXO acrescenta o DIR(3).
+    // 1.0.27: SEM ALFA, MULT(0) e SINAL(1), que e o DIR.
+    // 1.0.32: o ramo do CAT_TOUCH saiu com a categoria — o touch agora e EIXO e cai no else.
+    if(Bt_Cat == CAT_GATILHO)        Bt_Max = 2;
     else if(Bt_Cat == CAT_NENHUMA)   Bt_Max = 1;
     else                             Bt_Max = 3;     // CAT_EIXO
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
@@ -2746,8 +2753,10 @@ function Ler_Fonte(num) {
 }
 // A fonte da instância num está na zona ativa agora? Despacha por categoria:
 //   CAT_BOTAO: pressionado = ativo, sem threshold.
-//   demais (touch/eixo/gatilho): threshold IN/OUT comum; DIR só filtra se CAT_EIXO
+//   demais (eixo/gatilho): threshold IN/OUT comum; DIR só filtra se CAT_EIXO
 //   (gatilho L2/R2 nunca é negativo — DIR não se aplica, por isso não é checado).
+//   1.0.32: TOUCH_X/TOUCH_Y entraram no CAT_EIXO, então agora o DIR filtra neles também.
+//   Antes caíam aqui pelo threshold e saíam sem o DIR — o único campo que lhes faltava.
 // ATENÇÃO Work_: Ler_Fonte toca só Work_N internamente — Work_C (categoria) e Work_A
 // (valor bruto) sobrevivem à chamada sem colisão. Confirmado pelo checador de Work_.
 function Zona_Ativa_Fonte(num) {
@@ -6334,7 +6343,8 @@ function Beta_Cat(tipo) {
 // Categoria da fonte (determina quais condicionais mostrar/aplicar) — tipo é o
 // valor FONTE_*, não o número da instância.
 function Get_Fonte_Categoria(tipo) {
-    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_TOUCH;
+    // 1.0.32: os eixos do touchpad entraram no CAT_EIXO, junto com os analogicos.
+    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_EIXO;
     if(tipo == FONTE_LX || tipo == FONTE_LY || tipo == FONTE_RX || tipo == FONTE_RY) return CAT_EIXO;
     if(tipo == FONTE_L2 || tipo == FONTE_R2) return CAT_GATILHO;
     // FONTE_NENHUMA cai aqui junto com os botões: sem condicionais, R1 pula direto pro
@@ -6930,12 +6940,6 @@ function Update_OLED() {
             // 1.0.27: sem ALFA, duas linhas fixas, sem rolagem: MULT e SINAL
             Print_Cond_Row(0, ROW0_Y, Work_C);
             Print_Sinal_Row(ROW1_Y);
-        } else if(Work_C == CAT_TOUCH) {
-            // só MULT, sem rolagem (mesmo layout do antigo F1X só-MULT)
-            rect_oled(0, 18, 128, 20, 0, 1);
-            print(3, 22, 1, 1, F1_MULT_LBL[0]);
-            Print_Mult_Label(78, 22, Wz_Cond_Mult);
-            print(3, 44, 0, 1, F1_SOMENTE[0]);
         } else {
             Print_Cond_Row(Wz_ScrTop,     ROW0_Y, Work_C);
             Print_Cond_Row(Wz_ScrTop + 1, ROW1_Y, Work_C);

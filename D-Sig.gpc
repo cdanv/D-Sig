@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.31";
+const string DS_VERSAO    = "D-Sig 1.0.32";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -70,7 +70,6 @@ const string NAV_WZ    = "LT/RT X_OK O_SAI";
 const string SCR_UP = "^";
 const string SCR_SEL = ">";
 const string SCR_DN = "v";
-const string F1_SOMENTE  = "SOMENTE_MULT";
 const string F1_AX_F1X = "TOUCH_X";
 const string F1_AX_F1Y = "TOUCH_Y";
 const string F1_AX_LX  = "LX";
@@ -239,7 +238,6 @@ define FONTE_LEFT     = 19;
 define FONTE_RIGHT    = 20;
 define FONTE_TOUCH    = 21;
 define FONTE_SHARE    = 22;
-define CAT_TOUCH   = 0;
 define CAT_EIXO    = 1;
 define CAT_GATILHO = 2;
 define CAT_BOTAO   = 3;
@@ -962,8 +960,7 @@ function Mnu_Beta() {
     set_val(PS5_OPTIONS, 0);
     if(Wz_Entrando) { Wz_Entrando = FALSE; Wz_ScrTop = 0; }
     Bt_Cat = Beta_Cat(Wz_Fonte_Tipo);
-    if(Bt_Cat == CAT_TOUCH)          Bt_Max = 0;
-    else if(Bt_Cat == CAT_GATILHO)   Bt_Max = 2;
+    if(Bt_Cat == CAT_GATILHO)        Bt_Max = 2;
     else if(Bt_Cat == CAT_NENHUMA)   Bt_Max = 1;
     else                             Bt_Max = 3;
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
@@ -4086,7 +4083,7 @@ function Beta_Cat(tipo) {
     return Get_Fonte_Categoria(tipo);
 }
 function Get_Fonte_Categoria(tipo) {
-    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_TOUCH;
+    if(tipo == FONTE_FINGER_X || tipo == FONTE_FINGER_Y) return CAT_EIXO;
     if(tipo == FONTE_LX || tipo == FONTE_LY || tipo == FONTE_RX || tipo == FONTE_RY) return CAT_EIXO;
     if(tipo == FONTE_L2 || tipo == FONTE_R2) return CAT_GATILHO;
     return CAT_BOTAO;
@@ -4480,11 +4477,6 @@ function Update_OLED() {
         if(Work_C == CAT_NENHUMA) {
             Print_Cond_Row(0, ROW0_Y, Work_C);
             Print_Sinal_Row(ROW1_Y);
-        } else if(Work_C == CAT_TOUCH) {
-            rect_oled(0, 18, 128, 20, 0, 1);
-            print(3, 22, 1, 1, F1_MULT_LBL[0]);
-            Print_Mult_Label(78, 22, Wz_Cond_Mult);
-            print(3, 44, 0, 1, F1_SOMENTE[0]);
         } else {
             Print_Cond_Row(Wz_ScrTop,     ROW0_Y, Work_C);
             Print_Cond_Row(Wz_ScrTop + 1, ROW1_Y, Work_C);

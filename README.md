@@ -107,6 +107,22 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
+**Versão 1.0.32.** **Os eixos do touchpad passaram a ser eixos.**
+
+`TOUCH_X` e `TOUCH_Y` tinham uma categoria própria no BETA que oferecia **só o MULT**, e o
+aparelho escrevia `SOMENTE_MULT` na tela. Agora eles têm as mesmas condições de `LX`, `LY`,
+`RX` e `RY`: MULT, THR_IN, THR_OUT e **DIR**.
+
+A tela prometia menos do que o motor já fazia. Medido antes de mexer, o `THR_IN` **sempre**
+funcionou no touch — ele cai no mesmo caminho dos eixos, não no dos botões. O único campo
+que de fato faltava era o `DIR`, que decide se o MOD responde ao lado negativo, ao positivo
+ou aos dois. Num touchpad, que é bipolar como um analógico, isso é a diferença entre
+"deslizar para a esquerda" e "deslizar".
+
+Com a categoria extra fora, saíram do script um `define`, um ramo do menu, uma tela de OLED
+inteira e uma `const string`. **Nenhum MOD existente muda de comportamento** — nenhum dos
+140 da biblioteca usava `TOUCH` como fonte. O que muda é o que o app passa a oferecer.
+
 **Versão 1.0.31.** **Todo tempo, no app e no Cronus, agora é escrito em milissegundos** —
 e o aparelho deixou de ter uma segunda cópia desses números.
 
