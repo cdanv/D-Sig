@@ -9,7 +9,9 @@ O QUE ELA GARANTE, falhando em vez de entregar algo errado:
   2. nenhum comentario sobra no que e publicado;
   3. as ancoras de texto que o app usa para injetar a configuracao continuam la
      (quantas sao sai da lista ANCORAS do limpar.py, nao de um numero escrito aqui:
-      foram 7, depois 9, e hoje sao 11 — numero em prosa envelhece calado);
+      foram 7, e depois 9 — e NAO ESTA ESCRITO AQUI quantas sao hoje, porque numero
+      em prosa envelhece calado. Esta frase ja dizia 11 quando a linha RAM tinha 10:
+      a remocao da EEPROM levou uma ancora e a prosa, espelhada, nao acompanhou);
   4. as linhas de codigo do limpo sao IGUAIS, uma a uma, as do arquivo comentado.
 
 POR QUE DOIS ARQUIVOS: comentario em GPC nao custa byte nenhum no Zen — o compilador os
