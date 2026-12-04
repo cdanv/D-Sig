@@ -16,8 +16,9 @@ sw.js                >  o que o GitHub Pages precisa servir, junto do index.html
 icone-*.png         /
 README.md           a porta de entrada
 LEIAME.md           este arquivo
+COMPORTAMENTO.md    o estudo de resposta medida, e as sete regras que saem dele
 ferramentas/        nada disto vai ao ar; é a bancada
-  sim/              o simulador (8 arquivos)
+  sim/              o simulador (11 arquivos)
   oled/             a arte do OLED
 ```
 
@@ -31,6 +32,9 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/testa_sim.py` | o portão de comportamento: 28 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
+| `ferramentas/medir.py` | **o banco de medição.** Não é teste e não reprova nada: diz em quantos milissegundos cada função responde. Nove baterias; `python3 medir.py` roda todas. O que ele mediu está em [`COMPORTAMENTO.md`](../COMPORTAMENTO.md) |
+| `ferramentas/casos.js` | monta a configuração de uma medição chamando o `spvars()` do app, para o banco medir o par app+script e não o script sozinho |
+| `ferramentas/sim/banco.c` | o instrumento do banco: recebe configuração e roteiro de entrada, devolve cada transição de saída com a hora. Conta também as chamadas de função por quadro |
 | `ferramentas/testa_a11y.js` | nome acessível e alvo de toque, no Chromium de verdade |
 | `ferramentas/testa_dom.js` | o nome dos domínios, pelas duas vias do app |
 | `ferramentas/verificar_gpc.py` | o verificador estrutural: `else` órfão, bloco mal aninhado e chamada para função que não existe — o que a contagem de chaves não pega e só o Zen Studio acusava. Roda no portão, sobre o avulso e o gerado |

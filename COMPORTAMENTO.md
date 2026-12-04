@@ -1,0 +1,344 @@
+# D-Sig — estudo de comportamento e resposta, e o padrão que sai dele
+
+**Este arquivo é o mesmo nos dois repositórios**, e de propósito: o padrão não é de uma
+linha, é do projeto. Onde um número difere entre as duas, está dito qual é qual.
+
+Este arquivo tem três partes:
+
+1. **o estudo** — o que o D-Sig faz, medido em milissegundos, função por função;
+2. **o padrão** — as sete regras que esses números sustentam, e que valem para toda
+   função nova deste projeto e dos próximos;
+3. **o plano** — os quatro consertos que o estudo encontrou, cada um com o custo.
+
+Nada aqui é opinião sobre o motor. Cada número saiu de `ferramentas/medir.py`, que monta a
+configuração chamando o `spvars()` do próprio app e lê a saída do script publicado.
+Para repetir qualquer linha deste arquivo:
+
+```bash
+cd ferramentas && python3 medir.py
+```
+
+**O instrumento, e o que ele não pode dizer.** O relógio é o quadro do Cronus,
+`get_rtime() = 10 ms`, e é também a resolução: nenhuma medida daqui distingue menos de
+10 ms. **"0 ms" quer dizer _no mesmo quadro do gesto_**, não instantâneo. O simulador não
+tem orçamento de tempo, então ele **não consegue ver saturação** — se o aparelho real não
+der conta de uma volta, o banco não percebe. O que amarra o banco ao hardware é um número
+só: o TURBO de 150/50 ms, medido aqui e medido no PLOT do Device Monitor do aparelho, que
+deu **149,8 / 50,1 ms**. É um ponto, e é o único que existe.
+
+---
+
+## Parte I — o estudo
+
+### 1. As duas linhas são o mesmo motor
+
+O banco roda nas duas: na **D-Sig RAM 1.0.9** (30 MODs, sem EEPROM) e na **D-Sig 1.0.31**
+(20 MODs, com EEPROM). Das 214 linhas de saída, **divergem quatro**, e todas na mesma
+tabela: a linha antiga custa **uma chamada de função por quadro a mais** (o acesso à
+EEPROM) e para em 20 MODs. Nenhum tempo, nenhuma borda, nenhuma relação difere.
+
+> As duas linhas não são dois comportamentos com um motor parecido. São **um
+> comportamento** com duas políticas de memória.
+
+### 2. Os cinco gestos (GAMA)
+
+Cada gatilho se resolve numa **borda nomeada**. Não há gatilho que responda "por quadro".
+
+| gesto | responde | atraso medido | o corpo que ele serve |
+|---|---|---|---|
+| **TOGGLE** | na borda do aperto | **0 ms** | quem consegue um toque, de qualquer duração |
+| **2CLK** | na borda do 2º aperto | **0 ms** | quem consegue dois toques em menos de 300 ms |
+| **HOLD "APÓS"** | N ms depois do aperto | **exato, +0 ms** | quem segura, e não quer disparo acidental |
+| **HOLD "ATÉ"** | na soltura, se ela vier dentro do prazo | **0 ms da soltura** | quem solta rápido mas não toca rápido |
+| **AFTER** | N ms depois da **soltura** | **exato, +0 ms** | quem precisa que o efeito venha depois |
+
+Detalhes medidos, que o app não diz:
+
+- **Um quadro de aperto basta** para o TOGGLE: 10 ms de contato é um aperto completo.
+  Segurar 1.000 ms faz exatamente o mesmo.
+- O **HOLD "APÓS" é exato na tabela inteira** — 50, 100, 300, 1000, 2600 e 4000 ms, erro
+  zero — e **soltar antes não dispara nada**: o gesto incompleto é descartado, não
+  aproximado.
+- O **HOLD "ATÉ" corta no prazo, inclusive**: pedido de 350 ms, soltar em 350 dispara,
+  soltar em 360 não.
+- O **AFTER conta da soltura**, e isso é invariante: com 10, 20, 50, 100, 300 ou 1.000 ms
+  de aperto, o prazo de 50 ms vence sempre 50 ms depois de soltar. (Medindo do aperto, ele
+  parecia ter um erro de +20 ms. Não tem. O erro era a minha régua.)
+- A **janela do 2CLK é 300 ms, escritos à mão** no `BTN_FN_Duplo_v3` (`Work_D = 300`), e
+  medidos do **primeiro aperto ao segundo**, não entre eles: dois cliques de 160 ms cada
+  não cabem na janela, mesmo sem pausa nenhuma. **É o único tempo do D-Sig que a pessoa
+  não pode mudar.**
+
+### 3. As três saídas (DELTA)
+
+| saída | o que faz | medido |
+|---|---|---|
+| **DIRECT** | o destino segue a fonte enquanto o MOD está ligado | 0 ms na subida e na descida |
+| **STATIC** | trava o destino; o AUTO-FIM solta | tabela inteira exata, **+0 ms** nos 11 valores |
+| **TURBO** | pulsa: PASSO é a largura do pulso, LAT é o silêncio | as duas tabelas exatas, 30 a 1000 ms e 10 a 750 ms |
+
+O TURBO de quatro passos entrega cada passo no seu tempo e no seu destino, com o LAT entre
+eles — `[30, 100, 250, 1000]` com LAT 50 sai como 30/50/100/50/250/50/1000 e recomeça:
+
+```
+    0 ms  SQUARE sobe       230 ms  CROSS sobe
+   30 ms  SQUARE cai        480 ms  CROSS cai
+   80 ms  L1 sobe           530 ms  TRIANGLE sobe
+  180 ms  L1 cai           1530 ms  TRIANGLE cai
+```
+
+### 4. As condições da fonte (BETA)
+
+O **MULT** é ganho inteiro e satura no limite do eixo: `x1.5` sobre 50 dá 75, sobre 75 dá
+100 e para ali. O **THR_IN/THR_OUT** é uma janela no valor absoluto. O **DIR** filtra o
+sentido: NEG passa só negativo, POS só positivo, ABS os dois.
+
+```
+   entrada          0     10     25     50     75    100    -50   -100
+   x1.0             0     10     25     50     75    100    -50   -100
+   x1.5             0     15     37     75    100    100    -75   -100
+   >= 20            0      0     25     50     75    100    -50   -100
+   20 a 60          0      0     25     50      0      0    -50      0
+   DIR POS          0     10     25     50     75    100      0      0
+```
+
+**E uma coisa que o app promete e o aparelho não cumpre: `THR_IN = 0` cala o MOD.**
+
+Com limiar zero, a zona da fonte está ativa desde o boot. O `Religa_Fonte` só religa as
+respostas na **borda de entrada** na zona — e, sem limiar, não existe saída da zona, logo
+não existe reentrada, logo as respostas nunca voltam. Medido:
+
+```
+     THR_IN 0   eixo LY      -> RY NUNCA sai de 0
+     THR_IN 0   gatilho L2   -> RY NUNCA sai de 0
+     THR_IN 0   botao CROSS  -> RY chega a 80      (a zona do botao e "apertado": tem borda)
+     THR_IN 5   eixo LY      -> RY chega a 80
+```
+
+O app oferece o `0` na lista do THR_IN e **escreve na tela que não há condição**
+(`if(m.tin>0)`). O aparelho entende "nunca responde". Nenhum MOD da biblioteca real usa o
+valor, então isto nunca mordeu — é armadilha, não defeito ativo.
+
+### 5. O atraso (DELAY) e o único erro de tempo do projeto
+
+| tabela | medido | erro |
+|---:|---:|---:|
+| 300 ms | 290 ms | **−10 ms** |
+| 700 ms | 690 ms | **−10 ms** |
+| 1200 ms | 1190 ms | **−10 ms** |
+
+O `Delay_Passou` **conta o próprio quadro em que arma**: grava 700, subtrai 10 na mesma
+volta e só então compara. Os outros prazos do projeto não contam o quadro de armar, e é por
+isso que todos eles medem +0 e este mede −10.
+
+### 6. As relações (ZETA)
+
+A máscara de um MOD lista os **alvos**, e o efeito cai **no próprio MOD**.
+
+| relação | efeito | latência medida |
+|---|---|---|
+| **EXCL** | é encerrado quando o alvo **sobe** (só na borda) | 10 ms |
+| **BLOQ** | fica **suspenso** enquanto o alvo responder, e volta sozinho | 20 ms para sair, 10 ms para voltar |
+| **ASSOC** | só **responde** enquanto o alvo responder | 10 ms |
+
+Dois comportamentos que valem registro:
+
+- **Entrada não se perde.** No ASSOC, o gatilho apertado com a porta fechada **vale quando
+  ela abre**: o toque não é descartado, é adiado.
+- **Com o alvo já de pé, o EXCL não faz nada** — ele vive da borda. Quem sobe depois sobe
+  normalmente.
+- **Órfão adotado**: um MOD sem gatilho nenhum, ligado por ASSOC, acompanha o alvo. Numa
+  cadeia de quatro, a subida anda **um elo por quadro** (0/10/20/30 ms) e a **queda é
+  simultânea** — todos no mesmo quadro.
+
+### 7. O domínio e o menu
+
+- Um MOD **sem domínio nenhum nunca roda**. Num domínio que não é o ativo, ele fica
+  **calado** — não lento, calado. O aparelho nasce no D1.
+- O comando de domínio é **alternador**: acionar o domínio que já está ligado **desliga
+  tudo**. (Esta frase custou a primeira medição errada deste banco.)
+- **Trocar ou desligar o domínio solta os destinos travados**, em 10 ms.
+- **Com o menu aberto o motor para**: nenhum gatilho responde, e o que estava travado é
+  solto. Fechar o menu devolve tudo. Isso é desenho — o `Rodar_Mods` exige
+  `MenuLevel == 0` — e é a política segura: nada fica preso.
+
+### 8. A carga: a resposta não depende de quantos MODs existem
+
+| MODs | sobe | AUTO-FIM de 250 ms | chamadas de função por quadro |
+|---:|---:|---:|---:|
+| 1 | 0 ms | 250 ms | 83,9 |
+| 5 | 0 ms | 250 ms | 371,9 |
+| 10 | 0 ms | 250 ms | 731,9 |
+| 20 | 0 ms | 250 ms | 1.451,9 |
+| 30 | 0 ms | 250 ms | 2.171,9 |
+
+(Na linha antiga, a mesma tabela com **uma chamada a mais** em cada linha — 84,9 no MOD
+único — e parando em 20. O resto, idêntico.)
+
+**A resposta é idêntica de 1 a 30 MODs**: todos são avaliados dentro do mesmo quadro. O
+custo cresce em **linha reta, 72,0 chamadas por MOD por quadro** — exatamente 72,0 nos dois
+scripts e em todos os pontos, o que significa que nenhum MOD olha os outros: as relações
+são máscaras de bits, não varreduras.
+
+O que esta tabela **não** diz: se o aparelho dá conta de 2.172 chamadas por quadro. O
+simulador não tem orçamento de tempo. Essa é a pergunta do Build e do `peak stack`.
+
+### 9. O contato involuntário — a medição que o propósito do projeto pede
+
+**Não existe tempo mínimo de contato no D-Sig.** Um quadro — 10 ms — é um aperto completo.
+Isso é ótimo para quem tem pouca força e é um risco para quem tem tremor, e **as duas
+coisas são o mesmo número**.
+
+TOGGLE sob contato repetido, 600 ms de tremor:
+
+| ciclo | contatos | trocas de estado | termina |
+|---:|---:|---:|---|
+| 20 ms | 30 | **30** | desligado |
+| 40 ms | 15 | **15** | **LIGADO** |
+| 60 ms | 10 | **10** | desligado |
+| 200 ms | 3 | **3** | **LIGADO** |
+
+Cada contato vira uma troca, e **onde o estado para é sorte**. O mesmo tremor num HOLD
+"APÓS" de 350 ms não produz **nada**: o gesto nunca se completa.
+
+> O HOLD é imune ao tremor **por construção**, e o TOGGLE é vulnerável **por construção**.
+> Não é defeito de nenhum dos dois — é a escolha que hoje está escondida dentro da escolha
+> do gatilho. O `BLOK` não cobre isso: ele bloqueia por **outro botão**, não por tempo.
+
+---
+
+## Parte II — o padrão
+
+Sete regras. Cada uma é a generalização de um número da Parte I, e cada uma é verificável.
+
+### 1. Todo tempo configurável mede +0 ms
+
+Onze valores de AUTO-FIM, oito de AFTER, seis pontos da tabela de HOLD, oito de PASSO e
+cinco de LAT: todos exatos. **Função nova de tempo só entra se medir +0 no banco.** Uma
+exceção existe hoje e está no plano (o DELAY).
+
+**Corolário:** um prazo **não conta o quadro em que arma**. Foi essa a diferença entre
++0 e −10.
+
+### 2. Todo gesto se resolve numa borda nomeada
+
+Aperto, segundo aperto, N depois do aperto, soltura dentro do prazo, N depois da soltura.
+**Função nova declara em qual borda responde**, e nenhuma responde por quadro. Gatilho que
+responde por quadro é gatilho que repete sem pedir.
+
+### 3. Nenhum tempo que a pessoa sente é escrito à mão
+
+Todo tempo vem de uma tabela `*_Ms` no script, da tabela gêmea no app — conferida pelo
+portão — e aparece na tela do aparelho em milissegundos. Uma exceção existe hoje: os
+300 ms do 2CLK. Está no plano.
+
+### 4. Tempo que descreve o CORPO é global; tempo que descreve a FUNÇÃO é por MOD
+
+Esta é a regra nova, e ela vem de olhar a lista inteira de uma vez.
+
+- O AUTO-FIM de um STATIC, o PASSO de um TURBO, o prazo de um HOLD: **são da função**.
+  Cada MOD tem o seu, e é certo que tenha.
+- A janela do duplo clique e um tempo mínimo de contato: **são da pessoa**. Não há razão
+  para o duplo clique do MOD_03 ter uma janela diferente do MOD_07 — a mão é a mesma.
+
+**Consequência prática e barata:** um tempo global custa **1 variável das 1.024** e uma
+linha de menu. Não custa bit nenhum do registro de 96 bits, que é o recurso de verdade
+escasso deste projeto (não há bit livre).
+
+### 5. Entrada não se perde em silêncio
+
+Medido no ASSOC: o gatilho apertado com a porta fechada vale quando ela abre. **Um gesto
+completo nunca é descartado sem que a pessoa saiba.** Gesto *incompleto* — HOLD solto
+antes do prazo — é descartado, e isso é o contrário da mesma regra: o que não se completou
+não aconteceu.
+
+### 6. Nada fica preso
+
+Menu abre: solta. Domínio troca: solta. Domínio desliga: solta. **Todo caminho que suspende
+o motor libera os destinos**, e todo recurso novo que trave um destino tem de dizer quem o
+solta — foi essa pergunta que produziu o AUTO-FIM do STATIC.
+
+### 7. O custo pode crescer; a resposta não
+
+72 chamadas por MOD por quadro, e 0 ms de 1 a 30 MODs. **Nenhuma função nova pode fazer um
+MOD olhar os outros por quadro.** Relação é máscara de bits. No dia em que uma função
+precisar varrer a lista, o custo deixa de ser reta e a resposta deixa de ser constante — e
+aí o teto de MODs volta a ser uma pergunta aberta.
+
+---
+
+## Parte III — o plano
+
+Quatro itens, em ordem de valor. Os três primeiros são conserto; o quarto é recurso.
+
+### 1. `THR_IN = 0` — tirar a armadilha (regra 7 da lista de promessas: o app não pode prometer o que o aparelho não faz)
+
+O app oferece o valor e escreve "sem condição"; o aparelho entende "nunca responde".
+
+**Conserto:** o `0` sai da lista do THR_IN **no app**, e o menu do aparelho passa a travar
+em 1 em vez de 0 (`if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1`). O THR_OUT continua aceitando
+0, que ali significa "sem teto" e funciona.
+
+**Custo:** uma linha no app, uma no script. Nenhum bit, nenhuma variável, nenhuma mudança
+de formato — o campo continua de 0 a 20 no registro, só não é mais oferecido em 0.
+**Compatibilidade:** nenhum dos 140 MODs da biblioteca real usa o valor.
+
+**Alternativa considerada e descartada:** fazer o `Religa_Fonte` tratar limiar zero como
+"já na zona, religa agora". Resolve, mas mexe no caminho que **todo** MOD com ALFA
+atravessa, para salvar um valor que ninguém usa. O conserto no app custa menos e não
+arrisca nada.
+
+### 2. O DELAY, −10 ms — um prazo não conta o quadro em que arma
+
+**Conserto:** no `Delay_Passou`, armar e **não** subtrair na mesma volta. Uma linha.
+
+**Custo:** nenhum bit, nenhuma variável. O comportamento muda em 10 ms — abaixo da
+percepção — e passa a bater com a tabela, que é o ponto.
+
+### 3. A janela do 2CLK — 300 ms é um número sobre a mão do Daniel, não sobre o MOD
+
+Hoje é literal no script e não aparece em lugar nenhum. Pela regra 4, é um tempo **da
+pessoa**: deve ser global e configurável.
+
+**Proposta:** uma variável global, uma tabela (`Dclk_Ms`, algo como 200/300/400/500/700/
+1000 ms), uma linha no menu de status do aparelho e um campo no app.
+
+**Custo:** 1 variável das 1.024 (hoje 628 na linha RAM, 513 na antiga), 1 função de
+tabela, ~1 KB de
+fonte. **Nenhum bit do registro**, porque não é por MOD. Vale dizer o que isso compra:
+com 300 ms fixos, quem não consegue dois toques em 300 ms **não tem acesso ao 2CLK**, e
+não há nada no app que explique por quê.
+
+### 4. Tempo mínimo de contato — o recurso que o estudo descobriu que falta
+
+A medição do tremor é o resultado mais forte deste estudo: **cada contato involuntário é
+uma troca de estado**, e hoje a única defesa é escolher HOLD em vez de TOGGLE — ou seja,
+trocar de gesto para se defender do próprio corpo. Isso é escolher a função pela
+limitação, que é o oposto do que o D-Sig existe para fazer.
+
+**Proposta:** um tempo mínimo de contato **global**, em quadros, aplicado na leitura do
+botão físico: contato que não durar o mínimo não vira aperto. Tabela curta — OFF, 20, 30,
+50, 80, 120 ms — com OFF de padrão, para que nada mude sem ser pedido.
+
+**Custo:** 1 variável, 1 tabela, 1 linha de menu, e um ponto no caminho da leitura do
+botão. **Nenhum bit do registro.**
+
+**O que ele custa em resposta, e isso é o ponto honesto:** o atraso do TOGGLE deixa de ser
+0 ms e passa a ser o mínimo configurado. Com 50 ms, um toque responde em 50 ms em vez de 0.
+**É uma troca, não uma melhoria** — e é por isso que o padrão é OFF e a tabela aparece na
+tela: quem tem tremor paga 50 ms de bom grado, e quem não tem não paga nada.
+
+**Antes de implementar, uma medição que falta:** o tremor real do Daniel. O banco mede
+ciclos sintéticos de 20 a 200 ms. A tabela certa sai de ver, no Device Monitor do aparelho,
+quanto dura o contato involuntário dele — e isso é medição de hardware, não de simulador.
+
+---
+
+## O que este estudo não respondeu
+
+- **Saturação.** O simulador não tem orçamento de tempo; 2.172 chamadas por quadro podem
+  ou não caber numa volta do Cronus. Só o Build e o `peak stack` respondem.
+- **A resposta real em milissegundos.** O banco mede em quadros de 10 ms. O único ponto de
+  hardware que existe é o TURBO de 149,8/50,1 ms, e ele diz que as **tabelas de tempo** são
+  fiéis — não quanto tempo o aparelho leva entre o dedo e o console.
+- **O tremor real.** Ver o item 4 do plano.

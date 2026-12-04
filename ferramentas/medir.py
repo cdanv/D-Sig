@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""medir.py — o BANCO DE MEDICAO de resposta. Diz QUANTOS MILISSEGUNDOS.
+
+POR QUE ISTO EXISTE, e por que nao e teste. O testa_sim.py e um portao: ele responde SIM
+ou NAO — o destino subiu, o prazo venceu, a mascara nao truncou — e reprova a publicacao
+quando a resposta muda. Nenhuma das suas verificacoes diz quanto tempo as coisas levam. E
+"quanto tempo" e a pergunta de quem joga com o corpo limitado: entre encostar no botao e o
+jogo receber o sinal, quantos milissegundos passam, e esse numero e sempre o mesmo?
+
+Este arquivo nao reprova nada. Ele mede, e o numero sai na tela para uma pessoa olhar.
+
+O QUE ELE MEDE e o par APP + SCRIPT, nao o script sozinho: cada configuracao e montada
+chamando o spvars() do index.html que esta ao lado (via casos.js), e nao escrevendo bits a
+mao. Foi divergencia entre app e script que produziu os bugs mais caros deste projeto.
+
+O RELOGIO e o quadro do Cronus, get_rtime() = 10 ms, e e tambem a resolucao: nenhuma
+medida daqui distingue menos de 10 ms. Uma resposta de "0 ms" significa NO MESMO QUADRO do
+gesto, nao instantanea. O que ancora isso no hardware e o TURBO de 150/50 ms, o unico
+numero deste projeto medido nos dois lugares: 150/50 aqui, 149,8/50,1 ms no PLOT do Device
+Monitor do aparelho do Daniel.
+
+uso:  python3 medir.py              todas as baterias
+      python3 medir.py gama delta   so estas
+baterias: dominio gama delta beta zeta menu carga ancora
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+APP  = os.path.join(AQUI, '..', 'index.html')
+GPC  = os.path.join(AQUI, '..', 'D-Sig.gpc')
+SIM  = os.path.join(AQUI, 'sim')
+
+# Os indices do gpcrt.h (o simulador), que NAO sao os indices das listas do app.
+BOT = {'L1':0,'L2':1,'L3':2,'R1':3,'R2':4,'R3':5,'CROSS':6,'CIRCLE':7,'SQUARE':8,
+       'TRIANGLE':9,'UP':10,'DOWN':11,'LEFT':12,'RIGHT':13,'TOUCH':14,'SHARE':15,
+       'OPTIONS':16,'PS':17,'LX':18,'LY':19,'RX':20,'RY':21}
+# As tres listas do app, que sao tres listas diferentes de propósito: TOUCH e SHARE podem
+# ser GATILHO mas nao DESTINO, e os eixos podem ser DESTINO mas nao GATILHO.
+BOTOES   = ['---','L1','L2','L3','R1','R2','R3','CROSS','CIRCLE','SQUARE','TRIANGLE',
+            'UP','DOWN','LEFT','RIGHT','TOUCH','SHARE']
+DESTINOS = ['---','L1','L2','L3','R1','R2','R3','CROSS','CIRCLE','SQUARE','TRIANGLE',
+            'LX','LY','RX','RY','UP','DOWN','LEFT','RIGHT']
+FONTES   = ['---','TOUCH_X','TOUCH_Y','LX','LY','RX','RY','L1','L2','L3','R1','R2','R3',
+            'CROSS','CIRCLE','SQUARE','TRIANGLE','UP','DOWN','LEFT','RIGHT','TOUCH','SHARE']
+def g(n):   return BOT[n]
+def ib(n):  return BOTOES.index(n)
+def id_(n): return DESTINOS.index(n)
+def if_(n): return FONTES.index(n)
+
+# As tabelas de tempo, lidas do index.html ao lado — nao copiadas para ca. Copiar seria
+# criar a terceira copia de cada tabela, que e exatamente o que a 1.0.9 acabou de desfazer.
+def tabelas():
+    s = open(APP, encoding='utf-8').read()
+    def num(nome):
+        m = re.search(r'var %s=\[(.*?)\];' % nome, s, re.S)
+        return [int(x) for x in re.findall(r"'(\d+)ms'", m.group(1))] if m else []
+    def comoff(nome):
+        m = re.search(r'var %s=\[(.*?)\];' % nome, s, re.S)
+        return [0 if x in ('OFF','---') else int(x[:-2])
+                for x in re.findall(r"'([^']+)'", m.group(1))]
+    t = {'TPASSO': num('TPASSO'), 'TAFTER': num('TAFTER'),
+         'TDELAY': comoff('TDELAY'), 'TLAT': comoff('TLAT'), 'TAFIM': comoff('TAFIM')}
+    # A THOLD e gerada por laco no app. Em vez de reproduzir a regra aqui, roda o laco.
+    m = re.search(r'var THOLD=(\(function\(\)\{.*?\}\)\(\));', s, re.S)
+    t['THOLD'] = [int(x[:-2]) for x in json.loads(subprocess.run(
+        ['node', '-e', 'console.log(JSON.stringify(%s))' % m.group(1)],
+        capture_output=True, text=True, check=True).stdout)]
+    return t
+
+# ---------------------------------------------------------------- o executavel
+def constroi():
+    """Transpila o .gpc publicado e compila o banco. O OBJETO DO SCRIPT leva
+    -finstrument-functions e o do banco NAO: assim o contador conta as chamadas do script
+    e nada do instrumento."""
+    tmp = tempfile.mkdtemp(prefix='medir-')
+    c = os.path.join(tmp, 'script.c')
+    r = subprocess.run([sys.executable, os.path.join(SIM, 'gpc2c.py'), GPC, c],
+                       capture_output=True, text=True)
+    if r.returncode: raise SystemExit('transpilar: ' + r.stderr[-500:])
+    for fonte, saida, extra in ((c, 'script.o', ['-finstrument-functions']),
+                                (os.path.join(SIM, 'banco.c'), 'banco.o', [])):
+        r = subprocess.run(['gcc', '-w', '-Werror=implicit-function-declaration', '-O1',
+                            '-I' + SIM, '-c', '-o', os.path.join(tmp, saida), fonte] + extra,
+                           capture_output=True, text=True)
+        if r.returncode: raise SystemExit('gcc %s: %s' % (saida, r.stderr[-500:]))
+    exe = os.path.join(tmp, 'banco')
+    r = subprocess.run(['gcc', '-o', exe, os.path.join(tmp, 'banco.o'),
+                        os.path.join(tmp, 'script.o')], capture_output=True, text=True)
+    if r.returncode: raise SystemExit('gcc banco: ' + r.stderr[-500:])
+    return exe
+
+# QUAL LINHA. A linha antiga carrega a configuracao da EEPROM no init e passa por cima do
+# que estiver nas SPVARs — semear por SP ali deixa o MOD mudo. Em vez de perguntar o nome
+# do diretorio, pergunta ao script: quem le get_pvar e a linha com EEPROM.
+EEPROM = 'get_pvar' in open(GPC, encoding='utf-8').read()
+EXE = None
+
+def trincas(spec):
+    """Cada configuracao vira tres inteiros pelo spvars() DO APP (via casos.js)."""
+    r = subprocess.run(['node', os.path.join(AQUI, 'casos.js'), APP],
+                       input=json.dumps(spec), capture_output=True, text=True)
+    if r.returncode: raise SystemExit('casos.js: ' + r.stderr[-500:])
+    return json.loads(r.stdout)
+
+def roda(roteiro):
+    r = subprocess.run([EXE], input=roteiro, capture_output=True, text=True, timeout=180)
+    if r.returncode: raise SystemExit('banco saiu %d: %s' % (r.returncode, r.stderr[-300:]))
+    ev, marcas, cham = [], [], None
+    for l in r.stdout.split('\n'):
+        p = l.split()
+        if not p: continue
+        if   p[0] == '@': marcas.append(int(p[1]))
+        elif p[0] == '#': cham = (int(p[2]), int(p[4]))
+        else: ev.append((int(p[0]), int(p[1]), int(p[2])))
+    return ev, marcas, cham
+
+def cena(sp, ordens, watch=(), zeta=(), slot=1):
+    """Roteiro completo: observa, semeia, da boot, religa o ZETA e executa as ordens.
+    zeta = lista de (mod, excl, assoc, bloq), cada mascara um bitmap (bit 0 = MOD_01)."""
+    l = ['W ' + ' '.join(str(x) for x in watch)]
+    tri = sp if isinstance(sp[0], (list, tuple)) else [sp]
+    for k, t in enumerate(tri):
+        n = slot + k
+        if EEPROM:
+            for q in range(3): l.append('E %d %d' % (3 * (n - 1) + q + 1, t[q]))
+        else:
+            l.append('SP %d %d %d %d' % (n, t[0], t[1], t[2]))
+    if EEPROM: l.append('E 64 1')          # a marca de "migrado" do init da linha antiga
+    l.append('BOOT')
+    for n, e, a, b in zeta: l.append('Z %d %d %d %d' % (n, e, a, b))
+    if zeta: l += ['SUJO', 'T0']           # semear ZETA gasta quadros; o relogio volta a 0
+    return '\n'.join(l + list(ordens) + ['Q']) + '\n'
+
+def toque(btn, dur_ms, folga_ms=0):
+    o = ['I %d 100' % btn, 'S %d' % dur_ms, 'I %d 0' % btn]
+    return o + (['S %d' % folga_ms] if folga_ms else [])
+
+def subiu(ev, b):
+    for t, bb, v in ev:
+        if bb == b and v != 0: return t
+    return None
+
+def caiu(ev, b):
+    """O instante em que b volta a zero DEPOIS de ter subido. A primeira linha do banco e
+    a LINHA DE BASE e sai com t=0, igual a uma subida imediata — por isso nao se filtra por
+    tempo: a base e zero, e esta funcao so olha depois de ver uma subida."""
+    vis = False
+    for t, bb, v in ev:
+        if bb != b: continue
+        if v != 0: vis = True
+        elif vis: return t
+    return None
+
+CI, CR, SQ, L1, TR, R1, LY, RY = (g('CIRCLE'), g('CROSS'), g('SQUARE'), g('L1'),
+                                  g('TRIANGLE'), g('R1'), g('LY'), g('RY'))
+STATIC = {'d1': 1, 'tipo': 1, 'dst': [id_('SQUARE'), 0, 0, 0]}
+TOG    = {'gTog': ib('CIRCLE')}
+def sp1(**kw):
+    e = dict(STATIC); e.update(kw); return trincas({'x': e})['x']['sp']
+
+# ---------------------------------------------------------------- as baterias
+def b_dominio(T):
+    print('O DOMINIO (PL_HAB) decide se o MOD responde, e o aparelho nasce no D1.')
+    print('   %-12s %-6s %s' % ('MOD nos', 'bits', 'responde ao gatilho em D1 / D2 / D3 / D4'))
+    for rot, kw in (('nenhum', {}), ('D1', {'d1':1}), ('D4', {'d4':1}),
+                    ('D1 e D4', {'d1':1,'d4':1}), ('os quatro', {'d1':1,'d2':1,'d3':1,'d4':1})):
+        e = dict(STATIC, **TOG); e.update(kw); e['d1'] = kw.get('d1', 0)
+        sp = trincas({'x': e})['x']['sp']
+        col = []
+        for d in (1, 2, 3, 4):
+            ev, _, _ = roda(cena(sp, ['D %d' % d, 'S 50'] + toque(CI, 20, 300), watch=[SQ]))
+            s = subiu(ev, SQ); col.append('%d ms' % s if s is not None else '---')
+        print('   %-12s %-6d %s' % (rot, (sp[0] >> 1) & 15, '  '.join('%-8s' % c for c in col)))
+    print('   MOD sem dominio nenhum nunca roda. Dominio errado: calado, nao lento.')
+    sp = sp1(**TOG, d1=1)
+    ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S 200', 'X 1', 'S 200'], watch=[SQ]))
+    print('   e trocar/desligar o dominio com o destino de pe: %s' %
+          ('solta em %d ms' % caiu(ev, SQ) if caiu(ev, SQ) else 'NAO solta'))
+
+def b_gama(T):
+    print('OS CINCO GESTOS. Cada um e um gatilho; o DELTA aqui e STATIC para a subida ser')
+    print('inequivoca. "0 ms" = no mesmo quadro do gesto.')
+    sp = sp1(**TOG)
+    print('\n   TOGGLE — na BORDA DO APERTO')
+    for dur in (10, 20, 40, 1000):
+        ev, _, _ = roda(cena(sp, toque(CI, dur, 400), watch=[SQ]))
+        print('     aperto de %5d ms -> sobe em %s ms, e %s' % (dur, subiu(ev, SQ),
+              'cai em %d ms' % caiu(ev, SQ) if caiu(ev, SQ) else 'fica de pe'))
+    print('     um quadro de aperto (10 ms) basta. Segurar nao muda nada.')
+    print('\n   HOLD "APOS" — N ms DEPOIS DO APERTO, e nao dispara se soltar antes')
+    print('     %-8s %-10s %-10s %s' % ('idx', 'pedido', 'medido', 'erro'))
+    for idx in (0, 5, 25, 39, 55, 62):
+        sp = sp1(gHold=ib('CIRCLE'), gHoldT=idx, gHoldM=0)
+        ev, _, _ = roda(cena(sp, ['I %d 100' % CI, 'S %d' % (T['THOLD'][idx] + 400),
+                                  'I %d 0' % CI, 'S 200'], watch=[SQ]))
+        s = subiu(ev, SQ)
+        print('     %-8d %-10s %-10s %s' % (idx, '%d ms' % T['THOLD'][idx],
+              '%s ms' % s, '%+d ms' % (s - T['THOLD'][idx]) if s is not None else '-'))
+    sp = sp1(gHold=ib('CIRCLE'), gHoldT=26, gHoldM=0)
+    ev, _, _ = roda(cena(sp, toque(CI, 300, 800), watch=[SQ]))
+    print('     soltar em 300 ms um pedido de 350: %s' %
+          ('sobe em %d' % subiu(ev, SQ) if subiu(ev, SQ) is not None else 'nao dispara'))
+    print('\n   HOLD "ATE" — NA SOLTURA, se ela vier dentro do prazo (pedido: 350 ms)')
+    sp = sp1(gHold=ib('CIRCLE'), gHoldT=26, gHoldM=1)
+    for dur in (50, 200, 340, 350, 360, 600):
+        ev, _, _ = roda(cena(sp, toque(CI, dur, 600), watch=[SQ]))
+        s = subiu(ev, SQ)
+        print('     soltou em %4d ms -> %s' % (dur,
+              'sobe em %d ms' % s if s is not None else 'nao dispara'))
+    print('\n   2CLK — na BORDA DO SEGUNDO APERTO, se ele vier dentro da janela')
+    sp = sp1(g2clk=ib('CIRCLE'))
+    lim = None
+    for tot in range(100, 400, 10):
+        ev, _, _ = roda(cena(sp, toque(CI, 10) + ['S %d' % (tot - 10)] + toque(CI, 10, 500),
+                             watch=[SQ]))
+        if subiu(ev, SQ) is None: lim = tot; break
+    print('     do primeiro aperto ao segundo, o primeiro total que FALHA: %s ms' % lim)
+    print('     a janela e o unico tempo do D-Sig que NAO e configuravel: 300 ms')
+    print('     escritos a mao no BTN_FN_Duplo_v3, menos um quadro de contagem.')
+    print('\n   AFTER — N ms DEPOIS DA SOLTURA (invariante a duracao do aperto)')
+    print('     %-8s %-10s %-10s %s' % ('idx', 'pedido', 'da soltura', 'erro'))
+    for idx in range(len(T['TAFTER'])):
+        sp = sp1(gAfter=ib('CIRCLE'), gAfterT=idx)
+        ev, _, _ = roda(cena(sp, toque(CI, 20, T['TAFTER'][idx] + 600), watch=[SQ]))
+        s = subiu(ev, SQ)
+        print('     %-8d %-10s %-10s %s' % (idx, '%d ms' % T['TAFTER'][idx],
+              '%d ms' % (s - 20), '%+d ms' % (s - 20 - T['TAFTER'][idx])))
+
+def b_delta(T):
+    print('AS TRES SAIDAS.')
+    print('\n   DIRECT — o destino segue a FONTE enquanto o MOD esta ligado')
+    sp = sp1(**TOG, tipo=0, fonte=if_('CROSS'))
+    ev, _, _ = roda(cena(sp, toque(CI, 20, 100) + toque(CR, 200, 200), watch=[SQ]))
+    for t, b, v in ev:
+        if t == 0 and v == 0: continue
+        print('     %5d ms  SQUARE = %d' % (t, v))
+    print('\n   STATIC — trava, e o AUTO-FIM solta. A tabela inteira:')
+    print('     %-6s %-10s %-10s %s' % ('idx', 'tabela', 'duracao', 'erro'))
+    for idx in range(len(T['TAFIM'])):
+        sp = sp1(**TOG, tipo=1, autofim=idx)
+        ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S %d' % (T['TAFIM'][idx] + 900)], watch=[SQ]))
+        s, q = subiu(ev, SQ), caiu(ev, SQ)
+        print('     %-6d %-10s %-10s %s' % (idx, '%d ms' % T['TAFIM'][idx] if idx else 'OFF',
+              '%d ms' % (q - s) if q is not None else 'nao cai',
+              '%+d ms' % (q - s - T['TAFIM'][idx]) if q is not None else '(OFF e OFF)'))
+    print('\n   TURBO — o PASSO e a largura do pulso; a LAT e o silencio entre pulsos')
+    print('     %-8s %-26s %s' % ('passo', 'pulsos medidos (LAT 50)', 'silencios'))
+    for idx in range(len(T['TPASSO'])):
+        sp = sp1(**TOG, tipo=2, lat=5, tmp=[idx] * 4)
+        ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S %d' % (T['TPASSO'][idx] * 5 + 600)], watch=[SQ]))
+        tr = [(t, v) for t, b, v in ev][1:]
+        su = [t for t, v in tr if v]; ca = [t for t, v in tr if not v]
+        dur = [ca[i] - su[i] for i in range(min(len(su), len(ca)))][:4]
+        gap = [su[i+1] - ca[i] for i in range(min(len(su) - 1, len(ca)))][:3]
+        print('     %-8s %-26s %s' % ('%d ms' % T['TPASSO'][idx], dur, gap))
+    print('     %-8s %-26s %s' % ('LAT', 'pulsos (passo 100)', 'silencios'))
+    for idx in (1, 5, 8, 10, 15):
+        sp = sp1(**TOG, tipo=2, lat=idx, tmp=[3] * 4)
+        ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S 1200'], watch=[SQ]))
+        tr = [(t, v) for t, b, v in ev][1:]
+        su = [t for t, v in tr if v]; ca = [t for t, v in tr if not v]
+        dur = [ca[i] - su[i] for i in range(min(len(su), len(ca)))][:3]
+        gap = [su[i+1] - ca[i] for i in range(min(len(su) - 1, len(ca)))][:3]
+        print('     %-8s %-26s %s' % ('%d ms' % T['TLAT'][idx], dur, gap))
+    print('\n   TURBO de quatro passos, cada um com seu tempo e seu destino:')
+    sp = sp1(**TOG, tipo=2, lat=5, tmp=[0, 3, 5, 7],
+             dst=[id_('SQUARE'), id_('L1'), id_('CROSS'), id_('TRIANGLE')])
+    ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S 1700'], watch=[SQ, L1, CR, TR]))
+    nm = {SQ: 'SQUARE', L1: 'L1', CR: 'CROSS', TR: 'TRIANGLE'}
+    for t, b, v in ev:
+        if t == 0 and v == 0: continue          # a linha de base das quatro saidas
+        print('     %5d ms  %-9s %s' % (t, nm[b], 'sobe' if v else 'cai'))
+
+def b_beta(T):
+    print('AS CONDICOES DA FONTE. Entrada no LY, saida no RY, MOD ligado, DIRECT.')
+    E = [0, 10, 25, 50, 75, 100, -50, -100]
+    def tr(sp):
+        o = toque(CI, 20, 50)
+        for v in E: o += ['I %d %d' % (LY, v), 'S 30', 'M']
+        ev, mk, _ = roda(cena(sp, o, watch=[RY]))
+        pts = sorted([(t, v) for t, b, v in ev if b == RY])
+        # Comparacao ESTRITA: o "M" imprime o relogio DEPOIS dos tres quadros, e esse
+        # instante e tambem o do primeiro quadro do bloco seguinte, que ja viu a entrada
+        # seguinte. Com "<=" a tabela sai deslocada de uma coluna.
+        return [max([v for t, v in pts if t < m] or [0], key=lambda x: 1) if False else
+                ([v for t, v in pts if t < m] or [0])[-1] for m in mk]
+    D = {'d1': 1, 'gTog': ib('CIRCLE'), 'tipo': 0, 'fonte': if_('LY'),
+         'dst': [id_('RY'), 0, 0, 0]}
+    print('   %-12s %s' % ('entrada', '  '.join('%5d' % v for v in E)))
+    for m, rot in ((0, 'MULT x0.1'), (4, 'x0.5'), (9, 'x1.0'), (14, 'x1.5'), (18, 'x1.9')):
+        print('   %-12s %s' % (rot, '  '.join('%5d' % v for v in
+              tr(trincas({'x': dict(D, mult=m)})['x']['sp']))))
+    print('   (o ganho satura em +-100, que e o limite do eixo)')
+    for tin, tout, rot in ((1, 0, 'THR >= 5'), (4, 0, '>= 20'), (10, 0, '>= 50'),
+                           (4, 12, '20 a 60')):
+        print('   %-12s %s' % (rot, '  '.join('%5d' % v for v in
+              tr(trincas({'x': dict(D, tin=tin, tout=tout)})['x']['sp']))))
+    for d, rot in ((0, 'DIR NEG'), (1, 'ABS'), (2, 'POS')):
+        print('   %-12s %s' % (rot, '  '.join('%5d' % v for v in
+              tr(trincas({'x': dict(D, dir=d)})['x']['sp']))))
+    print('\n   THR_IN = 0 CALA O MOD, e nao e o que o app promete. A zona da fonte fica')
+    print('   ativa desde o boot, o Religa_Fonte so religa as respostas na BORDA de')
+    print('   entrada na zona, e sem borda as respostas nunca voltam:')
+    for tin in (0, 1):
+        for f, rot in ((if_('LY'), 'eixo LY'), (if_('L2'), 'gatilho L2'), (if_('CROSS'), 'botao CROSS')):
+            sp = trincas({'x': dict(D, tin=tin, fonte=f)})['x']['sp']
+            alvo = g('CROSS') if rot.startswith('botao') else (LY if 'LY' in rot else g('L2'))
+            ev, _, _ = roda(cena(sp, toque(CI, 20, 50) + ['I %d 80' % alvo, 'S 100'], watch=[RY]))
+            print('     THR_IN %-2d  %-12s -> RY %s' % (tin * 5, rot,
+                  'chega a %d' % max(v for t, b, v in ev) if any(v for t, b, v in ev)
+                  else 'NUNCA sai de 0'))
+    print('   (o botao escapa porque a zona dele e "apertado", e essa borda existe)')
+    print('\n   DELAY — o atraso da RESPOSTA')
+    print('     %-6s %-10s %-10s %s' % ('idx', 'tabela', 'medido', 'erro'))
+    for idx in range(len(T['TDELAY'])):
+        sp = sp1(**TOG, delay=idx)
+        ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S %d' % (T['TDELAY'][idx] + 600)], watch=[SQ]))
+        s = subiu(ev, SQ)
+        print('     %-6d %-10s %-10s %s' % (idx, '%d ms' % T['TDELAY'][idx] if idx else 'OFF',
+              '%s ms' % s, '%+d ms' % (s - T['TDELAY'][idx])))
+    print('     o DELAY conta o PROPRIO quadro em que arma, e por isso vence um quadro')
+    print('     antes do que a tabela diz. Os outros prazos nao contam o quadro de armar.')
+
+def b_zeta(T):
+    print('AS RELACOES. A mascara de um MOD lista os ALVOS, e o efeito cai NO PROPRIO MOD.')
+    A = dict(STATIC, **TOG)
+    B = {'d1': 1, 'gTog': ib('CROSS'), 'tipo': 1, 'dst': [id_('L1'), 0, 0, 0]}
+    t = trincas({'a': A, 'b': B}); sp = [t['a']['sp'], t['b']['sp']]
+    nm = {SQ: 'MOD_01 (alvo)', L1: 'MOD_02 (o da relacao)'}
+    def mostra(ev):
+        for t_, b, v in ev:
+            if t_ == 0 and v == 0: continue
+            print('     %5d ms  %-24s %s' % (t_, nm[b], 'sobe' if v else 'cai'))
+    print('\n   EXCL — o MOD_02 e encerrado quando o alvo SOBE (so na borda)')
+    ev, _, _ = roda(cena(sp, toque(CR, 20, 200) + toque(CI, 20, 400), watch=[SQ, L1],
+                         zeta=[(2, 1, 0, 0)])); mostra(ev)
+    print('   com o alvo JA de pe, o MOD_02 liga normalmente:')
+    ev, _, _ = roda(cena(sp, toque(CI, 20, 200) + toque(CR, 20, 400), watch=[SQ, L1],
+                         zeta=[(2, 1, 0, 0)])); mostra(ev)
+    print('\n   BLOQ — o MOD_02 fica SUSPENSO enquanto o alvo responder, e volta sozinho')
+    ev, _, _ = roda(cena(sp, toque(CR, 20, 200) + toque(CI, 20, 300) + toque(CI, 20, 300),
+                         watch=[SQ, L1], zeta=[(2, 0, 0, 1)])); mostra(ev)
+    print('\n   ASSOC — o MOD_02 so RESPONDE enquanto o alvo responder. O gatilho apertado')
+    print('   com a porta fechada nao se perde: vale quando ela abre.')
+    ev, _, _ = roda(cena(sp, toque(CR, 20, 200) + toque(CI, 20, 400), watch=[SQ, L1],
+                         zeta=[(2, 0, 1, 0)])); mostra(ev)
+    print('\n   ASSOC com ORFAO (MOD sem gatilho nenhum): ele ACOMPANHA o alvo.')
+    o = {'d1': 1, 'tipo': 1}
+    t = trincas({'a': A, 'b': dict(o, dst=[id_('L1'),0,0,0]),
+                 'c': dict(o, dst=[id_('TRIANGLE'),0,0,0]), 'd': dict(o, dst=[id_('R1'),0,0,0])})
+    ev, _, _ = roda(cena([t['a']['sp'], t['b']['sp'], t['c']['sp'], t['d']['sp']],
+                         toque(CI, 20, 300) + toque(CI, 20, 300), watch=[SQ, L1, TR, R1],
+                         zeta=[(2, 0, 1, 0), (3, 0, 2, 0), (4, 0, 4, 0)]))
+    nome = {SQ: 'MOD_01', L1: 'MOD_02', TR: 'MOD_03', R1: 'MOD_04'}
+    for t_, b, v in ev:
+        if t_ == 0 and v == 0: continue
+        print('     %5d ms  %-8s %s' % (t_, nome[b], 'sobe' if v else 'cai'))
+    print('     a cadeia SOBE um elo por quadro, e CAI toda no mesmo quadro.')
+
+def b_menu(T):
+    print('O MENU. Com ele aberto o motor dos MODs PARA — e isso e desenho, nao defeito:')
+    print('o Rodar_Mods exige MenuLevel == 0.')
+    sp = sp1(**TOG)
+    abre = ['I %d 100' % R1, 'I %d 100' % g('OPTIONS'), 'S 60',
+            'I %d 0' % g('OPTIONS'), 'I %d 0' % R1, 'S 100']
+    for rot, pre in (('fechado', []), ('aberto', abre), ('aberto e fechado', abre + abre)):
+        ev, _, _ = roda(cena(sp, pre + toque(CI, 20, 300), watch=[SQ]))
+        print('   menu %-18s -> %s' % (rot,
+              'responde em %d ms' % subiu(ev, SQ) if subiu(ev, SQ) is not None else 'calado'))
+    ev, _, _ = roda(cena(sp, toque(CI, 20, 200) + abre + ['S 200'], watch=[SQ]))
+    print('   destino de pe e o menu abre -> %s' %
+          ('solta em %d ms' % caiu(ev, SQ) if caiu(ev, SQ) else 'fica de pe'))
+    print('   (nada fica preso: abrir o menu solta o que estava travado)')
+
+def b_carga(T):
+    print('A CARGA. O MOD_01 medido e sempre o mesmo; os outros sao carga real — ocupados,')
+    print('no mesmo dominio, com TURBO e fonte de eixo, rodando todo quadro.')
+    teto = 30 if not EEPROM else 20
+    M = dict(STATIC, **TOG, autofim=3)
+    C = {'d1': 1, 'gTog': ib('SHARE'), 'tipo': 2, 'fonte': if_('LY'),
+         'dst': [id_('RX'), 0, 0, 0], 'lat': 5, 'tmp': [3, 3, 3, 3]}
+    t = trincas({'m': M, 'c': C})
+    print('   %-8s %-10s %-10s %-18s %s' % ('MODs', 'sobe', 'cai', 'chamadas/quadro', 'por MOD'))
+    base = None
+    for n in sorted({1, 5, 10, 20, teto}):
+        sp = [t['m']['sp']] + [t['c']['sp']] * (n - 1)
+        ev, _, ch = roda(cena(sp, ['C'] + toque(CI, 20) + ['S 600', 'P'], watch=[SQ]))
+        pq = ch[0] / ch[1]
+        if base is None: base = pq
+        print('   %-8d %-10s %-10s %-18.1f %s' % (n, '%s ms' % subiu(ev, SQ),
+              '%s ms' % caiu(ev, SQ), pq, '' if n == 1 else '%+.1f' % ((pq - base) / (n - 1))))
+    print('   A RESPOSTA NAO MUDA com a carga: todos os MODs sao avaliados no mesmo quadro.')
+    print('   O custo cresce em linha reta. O simulador nao tem orcamento de tempo, entao')
+    print('   ele NAO consegue ver saturacao — essa pergunta e do Build e do aparelho.')
+
+def b_ancora(T):
+    print('A ANCORA NO HARDWARE. O MOD_11 do molde do portao: 2CLK no CROSS dispara TURBO')
+    print('no CROSS, passo [150,150,150,250] e LAT 50. E o unico numero deste projeto')
+    print('medido no aparelho: 149,8 / 50,1 ms no PLOT do Device Monitor.')
+    sp = sp1(g2clk=ib('CROSS'), tipo=2, dst=[id_('CROSS'), 0, 0, 0], tmp=[4, 4, 4, 5], lat=5)
+    ev, _, _ = roda(cena(sp, toque(CR, 20) + ['S 50'] + toque(CR, 20) + ['S 1400'], watch=[CR]))
+    tr = [(t, v) for t, b, v in ev]
+    # As duas primeiras transicoes sao o APERTO FISICO do CROSS passando: o destino deste
+    # MOD e o proprio botao da fonte. O TURBO comeca na terceira.
+    pulsos = [tr[i+1][0] - tr[i][0] for i in range(2, min(len(tr) - 1, 9))]
+    print('   transicoes: %s' % ' '.join('%d' % t for t, v in tr[:9]))
+    print('   intervalos: %s  (o aperto fisico, nas duas primeiras, ja sai da conta)' %
+          ' '.join(str(x) for x in pulsos))
+    print('   este banco mede pulso/silencio = %d/%d ms' % (pulsos[1], pulsos[2]))
+
+BATERIAS = [('dominio', b_dominio), ('gama', b_gama), ('delta', b_delta), ('beta', b_beta),
+            ('zeta', b_zeta), ('menu', b_menu), ('carga', b_carga), ('ancora', b_ancora)]
+
+def main():
+    global EXE
+    pedidas = sys.argv[1:] or [n for n, _ in BATERIAS]
+    nomes = [n for n, _ in BATERIAS]
+    for p in pedidas:
+        if p not in nomes: raise SystemExit('bateria desconhecida: %s (tem: %s)' % (p, ' '.join(nomes)))
+    T = tabelas()
+    EXE = constroi()
+    ver = re.search(r'DS_VERSAO\s*=\s*"([^"]+)"', open(GPC, encoding='utf-8').read())
+    print('=' * 78)
+    print('  BANCO DE MEDICAO — %s   (linha %s)' % (ver.group(1) if ver else '?',
+          'com EEPROM' if EEPROM else 'em RAM'))
+    print('  quadro de 10 ms; "0 ms" quer dizer NO MESMO QUADRO do gesto')
+    print('=' * 78)
+    for n, f in BATERIAS:
+        if n not in pedidas: continue
+        print('\n--- %s %s' % (n.upper(), '-' * (72 - len(n))))
+        f(T)
+    print()
+
+if __name__ == '__main__':
+    main()

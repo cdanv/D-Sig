@@ -239,6 +239,10 @@ Três regras que o projeto segue e que as auditorias impõem:
 O [`LEIAME.md`](LEIAME.md) é o diário de engenharia: a arquitetura, o layout de bits, as
 medições, e cada decisão com o motivo e o que ela substituiu. É longo de propósito.
 
+O [`COMPORTAMENTO.md`](COMPORTAMENTO.md) é o estudo de resposta: quantos milissegundos cada
+função leva, medido função por função, e as sete regras que esses números sustentam. É o
+mesmo arquivo nas duas linhas do projeto.
+
 ## Sobre o uso
 
 O D-Sig é um **roteador de sinais e automatizador de sequências**: ele encaminha entradas
