@@ -56,6 +56,18 @@ def tab_script(fn):
 
 
 def tab_app(nome):
+    # 1.0.31: a THOLD nao e um literal, e gerada por laco. Reproduzir a geracao aqui seria
+    # criar uma terceira copia da regra; em vez disso le-se o PROPRIO laco do app.
+    if nome == 'THOLD':
+        import subprocess as _sp
+        _r = _sp.run(['node', '-e',
+                      'const f=require("fs").readFileSync(process.argv[1],"utf8");'
+                      'const m=f.match(/var THOLD=\\(function\\(\\)\\{[\\s\\S]*?return v\\}\\)\\(\\);/);'
+                      'if(!m){process.exit(3)}eval(m[0]);console.log(THOLD.join(","))',
+                      APP], capture_output=True, text=True, timeout=30)
+        if _r.returncode != 0:
+            return None
+        return _r.stdout.strip().split(',')
     m = re.search(r'var ' + nome + r'\s*=\s*\[(.*?)\];', app, re.S)
     if not m:
         return None
@@ -74,7 +86,6 @@ def ms(txt):
     return None
 
 
-print('--- tabelas de TEMPO, valor por valor ---')
 PARES = [
     ('TPASSO', 'Trb_Tempo_Ms',    'tempo de cada passo do TURBO'),
     ('TLAT',   'Trb_Lat_Ms',      'latencia entre passos do TURBO'),
@@ -87,6 +98,23 @@ PARES = [
     ('TAFIM',  'Afim_Ms',         'AUTO-FIM do DELTA STATIC'),
     ('TDELAY', 'Delay_Ms',        'DELAY do MOD'),
 ]
+# 1.0.31: a NOTACAO, alem dos valores. O Daniel pediu milissegundos em tudo, e a razao
+# de isso virar verificacao e que a tela do Cronus deixou de ter tabela de texto propria:
+# ela imprime o retorno da funcao *_Ms com o Print_Num_Ms, que so sabe escrever "Nms" ou
+# "---". Uma entrada em "1.0s" no app passaria a mostrar "1000ms" no aparelho e os dois
+# nao se contradiriam em valor nenhum — divergiriam so no que a pessoa LE, que e
+# exatamente o tipo de coisa que nenhuma outra verificacao olha.
+print('--- notacao das tabelas de TEMPO ---')
+for _n in ('TPASSO', 'TLAT', 'TAFIM', 'TAFTER', 'TDELAY', 'THOLD'):
+    _t = tab_app(_n)
+    if _t is None:
+        diz(f'{_n} existe no app', False, 'tabela nao encontrada')
+        continue
+    _ruins = [x for x in _t if not re.match(r'^\d+ms$', x) and x not in ('---', 'OFF')]
+    diz(f'{_n} em milissegundos', not _ruins,
+        'fora do padrao: ' + ', '.join(_ruins[:6]) if _ruins else f'{len(_t)} valores')
+
+print('--- tabelas de TEMPO, valor por valor ---')
 for nome_app, fn, desc in PARES:
     a = tab_app(nome_app)
     b = tab_script(fn)

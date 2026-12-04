@@ -107,8 +107,27 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.30.** O **AUTO-FIM do STATIC ganhou tabela de tempo própria**, de `0.05s` a
-`4.00s`.
+**Versão 1.0.31.** **Todo tempo, no app e no Cronus, agora é escrito em milissegundos** —
+e o aparelho deixou de ter uma segunda cópia desses números.
+
+Eram seis notações convivendo: `30ms`, `1.0s`, `0.25s`, `2.0s`, `OFF`, `---`. Agora é uma
+só: `1000ms`, `250ms`, `4000ms`, com `---` para desligado.
+
+A parte que importa não é o texto. **Sumiram 44 `const string` e quatro escadas de
+`print`** do script — `TRBT_0..7`, `LATT_0..15`, `AFIM_0..11`, `AFT_0..7`. Cada uma era
+uma *segunda cópia* de um número que já existia na função `*_Ms` correspondente, e o
+comentário que ficava em cima delas registrava o defeito: *"foi esquecer isso que fez a
+tela mentir na v3zc"*. O portão compara a tabela do **app** com a função do **script**; a
+string do OLED não entrava nessa comparação e podia divergir das duas em silêncio.
+
+Agora a tela imprime o próprio retorno da função, por `Print_Num_Ms`. **O número que a
+tela mostra é o número que o motor usa.**
+
+O portão ganhou uma verificação de **notação**: toda entrada das seis tabelas de tempo tem
+de casar com `^\d+ms$`, `---` ou `OFF`.
+
+**Versão 1.0.30.** O **AUTO-FIM do STATIC ganhou tabela de tempo própria**, de `50ms` a
+`4000ms`.
 
 Na 1.0.29 ele reusava a tabela da Latência do TURBO, que vai de 10 a 750 ms. Economizava —
 os dois campos moram nos **mesmos bits** (SPVAR_C 18-21) — mas media a coisa errada: a
@@ -117,7 +136,7 @@ destino fica travado*. Com teto de 750 ms o AUTO-FIM era um pulso, não um prazo
 
 Os bits continuam os mesmos e **nenhum bit novo foi gasto**. A nova tabela:
 
-`---` · `0.05s` · `0.10s` · `0.25s` · `0.50s` · `1.00s` · `1.50s` · `2.00s` · `2.50s` · `3.00s` · `3.50s` · `4.00s`
+`---` · `50ms` · `100ms` · `250ms` · `500ms` · `1000ms` · `1500ms` · `2000ms` · `2500ms` · `3000ms` · `3500ms` · `4000ms`
 
 **E não mexe no selo nem na EEPROM.** O selo é hash do *modelo* do app, não dos bits:
 trocar o que um índice significa não muda o JSON dos MODs, então nenhum jogo é marcado
@@ -130,7 +149,7 @@ ainda não passou pelo compilador. Sobram 4 dos 16 valores que os bits comportam
 O STATIC trava o destino e só cai por gatilho finalizador, por outro MOD ou pelo teto do
 THR_OUT. Agora ele pode ter um **prazo**: vencido, solta-se sozinho. O padrão é `---`
 (desligado), e a tabela era a mesma da Latência do TURBO — 16 valores, de 10 a 750 ms;
-desde a 1.0.30 ela é própria, de `0.05s` a `4.00s`. Cada acionamento novo dentro da janela
+desde a 1.0.30 ela é própria, de `50ms` a `4000ms`. Cada acionamento novo dentro da janela
 **renova** o prazo, como os outros tempos do projeto.
 
 **Não custou memória nova, e isso foi medido.** O tempo mora nos bits 18-21 do SPVAR_C,
@@ -162,7 +181,7 @@ campos, e a tela voltou a rolar em **janela deslizante**. E o **GAMA AFTER deixo
 finalizar às cegas**: a janela de atraso só se abre se houver MOD ativo para desligar, e
 se fecha sem efeito caso ele caia antes do fim — antes ela matava o que subisse dentro
 dela. A versão anterior validada no compilador é a 1.0.26; a 1.0.27 e a 1.0.28 mudaram o
-script e ainda não passaram por ele — a 1.0.29 e a 1.0.30 também não. O histórico de cada versão está no
+script e ainda não passaram por ele — a 1.0.29, a 1.0.30 e a 1.0.31 também não. O histórico de cada versão está no
 [`LEIAME.md`](LEIAME.md). **O script ainda não passou pelo compilador do Zen Studio nem
 pelo aparelho**: antes de confiar nela, faça o Build e confira 0 erros e 0 avisos.
 

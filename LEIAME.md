@@ -1408,6 +1408,103 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.31 — todo tempo em milissegundos, e a tela parou de ter cópia própria (04/12/2026)
+
+**O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.
+
+O pedido do Daniel foi de **notação**: padronizar os nomes dos tempos, tudo em
+milissegundos, nas duas linhas. Executando, apareceu que padronizar a notação permitia
+padronizar a **fonte**, que vale muito mais.
+
+#### O que havia: duas cópias de cada tempo
+
+Cada tabela de tempo existia **duas vezes** no script:
+
+| o número | o texto |
+|---|---|
+| `Trb_Tempo_Ms(idx)` | `TRBT_0..7` |
+| `Trb_Lat_Ms(idx)` | `LATT_0..15` |
+| `Afim_Ms(idx)` | `AFIM_0..11` |
+| `After_Ms(idx)` | `AFT_0..7` |
+
+O motor lia a função; a tela lia a string. São 44 `const string` e quatro escadas de
+`print` cuja única razão de existir era mostrar na tela o que a função já sabia.
+
+E o comentário que ficava em cima delas registrava o custo: *"os rotulos TEM de bater com
+as tabelas (...) foi esquecer isso que fez a tela mentir na v3zc"*. Pior, **o portão não
+alcançava isso**: ele compara a tabela do *app* com a função do *script*, e a string do
+OLED não entra nessa comparação. Ela podia divergir das duas em silêncio, e já divergiu.
+
+#### O que ficou: uma função
+
+```c
+function Print_Num_Ms(x, y, n) {
+    if(n <= 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
+    Pnm_X = x;
+    if(n >= 1000) { Print_Digito(Pnm_X, y, n / 1000);                      Pnm_X = Pnm_X + 6; }
+    if(n >= 100)  { Print_Digito(Pnm_X, y, (n / 100) - ((n / 1000) * 10)); Pnm_X = Pnm_X + 6; }
+    if(n >= 10)   { Print_Digito(Pnm_X, y, (n / 10) - ((n / 100) * 10));   Pnm_X = Pnm_X + 6; }
+    Print_Digito(Pnm_X, y, n - ((n / 10) * 10));
+    print(Pnm_X + 6, y, 0, 1, MS_L[0]);
+}
+```
+
+As sete chamadas passaram a ser `Print_Num_Ms(x, y, Trb_Lat_Ms(idx))` e companhia. **O
+número que a tela mostra é o número que o motor usa.** Não há o que divergir.
+
+O `n <= 0` virando `---` cobre o OFF do LAT, do AUTO-FIM e do DELAY. Nas outras tabelas o
+menor valor é 30 ms, então o zero nunca aparece por engano — conferido, não suposto.
+
+#### Pnm_X, e por que não Work_N
+
+As `Work_*` são rascunho compartilhado, e este arquivo já perdeu uma linha de tela **duas
+vezes** por causa disso: a v3zb apagou a linha seguinte e o B15 da v7j veio do mesmo
+lugar. O `Print_Hphold_Tempo` antigo usava `Work_C` e `Work_D`, e havia **quatro
+comentários** espalhados pelo arquivo avisando disso e organizando o desenho em volta
+dele — campo 1 desenhado por último, tipo e posição passados por parâmetro.
+
+`Print_Num_Ms` é chamada de dentro das mesmas funções de desenho, e agora de mais lugares
+que antes. Uma variável própria custa 1 das 1.024 e fecha a porta. Os quatro comentários
+foram atualizados: a prática de passar por parâmetro fica — custa nada e não depende de a
+próxima função a entrar ali se comportar —, mas a ameaça específica que a justificava não
+existe mais, e comentário que descreve um perigo extinto é o começo da próxima confusão.
+
+#### Larguras, conferidas antes e não depois
+
+O maior valor que chega à tela é 4000 (HOLD e AUTO-FIM): 4 dígitos de 6 px mais `ms` de
+14 px = **38 px**. Do x mais à direita que existe, 80 (o AUTO-FIM, no sub-cursor 4 do
+DELTA), termina em **118** — dentro dos 128. O formato `D.DDs` antigo ocupava 28 px;
+cresceu 10 e ainda cabe.
+
+É a conta que a v7i já teve de fazer uma vez, quando o `FINALIZA` em x=75 terminava em 131
+e o "A" saía da tela.
+
+#### A verificação de notação
+
+A de valores não serve aqui: `1.0s` e `1000ms` valem o mesmo e passariam iguais. O que
+mudou é o que a **pessoa lê** — e agora também o que o aparelho imprime, já que
+`Print_Num_Ms` só sabe escrever `Nms` ou `---`.
+
+Toda entrada das seis tabelas tem de casar com `^\d+ms$`, `---` ou `OFF`. A `THOLD` é
+gerada por laço, não é literal: em vez de reproduzir a regra aqui — o que seria uma
+terceira cópia, de novo —, a verificação **executa o próprio laço do app** com o node.
+
+Quatro sabotagens, todas reprovaram: `1.0s` de volta na TPASSO, `2.0s` na TAFTER, `4.00s`
+na TAFIM, e a THOLD voltando a ser gerada em segundos.
+
+#### Custo, que desta vez é negativo
+
+| | 1.0.30 | 1.0.31 |
+|---|---:|---:|
+| fonte publicada | 198.224 B | **194.770 B** (−3.454) |
+| funções | 312 | **308** |
+| `const string` | 253 | 208 |
+| variáveis | 512 | 513 |
+
+Pela reta, ~53.123 compilados (81,1%); pela razão, ~53.055 (81,0%). As duas estimativas
+praticamente se encontram aqui, perto do ponto onde a 1.0.16 foi medida de verdade — é
+longe deste tamanho que elas se separam.
+
 ### 1.0.30 — o AUTO-FIM ganhou tabela própria (03/12/2026)
 
 **O script mudou.** Continua sem passar pelo Zen Studio nem pelo aparelho.

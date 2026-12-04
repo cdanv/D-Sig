@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.30";
+const string DS_VERSAO    = "D-Sig 1.0.31";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -104,23 +104,6 @@ const string TH_65 = "65";  const string TH_70 = "70";  const string TH_75 = "75
 const string TH_80 = "80";  const string TH_85 = "85";  const string TH_90 = "90";
 const string TH_95 = "95";
 const string TH_100 = "100";
-const string TRBT_0 = "30ms";  const string TRBT_1 = "50ms";
-const string TRBT_2 = "70ms";  const string TRBT_3 = "100ms";
-const string TRBT_4 = "150ms"; const string TRBT_5 = "250ms";
-const string TRBT_6 = "500ms"; const string TRBT_7 = "1.0s";
-const string LATT_0  = "---";    const string LATT_1  = "10ms";  const string LATT_2  = "20ms";
-const string LATT_3  = "30ms";  const string LATT_4  = "40ms";  const string LATT_5  = "50ms";
-const string LATT_6  = "60ms";  const string LATT_7  = "80ms";  const string LATT_8  = "100ms";
-const string LATT_9  = "120ms"; const string LATT_10 = "150ms"; const string LATT_11 = "200ms";
-const string LATT_12 = "250ms"; const string LATT_13 = "350ms"; const string LATT_14 = "500ms";
-const string LATT_15 = "750ms";
-const string AFIM_0  = "---";   const string AFIM_1  = "0.05s"; const string AFIM_2  = "0.10s";
-const string AFIM_3  = "0.25s"; const string AFIM_4  = "0.50s"; const string AFIM_5  = "1.00s";
-const string AFIM_6  = "1.50s"; const string AFIM_7  = "2.00s"; const string AFIM_8  = "2.50s";
-const string AFIM_9  = "3.00s"; const string AFIM_10 = "3.50s"; const string AFIM_11 = "4.00s";
-const string AFT_0 = "50ms";  const string AFT_1 = "100ms"; const string AFT_2 = "150ms";
-const string AFT_3 = "200ms"; const string AFT_4 = "300ms"; const string AFT_5 = "500ms";
-const string AFT_6 = "1.0s";  const string AFT_7 = "2.0s";
 const string DLY_0 = "OFF";   const string DLY_1 = "300ms";
 const string DLY_2 = "700ms"; const string DLY_3 = "1.2s";
 const string DLY_LBL = "DELAY:";
@@ -150,7 +133,7 @@ const string HOLD_MD_AP  = "APOS";
 const string HOLD_MD_ATE = "ATE";
 const string BTN_MARC    = "[X]";
 const string BTN_VAZIO   = "[ ]";
-const string PONTO = "."; const string SEG_L = "s";
+const string MS_L = "ms";
 const string BTN_NENHUM = "---";
 const string FT_LBL  = "ATRASO:";
 const string FN_FINAL    = "TOGGLE";
@@ -473,6 +456,7 @@ int Wz_Cond_Mult     = 9;
 int Wz_Cond_ThrIn    = 1;
 int Wz_Cond_ThrOut   = 0;
 int Wz_Cond_Dir      = 1;
+int Pnm_X = 0;
 int Wz_Tipo        = 0;
 int Wz_Turbo_Lat   = 3;
 int Wz_Turbo_Modo  = 0;
@@ -4815,7 +4799,7 @@ function Print_Mod_Row_v3(idx, y) {
 function Print_Turbo_Dst_Row(idx, y) {
     if(idx < 0 || idx > 10) return;
     if(idx == Wz_SubCursor) print(2, y, 0, 1, SCR_SEL[0]);
-    if(idx == 0) { print(12, y, 0, 1, TRB_LAT_L[0]); Print_Lat_Val(60, y, Wz_Turbo_Lat); return; }
+    if(idx == 0) { print(12, y, 0, 1, TRB_LAT_L[0]); Print_Num_Ms(60, y, Trb_Lat_Ms(Wz_Turbo_Lat)); return; }
     if(idx == 1) {
         print(12, y, 0, 1, TRB_MODO_L[0]);
         if(Wz_Turbo_Modo == TRB_MOD_ABS)  print(60, y, 0, 1, TRB_M_ABS[0]);
@@ -4826,13 +4810,13 @@ function Print_Turbo_Dst_Row(idx, y) {
     }
     if(idx == 2) { print(12, y, 0, 1, TRB_CIC_L[0]); Print_Cic_Val(60, y, Wz_Turbo_Ciclos); return; }
     if(idx == 3) { print(12, y, 0, 1, CMB_P1[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D1); return; }
-    if(idx == 4) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T1); return; }
+    if(idx == 4) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_Num_Ms(70, y, Trb_Tempo_Ms(Wz_Cmb_T1)); return; }
     if(idx == 5) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
-    if(idx == 6) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T2); return; }
+    if(idx == 6) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_Num_Ms(70, y, Trb_Tempo_Ms(Wz_Cmb_T2)); return; }
     if(idx == 7) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
-    if(idx == 8) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T3); return; }
+    if(idx == 8) { print(22, y, 0, 1, TRB_PERM_L[0]); Print_Num_Ms(70, y, Trb_Tempo_Ms(Wz_Cmb_T3)); return; }
     if(idx == 9) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
-    print(22, y, 0, 1, TRB_PERM_L[0]); Print_TrbTmp_Val(70, y, Wz_Cmb_T4);
+    print(22, y, 0, 1, TRB_PERM_L[0]); Print_Num_Ms(70, y, Trb_Tempo_Ms(Wz_Cmb_T4));
 }
 function Print_Dst4_Row(idx, y) {
     if(idx < 0 || idx > 4) return;
@@ -4842,53 +4826,11 @@ function Print_Dst4_Row(idx, y) {
     if(idx == 1) { print(12, y, 0, 1, CMB_P2[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D2); return; }
     if(idx == 2) { print(12, y, 0, 1, CMB_P3[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D3); return; }
     if(idx == 3) { print(12, y, 0, 1, CMB_P4[0]); Print_Cmb_Dst(45, y, Wz_Cmb_D4); return; }
-    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Afim_Val(80, y, Wz_Turbo_Lat);
+    print(12, y, 0, 1, DST_AFIM_L[0]); Print_Num_Ms(80, y, Afim_Ms(Wz_Turbo_Lat));
 }
 function Print_Cmb_Dst(x, y, v) {
     if(v == 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
     Print_Dst_Label(x, y, v - 1);
-}
-function Print_Lat_Val(x, y, idx) {
-    if(idx ==  0) print(x, y, 0, 1, LATT_0[0]);
-    if(idx ==  1) print(x, y, 0, 1, LATT_1[0]);
-    if(idx ==  2) print(x, y, 0, 1, LATT_2[0]);
-    if(idx ==  3) print(x, y, 0, 1, LATT_3[0]);
-    if(idx ==  4) print(x, y, 0, 1, LATT_4[0]);
-    if(idx ==  5) print(x, y, 0, 1, LATT_5[0]);
-    if(idx ==  6) print(x, y, 0, 1, LATT_6[0]);
-    if(idx ==  7) print(x, y, 0, 1, LATT_7[0]);
-    if(idx ==  8) print(x, y, 0, 1, LATT_8[0]);
-    if(idx ==  9) print(x, y, 0, 1, LATT_9[0]);
-    if(idx == 10) print(x, y, 0, 1, LATT_10[0]);
-    if(idx == 11) print(x, y, 0, 1, LATT_11[0]);
-    if(idx == 12) print(x, y, 0, 1, LATT_12[0]);
-    if(idx == 13) print(x, y, 0, 1, LATT_13[0]);
-    if(idx == 14) print(x, y, 0, 1, LATT_14[0]);
-    if(idx == 15) print(x, y, 0, 1, LATT_15[0]);
-}
-function Print_Afim_Val(x, y, idx) {
-    if(idx ==  0) print(x, y, 0, 1, AFIM_0[0]);
-    if(idx ==  1) print(x, y, 0, 1, AFIM_1[0]);
-    if(idx ==  2) print(x, y, 0, 1, AFIM_2[0]);
-    if(idx ==  3) print(x, y, 0, 1, AFIM_3[0]);
-    if(idx ==  4) print(x, y, 0, 1, AFIM_4[0]);
-    if(idx ==  5) print(x, y, 0, 1, AFIM_5[0]);
-    if(idx ==  6) print(x, y, 0, 1, AFIM_6[0]);
-    if(idx ==  7) print(x, y, 0, 1, AFIM_7[0]);
-    if(idx ==  8) print(x, y, 0, 1, AFIM_8[0]);
-    if(idx ==  9) print(x, y, 0, 1, AFIM_9[0]);
-    if(idx == 10) print(x, y, 0, 1, AFIM_10[0]);
-    if(idx >= 11) print(x, y, 0, 1, AFIM_11[0]);
-}
-function Print_TrbTmp_Val(x, y, idx) {
-    if(idx == 0) print(x, y, 0, 1, TRBT_0[0]);
-    if(idx == 1) print(x, y, 0, 1, TRBT_1[0]);
-    if(idx == 2) print(x, y, 0, 1, TRBT_2[0]);
-    if(idx == 3) print(x, y, 0, 1, TRBT_3[0]);
-    if(idx == 4) print(x, y, 0, 1, TRBT_4[0]);
-    if(idx == 5) print(x, y, 0, 1, TRBT_5[0]);
-    if(idx == 6) print(x, y, 0, 1, TRBT_6[0]);
-    if(idx == 7) print(x, y, 0, 1, TRBT_7[0]);
 }
 function Print_Btn_Label(x, y, idx) {
     if(idx ==  0) print(x, y, 0, 1, BTN_L1[0]);
@@ -4935,16 +4877,6 @@ function Print_Gatilho_Lista_Row(idx, y) {
     if(idx == 3) { print(10, y, 0, 1, FN_FINAFT[0]);  if(Wz_Gatilho_FA_Btn)     print(115, y, 0, 1, FN_ATIVO[0]); }
     if(idx == 4) { print(10, y, 0, 1, FN_BLOQ[0]);    if(Wz_Blok)               print(115, y, 0, 1, FN_ATIVO[0]); }
 }
-function Print_After_Val(x, y, idx) {
-    if(idx == 0) print(x, y, 0, 1, AFT_0[0]);
-    if(idx == 1) print(x, y, 0, 1, AFT_1[0]);
-    if(idx == 2) print(x, y, 0, 1, AFT_2[0]);
-    if(idx == 3) print(x, y, 0, 1, AFT_3[0]);
-    if(idx == 4) print(x, y, 0, 1, AFT_4[0]);
-    if(idx == 5) print(x, y, 0, 1, AFT_5[0]);
-    if(idx == 6) print(x, y, 0, 1, AFT_6[0]);
-    if(idx == 7) print(x, y, 0, 1, AFT_7[0]);
-}
 function Print_Gama_Cfg_Row(t, p, y) {
     if(p > Gc_Ultimo(t)) return;
     if(Wz_SubCursor == p) print(2, y, 0, 1, SCR_SEL[0]);
@@ -4958,8 +4890,8 @@ function Print_Gama_Cfg_Row(t, p, y) {
         return;
     }
     if(Gc_Dcp == 1) {
-        if(t == 2) { print(10, y, 0, 1, GTL_TMP_LBL[0]); Print_Hphold_Tempo(68, y, Wz_Gatilho_Hphold_Tempo); }
-        else       { print(10, y, 0, 1, FT_LBL[0]);      Print_After_Val(68, y, Wz_Gatilho_FA_Tempo); }
+        if(t == 2) { print(10, y, 0, 1, GTL_TMP_LBL[0]); Print_Num_Ms(68, y, Hphold_Tempo_Ms(Wz_Gatilho_Hphold_Tempo)); }
+        else       { print(10, y, 0, 1, FT_LBL[0]);      Print_Num_Ms(68, y, After_Ms(Wz_Gatilho_FA_Tempo)); }
         return;
     }
     if(Gc_Dcp == 2) {
@@ -4996,16 +4928,14 @@ function Hphold_Tempo_Ms(idx) {
     if(idx <= 55) return 1100 + (idx - 40) * 100;
     return 2800 + (idx - 56) * 200;
 }
-function Print_Hphold_Tempo(x, y, idx) {
-    Work_N = Hphold_Tempo_Ms(idx);
-    Work_D = Work_N / 1000;
-    Work_C = Work_N - (Work_D * 1000);
-    Work_C = Work_C / 10;
-    Print_Digito(x, y, Work_D);
-    print(x + 6, y, 0, 1, PONTO[0]);
-    Print_Digito(x + 10, y, Work_C / 10);
-    Print_Digito(x + 16, y, Work_C - ((Work_C/10)*10));
-    print(x + 22, y, 0, 1, SEG_L[0]);
+function Print_Num_Ms(x, y, n) {
+    if(n <= 0) { print(x, y, 0, 1, BTN_NENHUM[0]); return; }
+    Pnm_X = x;
+    if(n >= 1000) { Print_Digito(Pnm_X, y, n / 1000);                       Pnm_X = Pnm_X + 6; }
+    if(n >= 100)  { Print_Digito(Pnm_X, y, (n / 100) - ((n / 1000) * 10));  Pnm_X = Pnm_X + 6; }
+    if(n >= 10)   { Print_Digito(Pnm_X, y, (n / 10) - ((n / 100) * 10));    Pnm_X = Pnm_X + 6; }
+    Print_Digito(Pnm_X, y, n - ((n / 10) * 10));
+    print(Pnm_X + 6, y, 0, 1, MS_L[0]);
 }
 function Print_Fonte_Label(x, y, tipo) {
     if(tipo == FONTE_NENHUMA)  print(x, y, 0, 1, BTN_NENHUM[0]);
