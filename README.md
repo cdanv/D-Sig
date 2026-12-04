@@ -243,6 +243,10 @@ O [`COMPORTAMENTO.md`](COMPORTAMENTO.md) é o estudo de resposta: quantos miliss
 função leva, medido função por função, e as sete regras que esses números sustentam. É o
 mesmo arquivo nas duas linhas do projeto.
 
+O [`MANUAL.md`](MANUAL.md) é o manual de funções e regras: o que cada função faz, em que
+condições e em quantos milissegundos, seção por seção, na ordem em que o sinal atravessa o
+motor. Também é o mesmo arquivo nas duas linhas.
+
 ## Sobre o uso
 
 O D-Sig é um **roteador de sinais e automatizador de sequências**: ele encaminha entradas

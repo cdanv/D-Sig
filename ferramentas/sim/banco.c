@@ -22,6 +22,8 @@
  *                em i = 3(n-1)+1, 3(n-1)+2, 3(n-1)+3, e a celula 64 e a marca de
  *                "migrado", que precisa valer 1 para o init aceitar o que esta gravado.
  *   BOOT         gpc_init, 40 quadros, Switch_Mode(1), 3 quadros, e o relogio em 0
+ *   BOOT0        o mesmo SEM ligar dominio nenhum — que e como o aparelho REALMENTE
+ *                liga: CurrentMode nasce 0. Serve para medir o controle nativo.
  *   Z n e a b    as tres mascaras de ZETA do MOD n (excl, assoc, bloq), cada uma um
  *                bitmap de MODs: bit 0 = MOD_01. ELAS NAO MORAM NAS TRES SPVARs — sao
  *                mascaras proprias, e o Config_Zeta() do init as zera. Por isso vem
@@ -104,6 +106,10 @@ int main(void) {
                                    for (i=0;i<nobs;i++) ult[i] = OV[obs[i]]; }
     else if (!strcmp(c, "Z"))    { int e, as, bl; scanf("%d %d %d %d", &n, &e, &as, &bl);
                                    Set_F1_Excl(n,e); Set_F1_Assoc(n,as); Set_F1_Bloq(n,bl); }
+    else if (!strcmp(c, "BOOT0")) { gpc_init();
+                                   for (i=0;i<43;i++) quadro();
+                                   T = 0;
+                                   for (i=0;i<nobs;i++) ult[i] = OV[obs[i]]; }
     else if (!strcmp(c, "SUJO")) { Cfg_Sujo = 1; for (i=0;i<3;i++) quadro(); }
     else if (!strcmp(c, "W"))    { /* o resto da linha sao indices */
                                    int ch; nobs = 0;

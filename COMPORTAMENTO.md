@@ -154,7 +154,11 @@ Dois comportamentos que valem registro:
 ### 7. O domínio e o menu
 
 - Um MOD **sem domínio nenhum nunca roda**. Num domínio que não é o ativo, ele fica
-  **calado** — não lento, calado. O aparelho nasce no D1.
+  **calado** — não lento, calado.
+- **O aparelho liga sem domínio nenhum** (`CurrentMode = 0`), e nesse estado o controle é
+  nativo: o destino de um MOD não é escrito e os botões físicos passam inteiros. O estado
+  padrão é o controle sem script, não o D1. (Este arquivo dizia "o aparelho nasce no D1".
+  Dizia errado: era o `BOOT` do banco que ligava o D1, herdado do harness do portão.)
 - O comando de domínio é **alternador**: acionar o domínio que já está ligado **desliga
   tudo**. (Esta frase custou a primeira medição errada deste banco.)
 - **Trocar ou desligar o domínio solta os destinos travados**, em 10 ms.

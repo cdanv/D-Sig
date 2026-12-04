@@ -123,7 +123,7 @@ def roda(roteiro):
     roda.estado = estado
     return ev, marcas, cham
 
-def cena(sp, ordens, watch=(), zeta=(), slot=1):
+def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT'):
     """Roteiro completo: observa, semeia, da boot, religa o ZETA e executa as ordens.
     zeta = lista de (mod, excl, assoc, bloq), cada mascara um bitmap (bit 0 = MOD_01)."""
     l = ['W ' + ' '.join(str(x) for x in watch)]
@@ -135,7 +135,7 @@ def cena(sp, ordens, watch=(), zeta=(), slot=1):
         else:
             l.append('SP %d %d %d %d' % (n, t[0], t[1], t[2]))
     if EEPROM: l.append('E 64 1')          # a marca de "migrado" do init da linha antiga
-    l.append('BOOT')
+    l.append(boot)
     for n, e, a, b in zeta: l.append('Z %d %d %d %d' % (n, e, a, b))
     if zeta: l += ['SUJO', 'T0']           # semear ZETA gasta quadros; o relogio volta a 0
     return '\n'.join(l + list(ordens) + ['Q']) + '\n'
@@ -169,22 +169,104 @@ def sp1(**kw):
 
 # ---------------------------------------------------------------- as baterias
 def b_dominio(T):
-    print('O DOMINIO (PL_HAB) decide se o MOD responde, e o aparelho nasce no D1.')
-    print('   %-12s %-6s %s' % ('MOD nos', 'bits', 'responde ao gatilho em D1 / D2 / D3 / D4'))
-    for rot, kw in (('nenhum', {}), ('D1', {'d1':1}), ('D4', {'d4':1}),
-                    ('D1 e D4', {'d1':1,'d4':1}), ('os quatro', {'d1':1,'d2':1,'d3':1,'d4':1})):
-        e = dict(STATIC, **TOG); e.update(kw); e['d1'] = kw.get('d1', 0)
-        sp = trincas({'x': e})['x']['sp']
+    """O DOMINIO (PL_HAB). Quatro controles diferentes, mais o nativo.
+
+    O modelo, nas palavras do Daniel: cada dominio e um controle diferente -- quatro jogos,
+    ou quatro situacoes do mesmo jogo (em GTA, a pe / no veiculo / pescando / de bicicleta).
+    Por isso NUNCA ha entrelacamento de condicao, funcao ou resposta entre dominios. Chamar
+    um dominio o ativa; chamar outro derruba o ativo e assume; chamar o ativo desliga, e o
+    controle fica como controle sem script. Quatro controles configurados e um nativo.
+
+    Esta bateria mede cada frase desse paragrafo."""
+    L1g, L3g, OP, F1, SH = g('L1'), g('L3'), g('OPTIONS'), 22, g('SHARE')
+    sp = sp1(**TOG)
+
+    print('1. O APARELHO LIGA SEM DOMINIO (CurrentMode nasce 0), e nesse estado o controle')
+    print('   e NATIVO: o destino do MOD nao e escrito e os botoes fisicos passam inteiros.')
+    ev, _, _ = roda(cena(sp, ['V'] + toque(CI, 20, 300) + ['V'], watch=[SQ], boot='BOOT0'))
+    e = roda.estado
+    print('     ao ligar: dominio=%d, MODs no script=%d, MODs ativos=%d' %
+          (e[0]['dom'], e[0]['total'], e[0]['ativos']))
+    print('     apertando o gatilho: %s' % ('a saida subiu' if any(v for t, b, v in ev)
+                                            else 'NADA — nenhum MOD responde'))
+    for rot, boot in (('sem dominio', 'BOOT0'), ('com dominio', 'BOOT')):
+        ev, _, _ = roda(cena(sp, ['I %d 100' % CI, 'I %d 100' % F1, 'I %d 100' % SH, 'S 100'],
+                             watch=[SQ, F1, SH, CI], boot=boot))
+        d = {}
+        for t, b, v in ev: d[b] = v
+        print('     %-12s destino=%-4d  CIRCLE fisico=%-4d  dedo no touchpad=%-4d  SHARE=%d' %
+              (rot, d.get(SQ, 0), d.get(CI, 0), d.get(F1, 0), d.get(SH, 0)))
+    print('     O dominio liga mais do que os MODs: com ele, o SHARE deixa de chegar ao')
+    print('     jogo (vira um toque no touchpad). A anulacao do dedo apoiado nasce')
+    print('     DESLIGADA, e por isso o dedo passa nos dois casos.')
+
+    print('\n2. O PL_HAB decide em qual dos quatro o MOD existe. Nao ha "todos" implicito:')
+    print('   %-12s %-6s %s' % ('MOD nos', 'bits', 'responde em D1 / D2 / D3 / D4'))
+    for rot, kw in (('nenhum', {}), ('D1', {'d1': 1}), ('D4', {'d4': 1}),
+                    ('D1 e D4', {'d1': 1, 'd4': 1}),
+                    ('os quatro', {'d1': 1, 'd2': 1, 'd3': 1, 'd4': 1})):
+        e = dict(STATIC, **TOG); e['d1'] = 0; e.update(kw)
+        s_ = trincas({'x': e})['x']['sp']
         col = []
         for d in (1, 2, 3, 4):
-            ev, _, _ = roda(cena(sp, ['D %d' % d, 'S 50'] + toque(CI, 20, 300), watch=[SQ]))
-            s = subiu(ev, SQ); col.append('%d ms' % s if s is not None else '---')
-        print('   %-12s %-6d %s' % (rot, (sp[0] >> 1) & 15, '  '.join('%-8s' % c for c in col)))
-    print('   MOD sem dominio nenhum nunca roda. Dominio errado: calado, nao lento.')
-    sp = sp1(**TOG, d1=1)
+            ev, _, _ = roda(cena(s_, ['D %d' % d, 'S 50'] + toque(CI, 20, 300), watch=[SQ]))
+            t_ = subiu(ev, SQ); col.append('%d ms' % t_ if t_ is not None else '---')
+        print('   %-12s %-6d %s' % (rot, (s_[0] >> 1) & 15, '  '.join('%-8s' % c for c in col)))
+    print('   MOD sem dominio nenhum nunca roda. No dominio errado ele fica CALADO.')
+
+    print('\n3. OS QUATRO GESTOS (Ler_Dominios): L1+L3 duplo = D1, R1+R3 duplo = D2,')
+    print('   segurar L1+L3 = D3, segurar R1+R3 = D4. Janela do duplo 250 ms')
+    print('   (TIME_SHORT_PRESS), segurar 500 ms (TIME_HOLD).')
+    def gesto(rot, ordens):
+        ev, _, _ = roda(cena(sp, ordens + ['V'], watch=[SQ], boot='BOOT0'))
+        print('     %-42s -> dominio %d' % (rot, roda.estado[-1]['dom']))
+    gesto('um clique so no L3', ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30',
+                                 'I %d 0' % L3g, 'S 300', 'I %d 0' % L1g, 'S 50'])
+    gesto('duplo clique rapido (50 ms de pausa)',
+          ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50',
+           'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50', 'I %d 0' % L1g, 'S 50'])
+    gesto('duplo clique com 300 ms de pausa',
+          ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 300',
+           'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50', 'I %d 0' % L1g, 'S 50'])
+    gesto('L3 segurado 600 ms, sem duplo',
+          ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 600', 'I %d 0' % L3g,
+           'I %d 0' % L1g, 'S 50'])
+    print('     A COLISAO: o duplo clique cujo SEGUNDO aperto nao e solto cai nos dois.')
+    ev, _, _ = roda(cena(sp, ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30',
+                              'I %d 0' % L3g, 'S 50', 'I %d 100' % L3g, 'S 50', 'V', 'S 550',
+                              'V', 'I %d 0' % L3g, 'I %d 0' % L1g, 'S 50', 'V'],
+                        watch=[SQ], boot='BOOT0'))
+    print('     %s' % '  ->  '.join('t=%d dominio %d' % (x['t'], x['dom']) for x in roda.estado))
+    print('     quem nao solta em 500 ms troca de dominio DUAS vezes e para no D3.')
+    ev, _, _ = roda(cena(sp, ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30',
+                              'I %d 0' % L3g, 'S 50', 'I %d 100' % L3g, 'S 30',
+                              'I %d 0' % L3g, 'S 50'], watch=[L1g, L3g], boot='BOOT0'))
+    print('     e o gesto NAO e consumido: o jogo recebe o L1 e os dois cliques do L3 ->')
+    print('     %s' % ' '.join('%d:%s=%d' % (t, 'L1' if b == L1g else 'L3', v) for t, b, v in ev))
+
+    print('\n4. A TROCA E UM RESET, nao um filtro. O Reset_Perfil zera o estado de execucao,')
+    print('   trava toda instancia ate ela passar por REPOUSO, perde as janelas de HOLD e')
+    print('   para as saidas com duracao (toque, vibracao, pisca).')
+    s2 = trincas({'x': dict(STATIC, **TOG, d1=1, d2=1)})['x']['sp']
+    ev, _, _ = roda(cena(s2, ['D 1'] + toque(CI, 20) + ['S 200', 'V', 'D 2', 'S 50', 'V',
+                              'S 200', 'D 1', 'S 50', 'V', 'S 200'], watch=[SQ]))
+    print('     um MOD que existe no D1 E no D2, ligado no D1, indo ao D2 e voltando:')
+    print('     saida %s | %s' % (' '.join('%d:%s' % (t, 'sobe' if v else 'cai')
+          for t, b, v in ev if not (t == 0 and v == 0)),
+          ' '.join('dom%d:ativos=%d' % (x['dom'], x['ativos']) for x in roda.estado)))
+    print('     o estado NAO atravessa a troca, nem no MOD que existe nos dois lados.')
+    ev, _, _ = roda(cena(s2, ['D 1', 'I %d 100' % CI, 'S 100', 'D 2', 'S 300', 'V'], watch=[SQ]))
+    print('     gatilho JA segurado na hora da troca -> MODs ativos = %d (precisa soltar'
+          % roda.estado[-1]['ativos'])
+    print('     e apertar de novo; e isto que impede o proprio L1 da troca de disparar um MOD)')
+
+    print('\n5. SEM DOMINIO o menu de status nao abre (Menu_Disponivel), entao o caminho de')
+    print('   volta a configuracao passa por ligar um dominio primeiro.')
+    ev, _, _ = roda(cena(sp, ['I %d 100' % OP, 'S 40', 'I %d 0' % OP, 'S 60', 'V'],
+                         watch=[SQ], boot='BOOT0'))
+    print('     OPTIONS sozinho com dominio 0 -> menu = %d' % roda.estado[-1]['menu'])
     ev, _, _ = roda(cena(sp, toque(CI, 20) + ['S 200', 'X 1', 'S 200'], watch=[SQ]))
-    print('   e trocar/desligar o dominio com o destino de pe: %s' %
-          ('solta em %d ms' % caiu(ev, SQ) if caiu(ev, SQ) else 'NAO solta'))
+    print('     e desligar o dominio com um destino travado solta em %s ms' % caiu(ev, SQ))
 
 def b_gama(T):
     print('OS CINCO GESTOS. Cada um e um gatilho; o DELTA aqui e STATIC para a subida ser')

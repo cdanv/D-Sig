@@ -1684,8 +1684,12 @@ function Rodar_Mods() {
 }
 
 // Com o dedo apoiado, o jogo entende toque e desvia a camera. Aqui o touchpad e anulado
-// inteiro — o toque e as duas coordenadas. Nasce ligado; L2 + duplo DOWN alterna, com o
-// menu de status aberto.
+// inteiro — o toque e as duas coordenadas. Nasce DESLIGADO (FingOff_Enabled = FALSE);
+// L2 + duplo DOWN alterna, com o menu de status aberto.
+// CORRIGIDO na analise de dominio: este comentario dizia "nasce ligado" e a declaracao
+// diz FALSE. O banco mediu e o codigo esta certo — o dedo apoiado CHEGA ao jogo num
+// aparelho recem-ligado. Era o comentario que mentia, e comentario que mente neste
+// arquivo e pior que comentario nenhum: ele e a documentacao.
 function Util_Touchpad() {
     if(!FingOff_Enabled) return;
     set_val(PS5_FINGER1,  0); set_val(PS5_FINGER2,  0);

@@ -17,6 +17,7 @@ icone-*.png         /
 README.md           a porta de entrada
 LEIAME.md           este arquivo
 COMPORTAMENTO.md    o estudo de resposta medida, e as sete regras que saem dele
+MANUAL.md           o manual de funções e regras, seção por seção, na ordem do sinal
 ferramentas/        nada disto vai ao ar; é a bancada
   sim/              o simulador (11 arquivos)
   oled/             a arte do OLED
