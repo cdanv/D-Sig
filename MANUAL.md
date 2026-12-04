@@ -286,3 +286,151 @@ Três coisas que o DELAY **não** faz, e que valem estar escritas:
 2. **O −10 ms do DELAY** (§2.6). Item 2 do plano, ainda sem decisão.
 3. **O ATIVO/PASSIVO num MOD sem ALFA fala do GAMA**, mas na tela ele continua no bloco da
    fonte, que está vazia. É a configuração mais útil do campo e a mais escondida.
+
+---
+
+## 3. BETA (as condições)
+
+Para repetir esta seção: `cd ferramentas && python3 medir.py beta`. Medida nas duas linhas,
+saída idêntica.
+
+### 3.1 O que é
+
+**O BETA são as condições que a fonte estabelece para o DELTA.** Ele não descreve o MOD nem
+a resposta: descreve **a fonte**, e é por isso que ele existe em todos os casos em que
+existe uma fonte — com ALFA, sem ALFA, e no órfão.
+
+A regra que organiza a seção inteira, e que é a decisão do Daniel:
+
+> **ALFA e GAMA são absolutamente a mesma coisa.** Só deixam de ser a mesma coisa quando
+> estão atuando juntas.
+
+Os dois são fonte de sinal. O BETA condiciona **a fonte**, não o campo da tela em que ela
+foi configurada. Daí a consequência direta: *mesmo não tendo ALFA, os GAMAs herdam esse
+potencial* — e um GAMA em eixo ou gatilho deveria ter as condições do eixo ou do gatilho.
+Hoje não tem (§3.6), e é o item que a seção do GAMA vai resolver.
+
+### 3.2 Onde mora
+
+| | |
+|---|---|
+| MULT e DIR | `SHIFT_COND_PACK`, 6 bits, empacotados: `pack = MULT * 3 + DIR` (0..56) |
+| THR_IN e THR_OUT | `SHIFT_COND_THR = 6`, 9 bits: `pack = THR_IN * 20 + THR_OUT` |
+| quem aplica a zona | `Zona_Ativa_Fonte(num)` |
+| quem aplica o ganho | o DELTA, por categoria de destino |
+
+O empacotamento é o que mantém o registro em 96 bits. **Não há bit livre**, e qualquer campo
+novo no BETA sai de outro.
+
+### 3.3 Os quatro campos, medidos
+
+Entrada no `LY`, destino `RY`, DIRECT. A tabela é o que sai para o jogo:
+
+| entrada | 0 | 10 | 25 | 50 | 75 | 100 | −50 | −100 |
+|---|---|---|---|---|---|---|---|---|
+| **MULT x0.1** | 0 | 1 | 2 | 5 | 7 | 10 | −5 | −10 |
+| x0.5 | 0 | 5 | 12 | 25 | 37 | 50 | −25 | −50 |
+| x1.0 | 0 | 10 | 25 | 50 | 75 | 100 | −50 | −100 |
+| x1.9 | 0 | 19 | 47 | 95 | 100 | 100 | −95 | −100 |
+| **THR ≥ 5** | 0 | 10 | 25 | 50 | 75 | 100 | −50 | −100 |
+| ≥ 20 | 0 | **0** | 25 | 50 | 75 | 100 | −50 | −100 |
+| ≥ 50 | 0 | **0** | **0** | 50 | 75 | 100 | −50 | −100 |
+| **20 a 60** | 0 | 0 | 25 | 50 | **0** | **0** | −50 | **0** |
+| **DIR NEG** | 0 | 0 | 0 | 0 | 0 | 0 | −50 | −100 |
+| ABS | 0 | 10 | 25 | 50 | 75 | 100 | −50 | −100 |
+| POS | 0 | 10 | 25 | 50 | 75 | 100 | **0** | **0** |
+
+Três coisas que a tabela diz e a tela não:
+
+1. **O ganho satura em ±100.** x1.9 em 75 sai 100, igual a x1.0 em 100. O limite é do eixo,
+   não do MULT.
+2. **O threshold compara o módulo.** `abs(Work_A)` — por isso `≥ 50` deixa passar −50 e
+   −100 na linha do DIR ABS.
+3. **A janela se inverte.** Com `THR_IN > THR_OUT` ela vira uma janela de *exclusão*: ativa
+   fora da faixa em vez de dentro. É comportamento do `Zona_Ativa_Fonte`, não acidente — o
+   terceiro ramo do `if` existe para isso.
+
+### 3.4 Por categoria de fonte
+
+| categoria | MULT | THR_IN | THR_OUT | DIR | quem |
+|---|---|---|---|---|---|
+| **eixo** | sim | sim | sim | **sim** | `TOUCH_X`, `TOUCH_Y`, `LX`, `LY`, `RX`, `RY` |
+| **gatilho** | sim | sim | sim | não | `L2`, `R2` |
+| **botão** | — | — | — | — | os 16 digitais: a zona é "apertado" |
+| **sem fonte** | sim (amplitude) | — | — | sim (sinal) | `---` |
+
+Na **1.0.10** (**1.0.32** na linha antiga) os eixos do touchpad entraram no `CAT_EIXO`, por
+decisão sua nesta análise. Antes havia uma categoria `CAT_TOUCH` que lhes dava só o MULT, e
+ela nunca descreveu o motor: o `THR_IN` e o `THR_OUT` **sempre** funcionaram no touch —
+eles caem no ramo comum do `Zona_Ativa_Fonte`, não no de botão. O único campo que de fato
+faltava era o `DIR`. Medido depois da mudança, as quatro linhas de `TOUCH_X` ficaram
+**idênticas** às de `LY`.
+
+`L2` e `R2` ficam sem o DIR de propósito, e o motivo está no código: gatilho nunca é
+negativo.
+
+### 3.5 Sem fonte: o MULT é amplitude e o DIR é sinal
+
+Quando não há valor a multiplicar, **o DELTA assume a multiplicação e a direção para si**.
+Medido:
+
+| | x0.5 | x1.0 | x1.9 |
+|---|---|---|---|
+| com ALFA (`LY` em 50) | 25 | 50 | 95 |
+| sem ALFA (o GAMA é a fonte) | 50 | 100 | 100 |
+| órfão adotado por ASSOC | 50 | 100 | 100 |
+
+E o DIR do órfão sai como sinal: `−100` com DIR NEG, `100` com POS. O THR_IN e o THR_OUT
+não aparecem na tela nesse caso, e a razão é exata: eles comparam a fonte com uma janela, e
+ali não há fonte a comparar.
+
+### 3.6 A mesma fonte nos dois campos — a assimetria que sobrou
+
+O `L2`, configurado como ALFA e como GAMA, com `THR_IN 50` nos dois:
+
+| | L2 = 1 | L2 = 5 | L2 = 50 | L2 = 80 |
+|---|---|---|---|---|
+| como **ALFA** | nada | nada | — | responde |
+| como **GAMA** | **liga** | liga | liga | liga |
+
+O `THR_IN` está **gravado no registro** (`tin = 10`) e nunca é consultado: o gatilho usa
+`event_press`, que no GPC é *"valor diferente de zero e antes era zero"* — sem limiar
+nenhum. **Um toque de 1% no L2 liga o MOD hoje.**
+
+Pela regra de §3.1 isso é uma assimetria, não uma escolha: a mesma fonte, com a mesma
+condição escrita, obedece num campo e ignora no outro. Fica **em aberto para a seção do
+GAMA**, que é onde o Daniel pediu para tratar. O dado já existe no registro; falta o motor
+consultá-lo e a tela oferecê-lo.
+
+### 3.7 O repouso — uma condição de zona que não é campo nenhum
+
+Duas condições governam a zona sem aparecer em campo algum do BETA.
+
+**O domínio é inviolável, e isso vale para o PASSIVO.** MOD só no D1, fonte `L2` em PASSIVO:
+
+| | o L2 que chega ao jogo | a resposta |
+|---|---|---|
+| sem domínio nenhum | **80** — chega inteiro | não sobe |
+| com o D2 ativo | **80** — chega inteiro | não sobe |
+| com o D1 ativo | 0 — suprimido | 80 |
+
+Fora do seu domínio o MOD **não suprime, não responde, não existe**. O `Rodar_Mods` tem uma
+linha para isso: `if(CurrentMode == 0 || MenuLevel > 0 || MenuDin > 0) return;`
+
+**E depois de uma troca, nada opera até passar por repouso** (`Ent_Trava`, v3z1): fonte fora
+da zona e nenhum botão de gatilho apertado. Medido com a fonte **já de pé** no instante da
+troca: o `L2` sai suprimido e a resposta **não sobe** — a instância travada ainda suprime,
+senão o botão vazaria para o jogo, mas não detecta nem responde. Soltar e apertar de novo a
+libera.
+
+### 3.8 Em aberto
+
+1. **`THR_IN = 0` cala o MOD** em eixo e em gatilho, e não é o que o app promete. A zona
+   fica ativa desde o boot, o `Religa_Fonte` só religa na **borda** de entrada, e sem borda
+   as respostas nunca voltam. Botão escapa porque a zona dele é "apertado". É o item 1 do
+   plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e 0 dos 140 MODs da biblioteca o usa.
+2. **A assimetria ALFA/GAMA de §3.6** — para a seção do GAMA.
+3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100.
+4. **A saturação não avisa.** Medido, o ponto em que a saída trava em 100: entrada **53**
+   no x1.9, **67** no x1.5, **100** no x1.0. No x1.9, 48 dos 100 valores de entrada saem
+   iguais — e a tela não diz onde isso começa.

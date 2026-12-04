@@ -549,6 +549,78 @@ def b_beta(T):
     print('     o DELAY conta o PROPRIO quadro em que arma, e por isso vence um quadro')
     print('     antes do que a tabela diz. Os outros prazos nao contam o quadro de armar.')
 
+    print()
+    print('   ONDE CADA MULT SATURA — a partir de que entrada a saida fica em 100')
+    for mult, rot in ((18, 'x1.9'), (14, 'x1.5'), (9, 'x1.0')):
+        c = trincas({'x': dict(D, mult=mult)})['x']
+        o = toque(CI, 20, 50); vs = list(range(40, 101))
+        for v in vs: o += ['I %d %d' % (LY, v), 'S 30', 'M']
+        ev, mk, _ = roda(cena_de(c, o, watch=[RY]))
+        pts = [(t, x) for t, b, x in ev if b == RY]
+        sai = [([x for t, x in pts if t < k] or [0])[-1] for k in mk]
+        sat = next((v for v, x in zip(vs, sai) if x >= 100), None)
+        print('     MULT %-5s satura a partir da entrada %s' % (rot, sat))
+    print('     Acima disso o campo nao distingue mais nada: no x1.9, 48 dos 100 valores')
+    print('     de entrada saem iguais. A tela nao diz onde isso comeca.')
+    print()
+    print('   AS CATEGORIAS DE FONTE — que campos cada uma usa de verdade')
+    L2x, FX = g('L2'), g('FINGER1X')
+    def tab(fonte, ent, extra):
+        c = trincas({'x': dict(D, fonte=if_(fonte), **extra)})['x']
+        o = toque(CI, 20, 50)
+        for v in (30, 80, -80): o += ['I %d %d' % (ent, v), 'S 40', 'M']
+        ev, mk, _ = roda(cena_de(c, o, watch=[RY]))
+        pts = [(t, v) for t, b, v in ev if b == RY]
+        return [([v for t, v in pts if t < k] or [0])[-1] for k in mk]
+    print('     %-22s %s' % ('entrada', '  '.join('%6d' % v for v in (30, 80, -80))))
+    for fonte, ent in (('TOUCH_X', FX), ('LY', LY)):
+        for rot, extra in (('', {}), ('THR_IN 50', {'tin': 10}), ('DIR POS', {'dir': 2}), ('DIR NEG', {'dir': 0})):
+            print('     %-22s %s' % (('%s %s' % (fonte, rot)).strip(),
+                  '  '.join('%6d' % v for v in tab(fonte, ent, extra))))
+    print('     1.0.10: os eixos do touchpad entraram no CAT_EIXO. As quatro linhas de')
+    print('     TOUCH_X sao agora IDENTICAS as de LY — era o DIR que lhes faltava, e o')
+    print('     THR_IN sempre funcionou nos dois (eles caem no ramo comum, nao no de botao).')
+    print('     L2/R2 ficam sem o DIR de proposito: gatilho nunca e negativo.')
+    print()
+    print('   A MESMA FONTE NOS DOIS CAMPOS — o L2 como ALFA e como GAMA')
+    c = trincas({'x': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'tin': 10,
+                       'dst': [id_('RY'), 0, 0, 0]}})['x']
+    ev, _, _ = roda(cena_de(c, ['I %d 5' % L2x, 'S 50', 'I %d 80' % L2x, 'S 50',
+                                'I %d 0' % L2x, 'S 30'], watch=[RY]))
+    print('     ALFA L2, THR_IN 50:  %s' % ' '.join('%d:RY=%d' % (t, v) for t, b, v in ev))
+    for v in (1, 5, 50):
+        c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'tin': 10,
+                           'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+        ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 50', 'I %d 0' % L2x, 'S 30'], watch=[SQ]))
+        s = [t for t, b, x in ev if x]
+        print('     GAMA L2, THR_IN 50, L2=%-3d %s' % (v, 'LIGA em %d ms' % s[0] if s else 'nao liga'))
+    print('     O THR_IN esta GRAVADO no registro (tin=10) e nunca e consultado: o gatilho')
+    print('     usa event_press, que no GPC e "valor != 0 e antes era 0" — sem limiar algum.')
+    print('     Pela regra do Daniel (ALFA e GAMA sao a mesma coisa, uma fonte), a mesma')
+    print('     fonte deveria ter as mesmas condicoes nos dois campos. Em aberto, na secao')
+    print('     do GAMA: um toque de 1 por cento no L2 liga o MOD hoje.')
+    print()
+    print('   O REPOUSO — uma condicao de zona que nao e campo nenhum (Ent_Trava, v3z1)')
+    c = trincas({'x': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'passivo': 1,
+                       'dst': [id_('RY'), 0, 0, 0]}})['x']
+    for rot, pre in (('sem dominio', []), ('D2 ativo', ['D 2']), ('D1 ativo, com repouso', ['D 1', 'S 30'])):
+        ev, _, _ = roda(cena_de(c, pre + ['T0', 'I %d 80' % L2x, 'S 60', 'I %d 0' % L2x, 'S 40'],
+                                watch=[L2x, RY], boot='BOOT0'))
+        e = {'L2': '0 (suprimido)', 'RY': 'nao sobe'}
+        for t, b, v in ev:
+            if v: e['L2' if b == L2x else 'RY'] = str(v)
+        print('     %-24s L2 no jogo = %-14s resposta = %s' % (rot, e['L2'], e['RY']))
+    ev, _, _ = roda(cena_de(c, ['I %d 80' % L2x, 'D 1', 'T0', 'S 200'], watch=[L2x, RY], boot='BOOT0'))
+    e = {'L2': '0 (suprimido)', 'RY': 'nao sobe'}
+    for t, b, v in ev:
+        if v: e['L2' if b == L2x else 'RY'] = str(v)
+    print('     %-24s L2 no jogo = %-14s resposta = %s' % ('fonte de pe NA troca', e['L2'], e['RY']))
+    print('     Fora do dominio o MOD nao suprime e nao responde: o dominio e inviolavel,')
+    print('     e isso vale para o PASSIVO tambem. Dentro dele, depois de uma troca, nada')
+    print('     opera ate passar por repouso — travada a instancia AINDA suprime (senao o')
+    print('     botao vazaria pro jogo) mas nao detecta nem responde.')
+
+
 def b_zeta(T):
     print('AS RELACOES. A mascara de um MOD lista os ALVOS, e o efeito cai NO PROPRIO MOD.')
     A = dict(STATIC, **TOG)
