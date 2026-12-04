@@ -38,6 +38,10 @@
  *   T0           zera o relogio (as ordens de semear ZETA gastam quadros; sem isto toda
  *                medida com ZETA sai com 30 ms de deslocamento constante)
  *   M            marca o instante corrente na saida, para o leitor se achar
+ *   V            imprime o ESTADO INTERNO: dominio ativo, os dois menus e a mascara de
+ *                MODs ativos. Sem isto, toda pergunta sobre "o estado sobreviveu?" so
+ *                pode ser respondida por inferencia a partir da saida — e inferencia
+ *                sobre estado interno e exatamente o que este projeto nao aceita.
  *   C            zera o contador de chamadas de funcao e passa a contar
  *   P            imprime "# chamadas <n> em <q> quadros"
  *
@@ -61,6 +65,7 @@ int Set_Spvar_A(int,int); int Set_Spvar_B(int,int); int Set_Spvar_C(int,int);
 int Set_F1_Excl(int,int); int Set_F1_Assoc(int,int); int Set_F1_Bloq(int,int);
 extern int Cfg_Sujo;
 extern int CurrentMode;
+extern int MenuLevel; extern int MenuDin; extern int Inst_Ativa; extern int Total_Inst;
 
 static int T = 0;                 /* o relogio, em ms, zerado no fim do BOOT */
 long CHAM = 0; int CONTA = 0, QUADROS = 0;
@@ -113,6 +118,8 @@ int main(void) {
     else if (!strcmp(c, "S"))    { scanf("%d", &a); for (i = a/RT; i > 0; i--) quadro(); }
     else if (!strcmp(c, "T0"))   { T = 0; }
     else if (!strcmp(c, "M"))    { printf("@ %d\n", T); }
+    else if (!strcmp(c, "V"))    { printf("$ %d dom=%d menu=%d cfg=%d ativos=%d total=%d\n",
+                                   T, CurrentMode, MenuLevel, MenuDin, Inst_Ativa, Total_Inst); }
     else if (!strcmp(c, "C"))    { CHAM = 0; QUADROS = 0; CONTA = 1; }
     else if (!strcmp(c, "P"))    { printf("# chamadas %ld em %d quadros\n", CHAM, QUADROS); }
     else if (!strcmp(c, "Q"))    { break; }

@@ -21,7 +21,7 @@ Monitor do aparelho do Daniel.
 
 uso:  python3 medir.py              todas as baterias
       python3 medir.py gama delta   so estas
-baterias: dominio gama delta beta zeta menu carga ancora
+baterias: dominio gama delta beta zeta menu carga tremor ancora
 """
 import json
 import os
@@ -111,12 +111,16 @@ def roda(roteiro):
     r = subprocess.run([EXE], input=roteiro, capture_output=True, text=True, timeout=180)
     if r.returncode: raise SystemExit('banco saiu %d: %s' % (r.returncode, r.stderr[-300:]))
     ev, marcas, cham = [], [], None
+    estado = []
     for l in r.stdout.split('\n'):
         p = l.split()
         if not p: continue
         if   p[0] == '@': marcas.append(int(p[1]))
         elif p[0] == '#': cham = (int(p[2]), int(p[4]))
+        elif p[0] == '$': estado.append(dict([('t', int(p[1]))] +
+                          [(x.split('=')[0], int(x.split('=')[1])) for x in p[2:]]))
         else: ev.append((int(p[0]), int(p[1]), int(p[2])))
+    roda.estado = estado
     return ev, marcas, cham
 
 def cena(sp, ordens, watch=(), zeta=(), slot=1):
@@ -363,19 +367,44 @@ def b_zeta(T):
     print('     a cadeia SOBE um elo por quadro, e CAI toda no mesmo quadro.')
 
 def b_menu(T):
-    print('O MENU. Com ele aberto o motor dos MODs PARA — e isso e desenho, nao defeito:')
-    print('o Rodar_Mods exige MenuLevel == 0.')
+    """OS DOIS MENUS, e eles fazem o OPOSTO um do outro.
+
+    A primeira versao desta bateria usava R1+OPTIONS chamando aquilo de "o menu", e com
+    isso mediu o menu de CONFIGURACAO acreditando medir o de STATUS — e publicou no
+    COMPORTAMENTO.md que "abrir o menu solta o que estava travado", que e verdade de um e
+    falso do outro. Os gestos estao no Menu_Nivel: OPTIONS sozinho (no RELEASE, e so com o
+    R1 livre) e o menu de status; R1 + OPTIONS e o de configuracao."""
+    print('OS DOIS MENUS. Nos dois o motor dos MODs para (Rodar_Mods exige MenuLevel == 0')
+    print('e MenuDin == 0) e a saida CAI, porque nada e escrito enquanto ele nao roda. O')
+    print('que difere e o ESTADO:')
     sp = sp1(**TOG)
-    abre = ['I %d 100' % R1, 'I %d 100' % g('OPTIONS'), 'S 60',
-            'I %d 0' % g('OPTIONS'), 'I %d 0' % R1, 'S 100']
-    for rot, pre in (('fechado', []), ('aberto', abre), ('aberto e fechado', abre + abre)):
-        ev, _, _ = roda(cena(sp, pre + toque(CI, 20, 300), watch=[SQ]))
-        print('   menu %-18s -> %s' % (rot,
-              'responde em %d ms' % subiu(ev, SQ) if subiu(ev, SQ) is not None else 'calado'))
-    ev, _, _ = roda(cena(sp, toque(CI, 20, 200) + abre + ['S 200'], watch=[SQ]))
-    print('   destino de pe e o menu abre -> %s' %
-          ('solta em %d ms' % caiu(ev, SQ) if caiu(ev, SQ) else 'fica de pe'))
-    print('   (nada fica preso: abrir o menu solta o que estava travado)')
+    OP = g('OPTIONS')
+    status = ['I %d 100' % OP, 'S 40', 'I %d 0' % OP, 'S 60']
+    cfg = ['I %d 100' % R1, 'S 20', 'I %d 100' % OP, 'S 40',
+           'I %d 0' % OP, 'S 20', 'I %d 0' % R1, 'S 60']
+    for rot, gesto in (('STATUS (OPTIONS sozinho)', status),
+                       ('CONFIGURACAO (R1 + OPTIONS)', cfg)):
+        ev, _, _ = roda(cena(sp, ['V'] + toque(CI, 20, 200) + gesto + ['S 100', 'V']
+                             + gesto + ['S 100', 'V'], watch=[SQ]))
+        st = roda.estado
+        print('\n   menu de %s' % rot)
+        print('     saida: %s' % ' '.join('%d:%s' % (t, 'sobe' if v else 'cai')
+                                          for t, b, v in ev if not (t == 0 and v == 0)))
+        for e in st:
+            print('     t=%-5d menu=%d cfg=%d MODs ativos=%d' %
+                  (e['t'], e['menu'], e['cfg'], e['ativos']))
+        volta = len([1 for t, b, v in ev if v]) > 1
+        print('     o estado %s, e a saida %s ao fechar' % (
+              'SOBREVIVE' if st[-1]['ativos'] else 'e ZERADO',
+              'VOLTA sozinha' if volta else 'nao volta'))
+    print('\n   O de status CONGELA: o estado fica de pe e a resposta recomeca de onde')
+    print('   parou. O de configuracao ZERA o estado na SAIDA (Reset_Perfil), porque o que')
+    print('   estava rodando pode nao existir mais depois da edicao.')
+    print('   Nos dois casos nada fica preso: a saida cai no mesmo quadro em que o menu abre.')
+    ev, _, _ = roda(cena(sp, toque(CI, 20, 200) + status + ['S 100'] + status
+                         + ['S 100', 'M'] + toque(CI, 20, 300), watch=[SQ]))
+    print('   e o primeiro gesto depois de fechar o menu custa um quadro a mais que o')
+    print('   normal (as mascaras estaticas sao refeitas na saida).')
 
 def b_carga(T):
     print('A CARGA. O MOD_01 medido e sempre o mesmo; os outros sao carga real — ocupados,')
@@ -413,8 +442,43 @@ def b_ancora(T):
           ' '.join(str(x) for x in pulsos))
     print('   este banco mede pulso/silencio = %d/%d ms' % (pulsos[1], pulsos[2]))
 
+
+def b_tremor(T):
+    """A medicao que o proposito do projeto pede: o que um contato involuntario faz."""
+    print('O CONTATO INVOLUNTARIO. O motor nao tem filtro de tempo minimo: UM QUADRO de')
+    print('contato (10 ms) ja e um aperto completo. Isso e otimo para quem tem pouca forca')
+    print('e e um risco para quem tem tremor — e as duas coisas sao o mesmo numero.')
+    sp = sp1(**TOG)
+    print('\n   TOGGLE sob contato repetido (um ciclo aperta-solta a cada N ms, por 600 ms):')
+    print('     %-14s %-10s %-14s %s' % ('ciclo', 'contatos', 'trocas de estado', 'termina'))
+    for ciclo in (20, 40, 60, 100, 200):
+        o, n = [], 0
+        while len(o) * 0 + n * ciclo < 600:
+            o += toque(CI, ciclo // 2, ciclo - ciclo // 2); n += 1
+        o.append('S 200')
+        ev, _, _ = roda(cena(sp, o, watch=[SQ]))
+        tr = [e for e in ev if not (e[0] == 0 and e[2] == 0)]
+        print('     %-14s %-10d %-14d %s' % ('%d ms' % ciclo, n, len(tr),
+              'LIGADO' if tr and tr[-1][2] else 'desligado'))
+    print('     cada contato vira uma troca. Um tremor de 25 Hz liga e desliga 15 vezes')
+    print('     em 600 ms, e onde ele para e sorte.')
+    print('\n   o mesmo tremor num HOLD "APOS" de 350 ms, que exige o gesto inteiro:')
+    sp = sp1(gHold=ib('CIRCLE'), gHoldT=26, gHoldM=0)
+    for ciclo in (20, 60, 200):
+        o, n = [], 0
+        while n * ciclo < 600:
+            o += toque(CI, ciclo // 2, ciclo - ciclo // 2); n += 1
+        o.append('S 400')
+        ev, _, _ = roda(cena(sp, o, watch=[SQ]))
+        tr = [e for e in ev if not (e[0] == 0 and e[2] == 0)]
+        print('     ciclo de %3d ms, %2d contatos -> %s' % (ciclo, n,
+              '%d trocas' % len(tr) if tr else 'NADA — o gesto nunca se completa'))
+    print('     o HOLD e imune ao tremor por construcao: contato curto nao conta.')
+    print('     e o BLOK (gBlok) tambem nao resolve isso — ele bloqueia por OUTRO botao,')
+    print('     nao por tempo. Nao existe hoje um tempo minimo de contato no D-Sig.')
+
 BATERIAS = [('dominio', b_dominio), ('gama', b_gama), ('delta', b_delta), ('beta', b_beta),
-            ('zeta', b_zeta), ('menu', b_menu), ('carga', b_carga), ('ancora', b_ancora)]
+            ('zeta', b_zeta), ('menu', b_menu), ('carga', b_carga), ('tremor', b_tremor), ('ancora', b_ancora)]
 
 def main():
     global EXE

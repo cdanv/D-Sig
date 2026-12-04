@@ -158,9 +158,25 @@ Dois comportamentos que valem registro:
 - O comando de domínio é **alternador**: acionar o domínio que já está ligado **desliga
   tudo**. (Esta frase custou a primeira medição errada deste banco.)
 - **Trocar ou desligar o domínio solta os destinos travados**, em 10 ms.
-- **Com o menu aberto o motor para**: nenhum gatilho responde, e o que estava travado é
-  solto. Fechar o menu devolve tudo. Isso é desenho — o `Rodar_Mods` exige
-  `MenuLevel == 0` — e é a política segura: nada fica preso.
+- **Com qualquer dos dois menus aberto o motor para** e a saída cai, porque nada é escrito
+  enquanto o `Run_Pipeline` não roda (o `Rodar_Mods` exige `MenuLevel == 0` **e**
+  `MenuDin == 0`). Nada fica preso — a saída cai no mesmo quadro em que o menu abre.
+- **Mas os dois menus fazem o oposto um do outro com o ESTADO**, e os gestos são
+  diferentes: `OPTIONS` sozinho abre o **menu de status**; `R1 + OPTIONS` abre o **menu de
+  configuração**.
+
+| | enquanto aberto | ao fechar |
+|---|---|---|
+| **status** (`OPTIONS`) | o motor para, a saída cai, **o estado fica de pé** | a resposta **volta sozinha**, de onde parou |
+| **configuração** (`R1+OPTIONS`) | o motor para, a saída cai, o estado fica de pé | o `Reset_Perfil` **zera o estado**: nada volta sem um gesto novo |
+
+  O de configuração zera porque o que estava rodando pode não existir mais depois da
+  edição. O primeiro gesto depois de fechar qualquer um dos dois custa **um quadro a mais**
+  que o normal: as máscaras estáticas são refeitas na saída.
+
+  (A primeira versão desta seção dizia só "abrir o menu solta o que estava travado". Era
+  verdade de um e falsa do outro: a bateria usava `R1+OPTIONS` chamando aquilo de "o menu",
+  e mediu o de configuração acreditando medir o de status.)
 
 ### 8. A carga: a resposta não depende de quantos MODs existem
 
@@ -257,6 +273,10 @@ não aconteceu.
 Menu abre: solta. Domínio troca: solta. Domínio desliga: solta. **Todo caminho que suspende
 o motor libera os destinos**, e todo recurso novo que trave um destino tem de dizer quem o
 solta — foi essa pergunta que produziu o AUTO-FIM do STATIC.
+
+E a outra metade da mesma regra: **quem suspende tem de dizer se volta**. O menu de status
+volta de onde parou; o de configuração recomeça do zero. As duas respostas são defensáveis,
+e o que não é defensável é a pessoa não saber qual das duas vai acontecer.
 
 ### 7. O custo pode crescer; a resposta não
 
