@@ -610,6 +610,12 @@ try:
                 _dj = json.load(open(CFG_VAZIO, encoding='utf-8'))
                 _dm = _dj['jogos'][0]['mods']
                 _dj['jogos'][0]['nome'] = 'DIRECT'
+                # 1.0.39: a janela do segundo clique, num valor NAO-PADRAO de proposito.
+                # Com 500 ms (indice 4) a verificacao 16 prova o caminho inteiro — o campo
+                # do app, o Dc_Cfg que o configGpc emite, o Dc_Abrir que o script le e o
+                # comportamento medido. No padrao (300) ela nao distinguiria um script que
+                # ignora o campo de um que o respeita.
+                _dj['jogos'][0]['dcw'] = 4
 
                 def _dmod(i, **k):
                     _dm[i].update(d1=1, **k)
@@ -652,6 +658,10 @@ try:
                 # escrevendo o RIGHT (out13). Le o R3 fisico, que nenhuma outra
                 # verificacao aperta, e escreve um destino que nenhuma outra olha.
                 _dmod(17, fonte=12, tipo=1, autofim=4, dst=[18, 0, 0, 0])
+                # item 15 (o DELAY): ALFA no L1, DIRECT -> RY (out21), DELAY de 300 ms.
+                # O L1 nao e gatilho de nenhum MOD deste molde e o RY nao e destino de
+                # nenhum outro, entao o roteiro nao cruza com verificacao alguma.
+                _dmod(18, fonte=7, tipo=0, delay=1, dst=[14, 0, 0, 0])
                 _dc = os.path.join(tmp, 'direct.json')
                 json.dump(_dj, open(_dc, 'w', encoding='utf-8'))
                 _dg = os.path.join(tmp, 'direct.gpc')
@@ -859,6 +869,49 @@ try:
                     passo('uma chamada nova renova a janela do AUTO-FIM do STATIC',
                           _okn, ' '.join('%d:%d' % x for x in _tn) if not _okn else
                           'a janela de 500 ms, renovada aos 800, venceu aos %d' % _tn[1][0])
+
+                    # --- 15. O DELAY VENCE NA HORA (1.0.38) ----------------
+                    # O unico erro de tempo que o estudo do COMPORTAMENTO.md achou: o
+                    # Delay_Passou() armava o prazo e, no MESMO quadro, ja descontava um
+                    # get_rtime(). Sobravam 290 ms para contar onde a tabela dizia 300.
+                    # Aqui o L1 sobe aos 500 com DELAY de 300: o RY tem de subir aos 800
+                    # EXATOS — sem tolerancia, que e o que torna o teste capaz de pegar
+                    # um quadro. Em 1.0.37 e antes ele sobe aos 790.
+                    _td = [x for x in _du('500 0 100\n2000 0 0\nEND 2400\n', [21])['21']
+                           if not (x[0] == 0 and x[1] == 0)]
+                    _okd = _td == [(800, 100), (2000, 0)]
+                    passo('o DELAY de 300 ms vence aos 300, nao aos 290', _okd,
+                          ' '.join('%d:%d' % x for x in _td) if not _okd else
+                          'subiu aos 800 (500 + 300) e caiu com a fonte')
+
+                    # --- 16. A JANELA DO SEGUNDO CLIQUE, UMA E CONFIGURAVEL (1.0.39) --
+                    # Eram tres numeros a mao: 250 nos dominios, 250 no touchpad e 300 no
+                    # 2CLK. Agora e um, vem do app no Config_Inicial (Dc_Cfg) e o molde
+                    # deste portao pede 500 ms. O MOD_01 tem 2CLK no CROSS (indice 6) e
+                    # escreve o TRIANGLE (out9).
+                    #   a) dois cliques com 500 ms do 1o aperto ao 2o: ALTERNA
+                    #   b) com 510 ms: nao alterna
+                    # Em 1.0.38 e antes a janela era 300 a mao e (a) reprova: nada sai.
+                    # O "+ get_rtime()" e o que faz 500 valer 500 e nao 490 — sem ele (b)
+                    # passa mas (a) reprova por um quadro.
+                    _difw = []
+                    _tw1 = [x for x in _du('100 6 100\n120 6 0\n600 6 100\n620 6 0\n'
+                                           'END 1200\n', [9])['9']
+                            if not (x[0] == 0 and x[1] == 0)]
+                    # o MOD_01 e DIRECT SEM ALFA: o destino espelha o botao do gatilho em
+                    # tempo real (a "predisposicao" da v3t), entao sobe no 2o clique aos 600
+                    # e cai na SOLTURA dele aos 620. O traco inteiro, sem tolerancia.
+                    if _tw1 != [(600, 100), (620, 0)]:
+                        _difw.append('500 ms nao alternou: ' +
+                                     (' '.join('%d:%d' % x for x in _tw1) or 'nada'))
+                    _tw2 = [x for x in _du('100 6 100\n120 6 0\n610 6 100\n630 6 0\n'
+                                           'END 1200\n', [9])['9']
+                            if not (x[0] == 0 and x[1] == 0)]
+                    if _tw2:
+                        _difw.append('510 ms alternou: ' + ' '.join('%d:%d' % x for x in _tw2))
+                    passo('a janela do 2o clique vem do app e vale o que a tabela diz',
+                          not _difw, '; '.join(_difw) if _difw else
+                          'com 500 ms pedidos: 500 alterna, 510 nao')
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

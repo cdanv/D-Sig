@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.36";
+const string DS_VERSAO    = "D-Sig 1.0.39";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -187,7 +187,6 @@ define FOOTER_Y          = 52;
 define PERF_ROW0_Y       = 20;
 define PERF_ROW1_Y       = 40;
 define MENUDIN_DEL_CONF = 38;
-define TIME_SHORT_PRESS  = 250;
 define TIME_HOLD         = 500;
 define TIME_CIRCLE_CLOSE = 200;
 define TIME_SQ_RESET     = 1000;
@@ -363,6 +362,24 @@ int Blk_15=0; int Blk_16=0; int Blk_17=0; int Blk_18=0; int Blk_19=0; int Blk_20
 int Fin_01=0; int Fin_02=0; int Fin_03=0; int Fin_04=0; int Fin_05=0; int Fin_06=0; int Fin_07=0;
 int Fin_08=0; int Fin_09=0; int Fin_10=0; int Fin_11=0; int Fin_12=0; int Fin_13=0; int Fin_14=0;
 int Fin_15=0; int Fin_16=0; int Fin_17=0; int Fin_18=0; int Fin_19=0; int Fin_20=0;
+int Dc_Idx               = 2;
+function Dc_Janela_Ms() {
+    if(Dc_Idx == 0) return 200;
+    if(Dc_Idx == 1) return 250;
+    if(Dc_Idx == 2) return 300;
+    if(Dc_Idx == 3) return 400;
+    if(Dc_Idx == 4) return 500;
+    if(Dc_Idx == 5) return 650;
+    return 800;
+}
+function Dc_Abrir() {
+    return Dc_Janela_Ms() + get_rtime();
+}
+function Dc_Cfg(v) {
+    Dc_Idx = v;
+    if(Dc_Idx < 0) Dc_Idx = 0;
+    if(Dc_Idx > 6) Dc_Idx = 6;
+}
 int Est_Tmp              = 0;
 int Gb_V                 = 0;
 int Gb_N                 = 0;
@@ -510,7 +527,7 @@ int Boot_Inst = 0;
 int Boot_Selo = 0;
 int Boot_Mud  = 0;
 function Config_Inicial() {
-    Work_A = Work_A;
+    Dc_Cfg(2);
 }
 function Config_Zeta() {
     Zeta_Limpar();
@@ -747,7 +764,7 @@ function Dom_Duplo(dom, btn_mod, btn_ana) {
     if(!get_ival(btn_mod)) return;
     if(!event_press(btn_ana)) return;
     if(Get_Dom_Dc(dom) > 0) Switch_Mode(dom);
-    else                    Set_Dom_Dc(dom, TIME_SHORT_PRESS);
+    else                    Set_Dom_Dc(dom, Dc_Abrir());
 }
 function Dom_Segurar(dom, btn_mod, btn_ana) {
     if(!get_ival(btn_mod) || !get_ival(btn_ana)) {
@@ -1000,7 +1017,7 @@ function Mnu_Beta() {
     }
     if(event_press(PS5_LEFT)) {
         if(Bt_Campo == 0) { Wz_Cond_Mult--; if(Wz_Cond_Mult < 0) Wz_Cond_Mult = 0; }
-        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 0) Wz_Cond_ThrIn = 0; }
+        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1; }
         else if(Bt_Campo == 2) { Wz_Cond_ThrOut--; if(Wz_Cond_ThrOut < 0) Wz_Cond_ThrOut = 0; }
         else if(Bt_Campo == 3) { Wz_Cond_Dir--; if(Wz_Cond_Dir < 0) Wz_Cond_Dir = 2; }
         Update_OLED();
@@ -1353,7 +1370,7 @@ function Menu_Touchpad() {
     if(Dc_Touch > 0) Dc_Touch = Dc_Touch - get_rtime();
     if(!get_ival(PS5_L2) || !event_press(PS5_DOWN)) return;
     if(Dc_Touch > 0) FingOff_Enabled = !FingOff_Enabled;
-    else             Dc_Touch = TIME_SHORT_PRESS;
+    else             Dc_Touch = Dc_Abrir();
 }
 function Tela_Manter() {
     Tela_Redesenho();
@@ -2111,7 +2128,7 @@ function Gatilho_DUPLO_v3(num) {
             }
             Work_D = 0;
         } else {
-            Work_D = 300;
+            Work_D = Dc_Abrir();
         }
     }
     Set_Dc(num, Work_D);
@@ -2567,6 +2584,7 @@ function Delay_Passou(num) {
     if(!((Dly_Arm >> (num - 1)) & 1)) {
         Set_Dly(num, Delay_Ms(Get_Delay(num)));
         Dly_Arm = Dly_Arm | (1 << (num - 1));
+        return 0;
     }
     Work_N = Get_Dly(num);
     if(Work_N <= 0) return 1;
@@ -4324,6 +4342,7 @@ function Commit_Wz_Fonte(num) {
 function Load_Wz_Cond(num) {
     Wz_Cond_Mult   = Get_Cond_Mult(num);
     Wz_Cond_ThrIn  = Get_Cond_ThrIn(num);
+    if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1;
     Wz_Cond_ThrOut = Get_Cond_ThrOut(num);
     Wz_Cond_Dir    = Get_Cond_Dir(num);
 }

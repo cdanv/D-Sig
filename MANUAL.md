@@ -282,7 +282,9 @@ Três coisas que o DELAY **não** faz, e que valem estar escritas:
 ### 2.7 Em aberto
 
 1. **x1.9 e x1.0 são indistinguíveis sem ALFA** (§2.5). Ou a tela avisa, ou o campo some
-   quando não há fonte — hoje ele aceita uma configuração que não tem efeito.
+   quando não há fonte — hoje ele aceita uma configuração que não tem efeito. Atenção ao
+   escopo: isto vale **sem fonte**. *Com* fonte analógica e DELTA DIRECT o mesmo x1.9 é
+   ferramenta deliberada (§3.8, item 4), então esconder o campo tem de olhar a fonte.
 2. **O −10 ms do DELAY** (§2.6). Item 2 do plano, ainda sem decisão.
 3. **O ATIVO/PASSIVO num MOD sem ALFA fala do GAMA**, mas na tela ele continua no bloco da
    fonte, que está vazia. É a configuração mais útil do campo e a mais escondida.
@@ -531,10 +533,20 @@ libera.
    plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e 0 dos 140 MODs da biblioteca o usa.
 2. ~~O relógio do HOLD na zona~~ — **decidido em 05/12/2026: fica como está** (§3.6). Os
    outros quatro gatilhos estão protegidos; a limitação é do HOLD analógico.
-3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100.
-4. **A saturação não avisa.** Medido, o ponto em que a saída trava em 100: entrada **53**
-   no x1.9, **67** no x1.5, **100** no x1.0. No x1.9, 48 dos 100 valores de entrada saem
-   iguais — e a tela não diz onde isso começa.
+3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100. É o caso
+   **sem fonte**; com fonte analógica a diferença existe e é útil (item 4).
+4. **A saturação é ferramenta no DIRECT — e só ali.** Medido, o ponto em que a saída trava
+   em 100: entrada **53** no x1.9, **67** no x1.5, **100** no x1.0. No DIRECT com fonte
+   analógica esse adiantamento é uso deliberado, e o Daniel descreveu o caso: dirigir um
+   veículo com o analógico esquerdo — `LX` vira, `LY` para cima aciona o `R2` do acelerador.
+   Quando o `LX` vai para os extremos o `LY` desce por geometria do polegar, e o acelerador
+   desaceleraria junto; com x1.9 o `LY` em **53** já entrega `R2 = 100`, e virar deixa de
+   cortar a aceleração. Não é efeito colateral da lista: é a razão de ela subir até x1.9. O
+   comentário do próprio código já diz de que lado isso vale — *"no DIRECT a base é o valor
+   do botão do gatilho (L2 e R2 são analógicos), e ali x1.5 faz diferença"*. **O que fica em
+   aberto não é o comportamento, é a informação:** a tela não diz onde a saturação começa,
+   e quem não conhece a técnica configura x1.9 esperando ganho em toda a faixa. Nada a
+   consertar no motor.
 
 ---
 
@@ -1310,8 +1322,10 @@ medido.
    travamento. Quem quer um `LY` travado para a frente tem de usar uma fonte de eixo ou
    nenhuma. Decorre do item 1 e se resolveria com ele.
 3. **Acima de x1.0 não existe no STATIC nem no TURBO**, e a tela oferece x1.1 a x1.9 nos
-   dois. São os itens 3 e 4 do §3.8 vistos da terceira saída — nove posições de uma lista
-   que não fazem nada em dois dos três DELTAs, sem aviso.
+   dois. No DIRECT com fonte analógica essas nove posições são a razão de ser da lista — a
+   saturação antecipada é técnica de jogo, não defeito (§3.8, item 4). Nos outros dois a base
+   já é 100, então as mesmas nove não fazem nada. Uma lista só, útil num DELTA e inerte em
+   dois, sem que a tela separe os casos.
 4. **As 4 posições livres do AUTO-FIM** (12 de 16 usadas). Ficam anotadas; não há pedido
    para elas.
 5. **O DIRECT com fonte GAMA entrega um comando útil em um dos cinco gestos.** Confere com

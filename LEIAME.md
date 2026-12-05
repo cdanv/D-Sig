@@ -668,7 +668,9 @@ comentário não conta, porque não altera o publicado.
 O **script**, o **layout de bits** e o **cache do app** têm numeração
 separada.
 
-O script está na **1.0.27**; o `LAYOUT_VER` está em **6** desde que as
+A versão corrente do script está no [`README.md`](README.md), que é de onde o portão a
+lê — repeti-la aqui criava uma segunda fonte de verdade, e ela ficou parada na 1.0.27
+enquanto o script seguiu. O `LAYOUT_VER` está em **6** desde que as
 SPVARs 61-63 deixaram de guardar o MOD 21 e passaram a guardar a
 permutação. Incremente o `LAYOUT_VER` apenas quando um campo mudar de
 posição ou tamanho — e, ao fazer isso, atualize o app junto. App e
@@ -1412,6 +1414,162 @@ resultado da 1.0.23; boot, EEPROM e 800 mil voltas de fuzz por jogo, idem; 240
 configurações sem ALFA sorteadas batem com um modelo independente; o órfão, o
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
+
+### 1.0.39 — a janela do segundo clique, uma e configurável (05/12/2026)
+
+**Item 3 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), aprovado pelo Daniel.** Fecha
+também o item 2 do §1.6 do [`MANUAL.md`](MANUAL.md) — as duas janelas que não batiam.
+
+Eram três números à mão, e o estudo achou os três: `TIME_SHORT_PRESS = 250` nos domínios e
+no duplo-toque do touchpad, e um `300` literal dentro do `Gatilho_DUPLO_v3`. Pela **regra 4
+da Parte II** do estudo — *tempo que descreve o CORPO é global; tempo que descreve a FUNÇÃO
+é por MOD* — isto é um tempo do corpo, e portanto um número só.
+
+```c
+int Dc_Idx               = 2;   // 2 = 300 ms, a janela que o 2CLK sempre teve
+function Dc_Janela_Ms() { ... sete valores: 200 250 300 400 500 650 800 ... }
+function Dc_Abrir()      { return Dc_Janela_Ms() + get_rtime(); }
+function Dc_Cfg(v)       { Dc_Idx = v; ...clamp 0..6... }
+```
+
+**O índice, e não os milissegundos:** a tabela é lida só quando uma janela **abre** (um
+primeiro clique), nunca por quadro, então a chamada não pesa no laço — e assim o recurso
+custa **uma variável**, não duas. 225 declarações de topo contra 224.
+
+**O `+ get_rtime()` é o mesmo conserto da 1.0.38**, aplicado aqui: o quadro que *abre* a janela
+não pode consumi-la. Medido antes, com a janela de 300: o último intervalo que ainda
+disparava era **290**. E nos domínios, com 250 na tela, era **240**. Agora os sete valores
+da tabela aceitam exatamente o seu número:
+
+```
+idx  tabela   ultimo que vale   primeiro que nao     dominios: ultimo que troca
+0    200 ms   200 ms            210 ms               200 ms
+1    250 ms   250 ms            260 ms               250 ms
+2    300 ms   300 ms            310 ms               300 ms
+...  (os sete, nas duas baterias: gama e dominio)
+```
+
+As duas medições vêm de baterias diferentes (`gama` e `dominio`) e dão o mesmo número — é
+assim que se prova que a janela é **uma**, e não duas que por acaso coincidem.
+
+**ONDE MORA, e por quê.** Em RAM, não em bit do registro: não é por MOD. O app a emite no
+`Config_Inicial` com `Dc_Cfg(idx)`, como já faz com o BLOK e o FINALIZA. E a chamada é
+emitida **sempre**, mesmo no padrão, porque ela é também a **âncora** do `Dc_Cfg` — sem uma
+chamada o Zen Studio remove a função e avisa. No template avulso a mesma chamada substituiu
+o `Work_A = Work_A;` que existia só para o corpo não ficar vazio: agora a linha faz trabalho
+real e serve de âncora, em vez de ser um enfeite contra um aviso.
+
+**O `TIME_SHORT_PRESS` saiu.** Não sobrou uso.
+
+**MUDANÇA DE COMPORTAMENTO, e é de propósito:** a janela dos domínios e do touchpad passa de
+240 ms efetivos para 300. Unificar significa que uma das duas muda, e a escolha foi pelo
+número maior — o que ajuda a mão lenta, que é o motivo de o recurso existir. **Quem quiser o
+aperto de antes escolhe 250.**
+
+**E uma consequência que precisa ser dita:** a colisão D1/D3 do §1.6 item 1 — o duplo clique
+cujo segundo aperto não é solto dispara os dois — fica **mais provável** com a janela maior,
+porque há mais tempo para o segundo aperto chegar e ainda ser contado. O item 1 continua
+aberto, e este recurso mexe no mesmo nervo. Está anotado lá.
+
+**O portão ganhou a 33ª verificação**, de comportamento. O molde do portão pede **500 ms** — um valor
+**não-padrão de propósito**: no padrão a verificação não distinguiria um script que respeita
+o campo de um que o ignora. Com 500 pedidos, 500 alterna e 510 não. Rodada contra o script
+da 1.0.38, reprova com `500 ms nao alternou: nada`.
+
+**O fuzz NÃO pegou** — os dois hashes ficaram iguais aos da 1.0.38. Os MODs que ele sorteia não
+fazem duplos cliques na fronteira da janela. É o segundo caso registrado (o primeiro foi a
+1.0.35) em que 60.000 rodadas aleatórias passam por cima de uma mudança real, e é o
+argumento inteiro a favor da verificação dirigida.
+
+**O banco ganhou a ordem `J`**, que fixa a janela. Sem ela o banco só mediria o padrão, e a
+tabela de sete valores ficaria sem coluna de banco — afirmação que nada confere é opinião.
+
+**Impacto na biblioteca:** nenhum MOD precisa mudar. Os jogos existentes ganham a chave
+`dcw` no padrão 2 (300 ms) pela normalização, e **nada muda sem ser pedido** — exceto a
+janela dos domínios, dita acima.
+
+### 1.0.38 — o DELAY não conta mais o quadro em que arma (05/12/2026)
+
+**Item 2 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), aprovado pelo Daniel.**
+
+O `Delay_Passou()` armava o prazo e, **no mesmo quadro**, já descontava um `get_rtime()`
+logo abaixo. Sobravam 290 ms para contar onde a tabela dizia 300. Era o único erro de tempo
+do projeto: os outros 40 e poucos valores configuráveis medem +0 ms, e a regra 1 da Parte II
+do estudo diz exatamente isso.
+
+```c
+if(!((Dly_Arm >> (num - 1)) & 1)) {
+    Set_Dly(num, Delay_Ms(Get_Delay(num)));
+    Dly_Arm = Dly_Arm | (1 << (num - 1));
+    return 0;   // 1.0.38: o quadro que ARMA nao conta
+}
+```
+
+Uma linha. A contagem passa a começar inteira no quadro **seguinte**, e os três valores
+batem. Nada mais mudou no `Delay_Passou()` — o rearme ao sair da zona (v7i) e o `OFF` que
+responde na hora continuam como estavam.
+
+**Custo: zero variável.** 224 declarações de topo, as mesmas de antes.
+
+**O portão ganhou a 32ª verificação**, e esta é de comportamento, no `testa_sim.py`: o L1 sobe aos 500
+num MOD com DELAY de 300, e o `RY` tem de subir aos **800 exatos**. Sem tolerância — é o que
+torna o teste capaz de pegar **um quadro**. Rodada contra o script da 1.0.37, reprova com
+`790:100 2000:0`.
+
+**O fuzz também pegou**, e vale registrar porque na 1.0.13 ele não pegou: o hash
+`configurado` mudou de `15500262943486614634` para `3932711337276343962`, e o `avulso` ficou
+igual. É exatamente o escopo certo — o molde avulso não tem DELAY, o configurado tem.
+
+**Impacto na biblioteca:** todo MOD com DELAY configurado responde um quadro mais tarde.
+Não é regressão: é o prazo que a tela sempre prometeu.
+
+**A prosa das baterias foi atualizada em três lugares** que explicavam o erro como se ele
+fosse permanente (`alfa`, `beta` e `delta`). Afirmação que descreve um defeito consertado é
+tão errada quanto afirmação sem medição.
+
+### 1.0.37 — o THR_IN sai de 0 (05/12/2026)
+
+**Item 1 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), aprovado pelo Daniel.** Regra 7
+da lista de promessas: o app não pode prometer o que o aparelho não faz.
+
+O `THR_IN = 0` é a armadilha que o estudo da §3.8 encontrou. Em eixo e em gatilho a zona
+fica ativa desde o boot; o `Religa_Fonte` só religa as respostas na **borda** de entrada na
+zona; sem borda, elas nunca voltam. Botão escapava porque a zona dele é "apertado".
+
+**Cinco pontos, nenhum deles no caminho do sinal:**
+
+```c
+// menu do aparelho: desce até 1, não até 0
+else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1; }
+
+// e um MOD gravado com 0 se conserta ao entrar no wizard
+Wz_Cond_ThrIn  = Get_Cond_ThrIn(num);
+if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1;
+```
+
+No app, o `sel()` ganhou um **4º argumento: o menor índice oferecido**. Ele esconde opções
+**sem mexer na indexação** — o valor gravado continua sendo o índice da lista inteira, e as
+tabelas do app e do script continuam idênticas para o portão. Era isso ou fatiar o array, o
+que deslocaria todos os índices e quebraria o empacotamento base 20 (`tin*20+tout`).
+
+A normalização conserta um JSON antigo (`if(mm.tin<1)mm.tin=1`), que é onde o projeto
+conserta tudo o que vem de fora. E saiu do app a frase *"o gatilho analógico conta a
+qualquer força (THR_IN em 0)"*: com o `tin` sempre ≥ 1 aquele ramo ficou inalcançável, e ele
+descrevia um valor que não existe mais.
+
+**A alternativa descartada**, registrada no plano: fazer o `Religa_Fonte` tratar limiar zero
+como "já na zona, religa agora". Resolve, mas mexe no caminho que **todo** MOD com ALFA
+atravessa, para salvar um valor que ninguém usa.
+
+**Custo: zero variável, zero bit, zero mudança de formato.**
+
+**O portão ganhou uma verificação, no `testa_tabelas.py`** — o conserto é de tela e de menu,
+não do caminho do sinal, então quem tem de medi-lo é o teste que compara app e script, não o
+banco. Ela checa seis coisas e **reprova nas seis** contra a versão anterior: os dois
+`<select>` do THR_IN, o parâmetro novo do `sel()`, a normalização, o menu, o wizard e a
+frase que saiu.
+
+**Impacto na biblioteca: 0 MOD em 140.**
 
 ### 1.0.36 — o AUTO-FIM do STATIC renova (05/12/2026)
 

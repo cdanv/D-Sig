@@ -312,6 +312,43 @@ else:
               else 'divergem: ' + '; '.join(f'idx {i}: app {x}, script {y}' for i, x, y in _d[:5])))
 
 print()
+print('--- 1.0.37: o THR_IN nunca e oferecido em 0, nem no app nem no aparelho ---')
+# Com limiar zero a zona da fonte fica ativa desde o boot, o Religa_Fonte so religa as
+# respostas na BORDA de entrada na zona, e sem borda elas nunca voltam: o MOD cala. O app
+# oferecia o valor e escrevia "sem condicao"; o aparelho entendia "nunca responde". O valor
+# continua existindo no REGISTRO (o campo e de 0 a 20) — o que sai e a oferta.
+_t0 = []
+# 1) os dois <select> do THR_IN passam o 4o argumento do sel(), o menor indice oferecido
+# o literal, e nao uma regex: a chamada carrega uma funcao anonima com parenteses
+# dentro, e um [^)]* nao atravessa isso — foi o erro da primeira versao deste teste
+_com = app.count('sel(m.tin,THR,function(v){m.tin=v;up()},1)')
+_tot = len(re.findall(r'sel\(m\.tin\s*,\s*THR', app))
+if _tot != 2:
+    _t0.append(f'esperava 2 selects de THR_IN no app, achei {_tot}')
+elif _com != 2:
+    _t0.append(f'{_tot - _com} select de THR_IN ainda oferece o indice 0')
+# 2) o sel() sabe esconder opcoes (o 4o parametro existe)
+if not re.search(r'function sel\(v,arr,cb,min\)', app):
+    _t0.append('o sel() do app nao tem o parametro do menor indice')
+# 3) a normalizacao conserta um JSON antigo gravado com 0
+if not re.search(r'if\(mm\.tin<1\)mm\.tin=1', app):
+    _t0.append('a normalizacao do app nao conserta tin=0')
+# 4) o menu do aparelho trava em 1, nao em 0
+if not re.search(r'Wz_Cond_ThrIn--;\s*if\(Wz_Cond_ThrIn < 1\) Wz_Cond_ThrIn = 1;', g):
+    _t0.append('o menu do aparelho ainda deixa o THR_IN descer a 0')
+# 5) e um MOD gravado com 0 se conserta ao entrar no wizard
+if not re.search(r'Wz_Cond_ThrIn\s*=\s*Get_Cond_ThrIn\(num\);\s*\n\s*if\(Wz_Cond_ThrIn < 1\)', g):
+    _t0.append('o wizard do aparelho carrega THR_IN=0 sem consertar')
+# 6) e a frase que prometia "a qualquer forca (THR_IN em 0)" saiu do app
+# a FRASE do usuario, com acento — "THR_IN em 0" cru tambem casa com o comentario que
+# registra a remocao, e o teste passaria a reprovar a propria explicacao dele
+if 'qualquer força' in app:
+    _t0.append('o app ainda descreve o THR_IN em 0')
+diz('o THR_IN vai de 5 a 100, no app e no aparelho', not _t0,
+    'app e menu travados em 1; JSON antigo e MOD gravado se consertam'
+    if not _t0 else '; '.join(_t0))
+
+print()
 if falhas:
     print(f'  => {len(falhas)} divergencia(s): ' + '; '.join(falhas))
     sys.exit(1)

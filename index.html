@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.36">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.36">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.39">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.39">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.36" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.39" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.36";
+const string DS_VERSAO    = "D-Sig 1.0.39";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -319,7 +319,6 @@ define FOOTER_Y          = 52;
 define PERF_ROW0_Y       = 20;
 define PERF_ROW1_Y       = 40;
 define MENUDIN_DEL_CONF = 38;
-define TIME_SHORT_PRESS  = 250;
 define TIME_HOLD         = 500;
 define TIME_CIRCLE_CLOSE = 200;
 define TIME_SQ_RESET     = 1000;
@@ -495,6 +494,24 @@ int Blk_15=0; int Blk_16=0; int Blk_17=0; int Blk_18=0; int Blk_19=0; int Blk_20
 int Fin_01=0; int Fin_02=0; int Fin_03=0; int Fin_04=0; int Fin_05=0; int Fin_06=0; int Fin_07=0;
 int Fin_08=0; int Fin_09=0; int Fin_10=0; int Fin_11=0; int Fin_12=0; int Fin_13=0; int Fin_14=0;
 int Fin_15=0; int Fin_16=0; int Fin_17=0; int Fin_18=0; int Fin_19=0; int Fin_20=0;
+int Dc_Idx               = 2;
+function Dc_Janela_Ms() {
+    if(Dc_Idx == 0) return 200;
+    if(Dc_Idx == 1) return 250;
+    if(Dc_Idx == 2) return 300;
+    if(Dc_Idx == 3) return 400;
+    if(Dc_Idx == 4) return 500;
+    if(Dc_Idx == 5) return 650;
+    return 800;
+}
+function Dc_Abrir() {
+    return Dc_Janela_Ms() + get_rtime();
+}
+function Dc_Cfg(v) {
+    Dc_Idx = v;
+    if(Dc_Idx < 0) Dc_Idx = 0;
+    if(Dc_Idx > 6) Dc_Idx = 6;
+}
 int Est_Tmp              = 0;
 int Gb_V                 = 0;
 int Gb_N                 = 0;
@@ -642,7 +659,7 @@ int Boot_Inst = 0;
 int Boot_Selo = 0;
 int Boot_Mud  = 0;
 function Config_Inicial() {
-    Work_A = Work_A;
+    Dc_Cfg(2);
 }
 function Config_Zeta() {
     Zeta_Limpar();
@@ -879,7 +896,7 @@ function Dom_Duplo(dom, btn_mod, btn_ana) {
     if(!get_ival(btn_mod)) return;
     if(!event_press(btn_ana)) return;
     if(Get_Dom_Dc(dom) > 0) Switch_Mode(dom);
-    else                    Set_Dom_Dc(dom, TIME_SHORT_PRESS);
+    else                    Set_Dom_Dc(dom, Dc_Abrir());
 }
 function Dom_Segurar(dom, btn_mod, btn_ana) {
     if(!get_ival(btn_mod) || !get_ival(btn_ana)) {
@@ -1132,7 +1149,7 @@ function Mnu_Beta() {
     }
     if(event_press(PS5_LEFT)) {
         if(Bt_Campo == 0) { Wz_Cond_Mult--; if(Wz_Cond_Mult < 0) Wz_Cond_Mult = 0; }
-        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 0) Wz_Cond_ThrIn = 0; }
+        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1; }
         else if(Bt_Campo == 2) { Wz_Cond_ThrOut--; if(Wz_Cond_ThrOut < 0) Wz_Cond_ThrOut = 0; }
         else if(Bt_Campo == 3) { Wz_Cond_Dir--; if(Wz_Cond_Dir < 0) Wz_Cond_Dir = 2; }
         Update_OLED();
@@ -1485,7 +1502,7 @@ function Menu_Touchpad() {
     if(Dc_Touch > 0) Dc_Touch = Dc_Touch - get_rtime();
     if(!get_ival(PS5_L2) || !event_press(PS5_DOWN)) return;
     if(Dc_Touch > 0) FingOff_Enabled = !FingOff_Enabled;
-    else             Dc_Touch = TIME_SHORT_PRESS;
+    else             Dc_Touch = Dc_Abrir();
 }
 function Tela_Manter() {
     Tela_Redesenho();
@@ -2243,7 +2260,7 @@ function Gatilho_DUPLO_v3(num) {
             }
             Work_D = 0;
         } else {
-            Work_D = 300;
+            Work_D = Dc_Abrir();
         }
     }
     Set_Dc(num, Work_D);
@@ -2699,6 +2716,7 @@ function Delay_Passou(num) {
     if(!((Dly_Arm >> (num - 1)) & 1)) {
         Set_Dly(num, Delay_Ms(Get_Delay(num)));
         Dly_Arm = Dly_Arm | (1 << (num - 1));
+        return 0;
     }
     Work_N = Get_Dly(num);
     if(Work_N <= 0) return 1;
@@ -4456,6 +4474,7 @@ function Commit_Wz_Fonte(num) {
 function Load_Wz_Cond(num) {
     Wz_Cond_Mult   = Get_Cond_Mult(num);
     Wz_Cond_ThrIn  = Get_Cond_ThrIn(num);
+    if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1;
     Wz_Cond_ThrOut = Get_Cond_ThrOut(num);
     Wz_Cond_Dir    = Get_Cond_Dir(num);
 }
@@ -5409,6 +5428,10 @@ function normMod(mm,idx){
   ['ve2clk','veTog','veHold','veAfter'].forEach(function(k){
     if(k in mm){if(mm[k])mm[k]=1;else delete mm[k]}});
   faixa('fonte',FONTES.length); faixa('mult',MULT.length); faixa('tin',THR.length);
+  // 1.0.37: o THR_IN nunca e 0. Com limiar zero nao ha BORDA de entrada na zona, e sem
+  // borda o Religa_Fonte nunca religa as respostas: o MOD cala. Um JSON antigo gravado
+  // com 0 se conserta aqui, que e onde o projeto conserta tudo o que vem de fora.
+  if(mm.tin<1)mm.tin=1;
   // THR_OUT: 0..19. O 20 ("100") nao cabe no empacotamento base 20 e vira OFF, que e o
   // que uma janela que fecha em 100 significa.
   faixa('tout',20); faixa('dir',3); faixa('delay',TDELAY.length);
@@ -5451,6 +5474,9 @@ function normaliza(d){
       while(x.mods.length<NMOD) x.mods.push(modVazio());
       // depois do corte em NMOD: e aqui que um ZETA para o antigo MOD 21 cai fora
       x.mods=x.mods.map(normMod);
+      // VVV: a janela do segundo clique. Biblioteca antiga nao tem a chave e cai no
+      // padrao 2 (300 ms), que e a janela que o 2CLK sempre teve — nada muda sem pedido.
+      if(!(typeof x.dcw==='number'&&x.dcw===Math.floor(x.dcw)&&x.dcw>=0&&x.dcw<TDCW.length))x.dcw=2;
       if(!Array.isArray(x.cores))x.cores=[3,6,9,12];
       while(x.cores.length<4)x.cores.push(0);
       x.cores=x.cores.slice(0,4).map(function(v){
@@ -5481,6 +5507,10 @@ var MULT=['x0.1','x0.2','x0.3','x0.4','x0.5','x0.6','x0.7','x0.8','x0.9','x1.0',
 var THR=['0','5','10','15','20','25','30','35','40','45','50','55','60','65','70','75','80','85','90','95','100'];
 var TPASSO=['30ms','50ms','70ms','100ms','150ms','250ms','500ms','1000ms'];
 var TDELAY=['OFF','300ms','700ms','1200ms'];
+// VVV: a janela do segundo clique. Vale para os quatro dominios, para o duplo-toque
+// do touchpad e para o gatilho 2CLK de todo MOD — a mao e a mesma nos tres. E do
+// JOGO, nao do MOD: nao gasta bit do registro, e o script a recebe na Config_Inicial.
+var TDCW=['200ms','250ms','300ms','400ms','500ms','650ms','800ms'];
 var TAFTER=['50ms','100ms','150ms','200ms','300ms','500ms','1000ms','2000ms'];
 var TLAT=['---','10ms','20ms','30ms','40ms','50ms','60ms','80ms','100ms','120ms',
   '150ms','200ms','250ms','350ms','500ms','750ms'];
@@ -5577,7 +5607,7 @@ function quebraNome(t){
 function limpaDom(t){return asciiOled(t).slice(0,MAXDOM)}
 function nomeDom(j,i){return limpaDom(j.dom&&j.dom[i])||('Dominio_'+(i+1))}
 function jogoVazio(){var m=[],i;for(i=0;i<NMOD;i++)m.push(modVazio());
-  return{nome:'',cores:[3,6,9,12],dom:['','','',''],noZen:false,mods:m}}
+  return{nome:'',cores:[3,6,9,12],dom:['','','',''],noZen:false,dcw:2,mods:m}}
 function base(){return{jogos:[],ordem:'manual'}}
 
 var D=ler()||base(), tela='cat', jg=0, md=0, modo='';
@@ -5794,10 +5824,11 @@ function resumo(j,i){
       var lim='';
       if(gamaAnalogico(m)){
         var lc=[];
+        // 1.0.37: o ramo do "a qualquer forca (THR_IN em 0)" saiu — descrevia um valor que
+        // o app nao oferece mais, e com o THR_IN sempre >= 1 ele era inalcancavel.
         if(m.tin>0)lc.push('acima de '+THR[m.tin]);
         if(m.tout>0)lc.push('até '+THR[m.tout]);
-        if(lc.length)lim=' O gatilho analógico só conta '+lc.join(' e ')+'.';
-        else lim=' O gatilho analógico conta a qualquer força (THR_IN em 0).';
+        lim=' O gatilho analógico só conta '+lc.join(' e ')+'.';
       }
       p.push('Sem ALFA, o GAMA comanda: '+g.join(' ou ')+' <em>alterna</em> o MOD.'+lim);
     }
@@ -6370,6 +6401,9 @@ function configGpc(j){
   L.push('// ============================================================================');
   L.push('int Cfg_Selo = '+selo(j)+';');
   L.push('function Config_Inicial() {');
+  // VVV: a janela do segundo clique, do jogo. Sempre emitida, mesmo no padrao: e a
+  // ANCORA do Dc_Cfg — sem uma chamada o ZenStudio remove a funcao e avisa.
+  L.push('    Dc_Cfg('+(j.dcw|0)+');   // janela do 2o clique: '+TDCW[j.dcw|0]);
   for(i=0;i<NMOD;i++){
     var m=j.mods[i], usado=nomeMod(j,i);
     n=String(i+1).padStart(2,'0');
@@ -6451,8 +6485,11 @@ function baixar(nome,txt,tipo){
   setTimeout(function(){URL.revokeObjectURL(u)},1000)}
 function h(x){return String(x).replace(/[&<>"]/g,function(c){
   return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function sel(v,arr,cb){var s=document.createElement('select');
-  arr.forEach(function(o,k){var e=document.createElement('option');
+// O 4o argumento e o MENOR indice oferecido (1.0.37, para o THR_IN, que nao pode ser 0).
+// Ele esconde opcoes sem mexer na indexacao: o valor gravado continua sendo o indice da
+// lista inteira, e as tabelas do app e do script continuam identicas para o portao.
+function sel(v,arr,cb,min){var s=document.createElement('select');
+  arr.forEach(function(o,k){if(min&&k<min)return;var e=document.createElement('option');
     e.value=k;e.textContent=o;if(k===v)e.selected=true;s.appendChild(e)});
   s.onchange=function(){cb(+s.value)};return s}
 // Acessibilidade (achado da auditoria): num app que existe POR acessibilidade, um select
@@ -6542,7 +6579,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.36" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.39" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -6639,6 +6676,12 @@ function telaJogo(A){
     if(v&&!j.noZen&&n===ZEN_FOLGA)alert(ZEN_TXT+'\n\nEste é o 5º: pode não caber. '+
       'Se o Zen Studio recusar por falta de espaço, desmarque um deles.');
     j.noZen=v;grava(D);render()})));
+  // 1.0.39: a janela do segundo clique, do JOGO. Fica aqui, com os ajustes do jogo, e nao
+  // na tela do MOD, porque descreve a MAO e nao a funcao: vale para os quatro dominios,
+  // para o duplo-toque do touchpad e para o gatilho 2CLK de todo MOD do jogo.
+  s1.appendChild(fld('Janela do 2º clique',sel(j.dcw,TDCW,function(v){
+    j.dcw=v;grava(D);render()}),
+    'Janela do segundo clique: vale para os domínios, o touchpad e o gatilho 2CLK'));
   [0,1,2,3].forEach(function(i){
     // Nome e cor do dominio no mesmo grupo, com a barra lateral na cor dele.
     var g=document.createElement('div');g.className='gd';
@@ -6809,7 +6852,7 @@ function telaMod(A){
     var sg=document.createElement('section');sg.innerHTML='<h2>BETA</h2>';
     sg.appendChild(fld('MULT',sel(m.mult,MULT,function(v){m.mult=v;up()})));
     sg.appendChild(fld('SINAL',sel(m.dir===0?0:1,['NEG','POS'],function(v){m.dir=v?1:0;up()})));
-    sg.appendChild(fld('THR_IN',sel(m.tin,THR,function(v){m.tin=v;up()})));
+    sg.appendChild(fld('THR_IN',sel(m.tin,THR,function(v){m.tin=v;up()},1)));
     sg.appendChild(fld('THR_OUT',sel(m.tout,['OFF'].concat(THR.slice(1,20)),function(v){m.tout=v;up()})));
     var hg=document.createElement('p');hg.className='hint';
     hg.textContent='O GAMA está num gatilho analógico e não há ALFA: ele É a fonte, então '+
@@ -6820,7 +6863,7 @@ function telaMod(A){
   if(cat!=='nenhuma'&&cat!=='botao'&&cat!=='gatilho-sem-alfa'){
     var sb=document.createElement('section');sb.innerHTML='<h2>BETA</h2>';
     sb.appendChild(fld('MULT',sel(m.mult,MULT,function(v){m.mult=v;up()})));
-    sb.appendChild(fld('THR_IN',sel(m.tin,THR,function(v){m.tin=v;up()})));
+    sb.appendChild(fld('THR_IN',sel(m.tin,THR,function(v){m.tin=v;up()},1)));
     // O THR_OUT para em "95", nao em "100": o empacotamento e base 20 (tin*20+tout) e
     // tout=20 transborda para o digito do THR_IN — pedido 25..100 virava "acima de 30,
     // sem teto" no aparelho, sem erro e sem aviso. Janela que fecha em 100 nao fecha, e
@@ -7083,7 +7126,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.36" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.39" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

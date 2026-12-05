@@ -120,6 +120,10 @@ int main(void) {
                                    T = 0;
                                    for (i=0;i<nobs;i++) ult[i] = OV[obs[i]]; }
     else if (!strcmp(c, "SUJO")) { Cfg_Sujo = 1; for (i=0;i<3;i++) quadro(); }
+    /* 1.0.39: a janela do segundo clique. E do JOGO, nao do MOD: nao viaja nos SPVARs, o
+       app a emite no Config_Inicial com Dc_Cfg(). Sem esta ordem o banco so mediria o
+       padrao, e a tabela de sete valores ficaria sem coluna de banco. */
+    else if (!strcmp(c, "J"))    { scanf("%d", &a); Dc_Cfg(a); }
     else if (!strcmp(c, "W"))    { /* o resto da linha sao indices */
                                    int ch; nobs = 0;
                                    while ((ch = getchar()) != '\n' && ch != EOF) {

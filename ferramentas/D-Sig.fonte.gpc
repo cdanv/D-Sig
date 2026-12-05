@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.36";
+const string DS_VERSAO    = "D-Sig 1.0.39";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -490,7 +490,8 @@ define MENUDIN_DEL_CONF = 38;    // confirmacao de delecao
 // que ninguem garantia que continuariam iguais.
 
 // --- Comandos ---
-define TIME_SHORT_PRESS  = 250;    // janela do segundo clique (dominios e touchpad)
+// 1.0.39: o TIME_SHORT_PRESS saiu. Os tres lugares que o usavam (dominios, touchpad e o
+// 2CLK, que tinha 300 proprio) passaram a chamar o Dc_Abrir(), que le a janela unica.
 define TIME_HOLD         = 500;    // quanto segurar L3/R3 para cair em D3/D4
 define TIME_CIRCLE_CLOSE = 200;    // CIRCLE segurado que fecha menu (MenuDin e status)
 define TIME_SQ_RESET     = 1000;   // SQUARE segurado que zera o MOD na tela de DOMINIOS
@@ -878,6 +879,41 @@ int Blk_15=0; int Blk_16=0; int Blk_17=0; int Blk_18=0; int Blk_19=0; int Blk_20
 int Fin_01=0; int Fin_02=0; int Fin_03=0; int Fin_04=0; int Fin_05=0; int Fin_06=0; int Fin_07=0;
 int Fin_08=0; int Fin_09=0; int Fin_10=0; int Fin_11=0; int Fin_12=0; int Fin_13=0; int Fin_14=0;
 int Fin_15=0; int Fin_16=0; int Fin_17=0; int Fin_18=0; int Fin_19=0; int Fin_20=0;
+// --- 1.0.39: A JANELA DO SEGUNDO CLIQUE — um numero, e configuravel ---------------------
+// Eram TRES numeros a mao: 250 ms nos dominios, 250 no duplo-toque do touchpad e 300 no
+// gatilho 2CLK de cada MOD. A mao e a mesma nos tres, e pela regra 4 do COMPORTAMENTO.md
+// — tempo que descreve o CORPO e global, tempo que descreve a FUNCAO e por MOD — isto e
+// um numero do corpo. Agora e um, e quem nao consegue dois toques em 300 ms pode abrir a
+// janela em vez de perder o recurso.
+//
+// ONDE MORA: uma variavel em RAM, nao um bit do registro — nao e por MOD. O app a
+// reaplica a cada boot pelo Dc_Cfg(), como faz com o BLOK e o FINALIZA. Pelo OLED nao se
+// edita, exatamente como o VE: a tela e uma decisao separada, e esta registrada no
+// COMPORTAMENTO.md.
+//
+// O INDICE, e nao os milissegundos: a tabela e lida so quando uma janela ABRE (um
+// primeiro clique), nunca por quadro, entao a chamada nao pesa no laco.
+int Dc_Idx               = 2;   // 2 = 300 ms, a janela que o 2CLK sempre teve
+function Dc_Janela_Ms() {
+    if(Dc_Idx == 0) return 200;
+    if(Dc_Idx == 1) return 250;
+    if(Dc_Idx == 2) return 300;
+    if(Dc_Idx == 3) return 400;
+    if(Dc_Idx == 4) return 500;
+    if(Dc_Idx == 5) return 650;
+    return 800;
+}
+// O "+ get_rtime()" e o mesmo conserto do DELAY na 1.0.38: o quadro que ABRE a janela nao
+// pode consumi-la. Sem ele, uma janela de 300 aceitava o segundo clique so ate 290 —
+// medido, e era assim nos tres lugares. Com ele, 300 aceita 300.
+function Dc_Abrir() {
+    return Dc_Janela_Ms() + get_rtime();
+}
+function Dc_Cfg(v) {
+    Dc_Idx = v;
+    if(Dc_Idx < 0) Dc_Idx = 0;
+    if(Dc_Idx > 6) Dc_Idx = 6;
+}
 int Est_Tmp              = 0;   // v3za: valor absoluto da fonte no destrave do ESTATC
 // 1.0.18: o valor do gatilho do DIRECT sem ALFA. Dedicada, e nao uma Work_: ela tem de
 // atravessar o Valor_Alvo_Assoc, que por dentro chama Zona_Ativa_Fonte e Cond_Aplicar_Fonte
@@ -1242,11 +1278,13 @@ int Boot_Inst = 0;   // 0 = nada pendente; 1-20 = proxima instancia a gravar;
 int Boot_Selo = 0;   // valor do selo a registrar quando a gravacao terminar
 int Boot_Mud  = 0;   // quantas instancias a migracao realmente alterou
 function Config_Inicial() {
-    // ---- o app escreve aqui: os 3 SPVARs de cada MOD (persistente) ----
-    // A linha abaixo existe so para o corpo nao ficar vazio: sem config o ZenStudio
-    // emite "Empty function detected", e o aviso confunde. O app substitui a funcao
-    // inteira, entao ela desaparece no script gerado.
-    Work_A = Work_A;
+    // ---- o app escreve aqui: os 3 SPVARs de cada MOD ----
+    // 1.0.39: a linha que existia so para o corpo nao ficar vazio (Work_A = Work_A) saiu.
+    // O Dc_Cfg faz trabalho real — fixa a janela do segundo clique no padrao — e ao mesmo
+    // tempo serve de ANCORA: sem uma chamada, o ZenStudio remove a funcao e avisa. O app
+    // substitui a Config_Inicial inteira e emite a mesma chamada com o valor do jogo, pelo
+    // mesmo motivo pelo qual emite as ancoras do Zeta_*.
+    Dc_Cfg(2);
 }
 // v6b: as relacoes ZETA vivem em RAM e se perdem a cada desligamento — nao ha bits na
 // EEPROM para elas. Ate agora o app as escrevia dentro de Config_Inicial(), que so roda
@@ -1665,7 +1703,7 @@ function Dom_Duplo(dom, btn_mod, btn_ana) {
     if(!get_ival(btn_mod)) return;
     if(!event_press(btn_ana)) return;
     if(Get_Dom_Dc(dom) > 0) Switch_Mode(dom);
-    else                    Set_Dom_Dc(dom, TIME_SHORT_PRESS);
+    else                    Set_Dom_Dc(dom, Dc_Abrir());   // 1.0.39
 }
 
 // SEGURAR: dispara quando o tempo de aperto do analogico passa de TIME_HOLD.
@@ -2064,7 +2102,12 @@ function Mnu_Beta() {
     }
     if(event_press(PS5_LEFT)) {
         if(Bt_Campo == 0) { Wz_Cond_Mult--; if(Wz_Cond_Mult < 0) Wz_Cond_Mult = 0; }
-        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 0) Wz_Cond_ThrIn = 0; }
+        // 1.0.37: o THR_IN para em 1, nao em 0. Com limiar zero a zona da fonte fica ativa
+        // desde o boot, o Religa_Fonte so religa as respostas na BORDA de entrada na zona, e
+        // sem borda elas nunca voltam — o MOD cala. O app oferecia o valor e escrevia "sem
+        // condicao"; o aparelho entendia "nunca responde". O THR_OUT continua aceitando 0,
+        // que ali significa "sem teto" e funciona.
+        else if(Bt_Campo == 1) { Wz_Cond_ThrIn--; if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1; }
         else if(Bt_Campo == 2) { Wz_Cond_ThrOut--; if(Wz_Cond_ThrOut < 0) Wz_Cond_ThrOut = 0; }
         else if(Bt_Campo == 3) { Wz_Cond_Dir--; if(Wz_Cond_Dir < 0) Wz_Cond_Dir = 2; }
         Update_OLED();
@@ -2557,7 +2600,7 @@ function Menu_Touchpad() {
     if(Dc_Touch > 0) Dc_Touch = Dc_Touch - get_rtime();
     if(!get_ival(PS5_L2) || !event_press(PS5_DOWN)) return;
     if(Dc_Touch > 0) FingOff_Enabled = !FingOff_Enabled;
-    else             Dc_Touch = TIME_SHORT_PRESS;
+    else             Dc_Touch = Dc_Abrir();   // 1.0.39
 }
 
 // =============================================================
@@ -3588,7 +3631,7 @@ function Gatilho_DUPLO_v3(num) {
             }
             Work_D = 0;
         } else {
-            Work_D = 300;
+            Work_D = Dc_Abrir();   // 1.0.39
         }
     }
     Set_Dc(num, Work_D);
@@ -4222,6 +4265,12 @@ function Delay_Passou(num) {
     if(!((Dly_Arm >> (num - 1)) & 1)) {
         Set_Dly(num, Delay_Ms(Get_Delay(num)));
         Dly_Arm = Dly_Arm | (1 << (num - 1));
+        // 1.0.38: O QUADRO QUE ARMA NAO CONTA. Antes, o mesmo quadro que gravava 300 ja
+        // descontava um get_rtime() logo abaixo, e sobravam 290 para contar: o prazo
+        // vencia aos 290 ms onde a tabela dizia 300. Era o unico erro de tempo do
+        // projeto — os outros 40+ valores configuraveis medem +0 ms. Com o return aqui,
+        // a contagem comeca inteira no quadro SEGUINTE e os tres valores batem.
+        return 0;
     }
     Work_N = Get_Dly(num);
     if(Work_N <= 0) return 1;
@@ -6758,6 +6807,7 @@ function Commit_Wz_Fonte(num) {
 function Load_Wz_Cond(num) {
     Wz_Cond_Mult   = Get_Cond_Mult(num);
     Wz_Cond_ThrIn  = Get_Cond_ThrIn(num);
+    if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1;   // 1.0.37: MOD antigo gravado com 0 se conserta aqui
     Wz_Cond_ThrOut = Get_Cond_ThrOut(num);
     Wz_Cond_Dir    = Get_Cond_Dir(num);
 }

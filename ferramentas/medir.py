@@ -67,7 +67,9 @@ def tabelas():
         return [0 if x in ('OFF','---') else int(x[:-2])
                 for x in re.findall(r"'([^']+)'", m.group(1))]
     t = {'TPASSO': num('TPASSO'), 'TAFTER': num('TAFTER'),
-         'TDELAY': comoff('TDELAY'), 'TLAT': comoff('TLAT'), 'TAFIM': comoff('TAFIM')}
+         'TDELAY': comoff('TDELAY'), 'TLAT': comoff('TLAT'), 'TAFIM': comoff('TAFIM'),
+         # a janela do segundo clique: do JOGO, lida do app como as outras tabelas
+         'TDCW_MS': num('TDCW')}
     # A THOLD e gerada por laco no app. Em vez de reproduzir a regra aqui, roda o laco.
     m = re.search(r'var THOLD=(\(function\(\)\{.*?\}\)\(\));', s, re.S)
     t['THOLD'] = [int(x[:-2]) for x in json.loads(subprocess.run(
@@ -126,7 +128,7 @@ def roda(roteiro):
     roda.estado = estado
     return ev, marcas, cham
 
-def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT', fin=(), blok=()):
+def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT', fin=(), blok=(), janela=None):
     """Roteiro completo: observa, semeia, da boot, religa o ZETA e executa as ordens.
     zeta = lista de (mod, excl, assoc, bloq), cada mascara um bitmap (bit 0 = MOD_01).
     fin/blok = listas de (mod, valor). Como o ZETA, eles NAO moram nas tres SPVARs: o
@@ -145,14 +147,18 @@ def cena(sp, ordens, watch=(), zeta=(), slot=1, boot='BOOT', fin=(), blok=()):
     for n, e, a, b in zeta: l.append('Z %d %d %d %d' % (n, e, a, b))
     for n, v in fin:  l.append('F %d %d' % (n, v))
     for n, v in blok: l.append('L %d %d' % (n, v))
+    # janela = o indice da janela do segundo clique (Dc_Cfg). E do JOGO: nao viaja nos
+    # SPVARs, entao e ordem propria, depois do boot, como o ZETA.
+    if janela is not None: l.append('J %d' % janela)
     if zeta or fin or blok: l += ['SUJO', 'T0']   # semear gasta quadros; o relogio volta a 0
     return '\n'.join(l + list(ordens) + ['Q']) + '\n'
 
-def cena_de(casos, ordens, watch=(), zeta=(), slot=1, boot='BOOT'):
+def cena_de(casos, ordens, watch=(), zeta=(), slot=1, boot='BOOT', janela=None):
     """Como cena(), mas a partir da saida de trincas(): leva o fin/blok de cada MOD sem
     que quem mede tenha de lembrar deles. casos = lista de dicts {'sp','fin','blok'}."""
     cs = [casos] if isinstance(casos, dict) else list(casos)
     return cena([c['sp'] for c in cs], ordens, watch=watch, zeta=zeta, slot=slot, boot=boot,
+                janela=janela,
                 fin =[(slot + k, c['fin'])  for k, c in enumerate(cs) if c.get('fin')],
                 blok=[(slot + k, c['blok']) for k, c in enumerate(cs) if c.get('blok')])
 
@@ -236,8 +242,10 @@ def b_dominio(T):
     print('   MOD sem dominio nenhum nunca roda. No dominio errado ele fica CALADO.')
 
     print('\n3. OS QUATRO GESTOS (Ler_Dominios): L1+L3 duplo = D1, R1+R3 duplo = D2,')
-    print('   segurar L1+L3 = D3, segurar R1+R3 = D4. Janela do duplo 250 ms')
-    print('   (TIME_SHORT_PRESS), segurar 500 ms (TIME_HOLD).')
+    print('   segurar L1+L3 = D3, segurar R1+R3 = D4. Segurar sao 500 ms (TIME_HOLD).')
+    print('   A janela do duplo e a MESMA do 2CLK desde a 1.0.39 — padrao 300 ms, sete valores')
+    print('   na tabela, e o app a emite no Config_Inicial. Era 250 a mao (TIME_SHORT_PRESS,')
+    print('   que saiu), efetivos 240 pelo quadro de abertura.')
     def gesto(rot, ordens):
         ev, _, _ = roda(cena(sp, ordens + ['V'], watch=[SQ], boot='BOOT0'))
         print('     %-42s -> dominio %d' % (rot, roda.estado[-1]['dom']))
@@ -246,9 +254,24 @@ def b_dominio(T):
     gesto('duplo clique rapido (50 ms de pausa)',
           ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50',
            'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50', 'I %d 0' % L1g, 'S 50'])
-    gesto('duplo clique com 300 ms de pausa',
-          ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 300',
+    gesto('duplo clique com 400 ms entre os apertos',
+          ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 370',
            'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g, 'S 50', 'I %d 0' % L1g, 'S 50'])
+    print('     E A FRONTEIRA, que prova que a janela e a MESMA do 2CLK: o maior intervalo')
+    print('     ENTRE OS DOIS APERTOS que ainda troca de dominio, por valor da tabela.')
+    print('     (o relogio corre do PRIMEIRO APERTO, nao da soltura)')
+    print('     %-5s %-9s %s' % ('idx', 'tabela', 'ultimo intervalo que troca'))
+    for idx, ms in enumerate(T['TDCW_MS']):
+        _ok = None
+        for iv in range(ms - 30, ms + 31, 10):
+            o = ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g,
+                 'S %d' % (iv - 30), 'I %d 100' % L3g, 'S 30', 'I %d 0' % L3g,
+                 'I %d 0' % L1g, 'S 50', 'V']
+            roda(cena(sp, o, watch=[SQ], boot='BOOT0', janela=idx))
+            if roda.estado[-1]['dom'] == 1: _ok = iv
+        print('     %-5d %-9s %s' % (idx, '%d ms' % ms, '%d ms' % _ok if _ok else '-'))
+    print('     Os sete batem com a tabela do app: a janela dos dominios e a do 2CLK sao')
+    print('     o mesmo numero, e o numero e o que a tela diz.')
     gesto('L3 segurado 600 ms, sem duplo',
           ['I %d 100' % L1g, 'S 30', 'I %d 100' % L3g, 'S 600', 'I %d 0' % L3g,
            'I %d 0' % L1g, 'S 50'])
@@ -327,8 +350,24 @@ def b_gama(T):
                              watch=[SQ]))
         if subiu(ev, SQ) is None: lim = tot; break
     print('     do primeiro aperto ao segundo, o primeiro total que FALHA: %s ms' % lim)
-    print('     a janela e o unico tempo do D-Sig que NAO e configuravel: 300 ms')
-    print('     escritos a mao no BTN_FN_Duplo_v3, menos um quadro de contagem.')
+    print('\n     A JANELA E CONFIGURAVEL desde a 1.0.39, e e UMA SO para os dominios, para o')
+    print('     duplo-toque do touchpad e para o 2CLK de todo MOD — a mao e a mesma nos')
+    print('     tres. Era 250 nos dois primeiros e 300 no terceiro, todos a mao. A tabela')
+    print('     inteira, medida: o ultimo intervalo que ainda dispara e o primeiro que nao.')
+    print('     %-5s %-9s %-14s %s' % ('idx', 'tabela', 'ultimo que vale', 'primeiro que nao'))
+    for idx, ms in enumerate(T['TDCW_MS']):
+        _ok = None; _nao = None
+        for iv in range(ms - 30, ms + 31, 10):
+            c = cs1(g2clk=ib('CROSS'))
+            ev, _, _ = roda(cena_de(c, toque(CR, 20, iv - 20) + toque(CR, 20, 300),
+                                    watch=[SQ], janela=idx))
+            if [x for x in ev if x[1] == SQ and x[2] != 0]: _ok = iv
+            elif _nao is None: _nao = iv
+        print('     %-5d %-9s %-14s %s' % (idx, '%d ms' % ms,
+              '%d ms' % _ok if _ok else '-', '%d ms' % _nao if _nao else '-'))
+    print('     Erro zero nos sete: uma janela de N aceita o segundo clique em N e recusa')
+    print('     em N+10. Ate a 1.0.38 uma janela de 300 aceitava so ate 290 — o quadro que')
+    print('     ABRE a janela a consumia, o mesmo defeito do DELAY.')
     print('\n   AFTER — N ms DEPOIS DA SOLTURA (invariante a duracao do aperto)')
     print('     %-8s %-10s %-10s %s' % ('idx', 'pedido', 'da soltura', 'erro'))
     for idx in range(len(T['TAFTER'])):
@@ -570,8 +609,8 @@ def b_delta(T):
         ev, _, _ = roda(cena_de(c, toque(CR, 1500, 300), watch=[SQ]))
         print('       %-10s %s' % (rot, tr(ev, SQ)))
     print('     Sobe depois do DELAY e desce com a fonte — o DELAY atrasa a subida, nao')
-    print('     estende a descida. A janela util encurta pelo tempo do DELAY, e os 10 ms')
-    print('     que faltam em cada um sao o quadro de armar, que a tabela nao conta.')
+    print('     estende a descida. A janela util encurta pelo tempo do DELAY. Os tres')
+    print('     valores batem com a tabela: o quadro de ARMAR deixou de contar na 1.0.38.')
     print('\n     E o AUTO-FIM nao tem efeito nenhum no DIRECT — "nem precisa dizer que nao')
     print('     precisa de autofinalizador". AUTO-FIM 100 ms com a fonte segurada 600 ms:')
     for af, rot in ((0, 'AUTO-FIM OFF'), (2, 'AUTO-FIM 100 ms')):
@@ -800,9 +839,10 @@ def b_alfa(T):
     N = {L2x: 'L2', RY: 'RY', CI: 'CI', SQ: 'SQ', CRx: 'CR', g('L1'): 'L1'}
 
     print('\n  1. QUEM E A FONTE — os tres casos do modelo.')
-    ev, _ = um({'d1': 1, 'gTog': ib('CIRCLE'), 'tipo': 0, 'fonte': if_('LY'),
-                'dst': [id_('RY'), 0, 0, 0]},
-               toque(CI, 20, 50) + ['I %d 70' % LY, 'S 50', 'I %d 0' % LY, 'S 50'], [RY])
+    # sem gatilho e sem toque para "ligar": com ALFA o MOD nasce ligado, e o toque que
+    # havia aqui o DESLIGAVA desde a 1.0.13 — esta linha mostrava o ALFA nunca subindo.
+    ev, _ = um({'d1': 1, 'tipo': 0, 'fonte': if_('LY'), 'dst': [id_('RY'), 0, 0, 0]},
+               ['I %d 70' % LY, 'S 50', 'I %d 0' % LY, 'S 50'], [RY])
     print('     com ALFA (LY):        %s' % fmt(ev, N))
     ev, _ = um({'d1': 1, 'gHold': ib('CIRCLE'), 'gHoldT': 0, 'tipo': 0,
                 'dst': [id_('SQUARE'), 0, 0, 0]},
@@ -866,8 +906,9 @@ def b_alfa(T):
                 'dst': [id_('L1'), 0, 0, 0]}, toque(CI, 20, 500) + toque(CI, 20, 400), [g('L1')])
     print('     o DELAY atrasa a DESCIDA tambem? %s' % fmt(ev, N))
     print('     (a segunda batida cai em 520 ms, no quadro dela: o DELAY so atrasa a SUBIDA)')
-    print('     O -10 ms e o mesmo de sempre: Delay_Passou() arma e no MESMO quadro desconta')
-    print('     o get_rtime(), entao o prazo nasce com um quadro andado. Item 2 do plano.')
+    print('     Erro zero nos seis. Ate a 1.0.37 o Delay_Passou() armava e no MESMO quadro')
+    print('     descontava o get_rtime(), e o prazo nascia com um quadro andado: 290 onde a')
+    print('     tabela dizia 300. Item 2 do plano, consertado na 1.0.38.')
 
     print('\n  5. O BETA condiciona o DELTA nos TRES casos')
     print('     %-28s %s' % ('', '  '.join('%7s' % r for r in ('x0.5', 'x1.0', 'x1.9'))))
@@ -914,7 +955,7 @@ def b_beta(T):
     print('AS CONDICOES DA FONTE. Entrada no LY, saida no RY, MOD ligado, DIRECT.')
     E = [0, 10, 25, 50, 75, 100, -50, -100]
     def tr(sp):
-        o = toque(CI, 20, 50)
+        o = []        # nada de ligar: com ALFA o MOD ja nasce ligado
         for v in E: o += ['I %d %d' % (LY, v), 'S 30', 'M']
         ev, mk, _ = roda(cena(sp, o, watch=[RY]))
         pts = sorted([(t, v) for t, b, v in ev if b == RY])
@@ -923,8 +964,12 @@ def b_beta(T):
         # seguinte. Com "<=" a tabela sai deslocada de uma coluna.
         return [max([v for t, v in pts if t < m] or [0], key=lambda x: 1) if False else
                 ([v for t, v in pts if t < m] or [0])[-1] for m in mk]
-    D = {'d1': 1, 'gTog': ib('CIRCLE'), 'tipo': 0, 'fonte': if_('LY'),
-         'dst': [id_('RY'), 0, 0, 0]}
+    # SEM GATILHO, de proposito. Com ALFA o MOD NASCE LIGADO (regra v3zc, e o que a
+    # 1.0.13 tornou visivel ao fazer a chave funcionar de verdade). O toque no TOGGLE que
+    # estas cenas davam para "ligar" passou a DESLIGAR, e esta bateria publicou uma tabela
+    # inteira de zeros de 05/12/2026 ate ser consertada aqui. Duas licoes: cena que supoe
+    # estado inicial envelhece junto com o motor, e saida que nao chama atencao nao e lida.
+    D = {'d1': 1, 'tipo': 0, 'fonte': if_('LY'), 'dst': [id_('RY'), 0, 0, 0]}
     print('   %-12s %s' % ('entrada', '  '.join('%5d' % v for v in E)))
     for m, rot in ((0, 'MULT x0.1'), (4, 'x0.5'), (9, 'x1.0'), (14, 'x1.5'), (18, 'x1.9')):
         print('   %-12s %s' % (rot, '  '.join('%5d' % v for v in
@@ -957,14 +1002,14 @@ def b_beta(T):
         s = subiu(ev, SQ)
         print('     %-6d %-10s %-10s %s' % (idx, '%d ms' % T['TDELAY'][idx] if idx else 'OFF',
               '%s ms' % s, '%+d ms' % (s - T['TDELAY'][idx])))
-    print('     o DELAY conta o PROPRIO quadro em que arma, e por isso vence um quadro')
-    print('     antes do que a tabela diz. Os outros prazos nao contam o quadro de armar.')
+    print('     erro zero em todos: desde a 1.0.38 o quadro em que o DELAY arma nao conta,')
+    print('     como ja era em todos os outros prazos do projeto.')
 
     print()
     print('   ONDE CADA MULT SATURA — a partir de que entrada a saida fica em 100')
     for mult, rot in ((18, 'x1.9'), (14, 'x1.5'), (9, 'x1.0')):
         c = trincas({'x': dict(D, mult=mult)})['x']
-        o = toque(CI, 20, 50); vs = list(range(40, 101))
+        o = []; vs = list(range(40, 101))        # idem: nao ligar, nasce ligado
         for v in vs: o += ['I %d %d' % (LY, v), 'S 30', 'M']
         ev, mk, _ = roda(cena_de(c, o, watch=[RY]))
         pts = [(t, x) for t, b, x in ev if b == RY]

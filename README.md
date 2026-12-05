@@ -107,7 +107,61 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.36.** **O AUTO-FIM do STATIC renova.**
+**Versão 1.0.39.** **A janela do 2º clique é sua.**
+
+Eram **três números fixos** no script: 250 ms para trocar de domínio, 250 ms para o
+duplo-toque do touchpad e 300 ms para o gatilho 2CLK de um MOD. **A mão é a mesma nos
+três** — agora é um número só, e você escolhe:
+
+**200 · 250 · 300 · 400 · 500 · 650 · 800 ms**
+
+O campo está na tela do jogo, junto dos nomes dos domínios, porque é **do jogo** e não de
+um MOD: descreve a sua mão, não a função. O padrão é **300 ms**, que é a janela que o 2CLK
+sempre teve.
+
+E a janela agora vale o que diz. Medido antes: uma janela de 300 aceitava o segundo clique
+só até **290**, e a dos domínios, que dizia 250, aceitava até **240** — o quadro em que a
+janela *abre* consumia um pedaço dela. Os sete valores foram medidos um por um, e cada um
+aceita exatamente o seu número e recusa o número mais 10.
+
+**O que muda no que você já tem:** trocar de domínio e o duplo-toque do touchpad ganharam
+janela maior — de 240 ms efetivos para 300. Quem achava o duplo clique do domínio apertado
+tem 60 ms a mais sem mexer em nada. **Se quiser o aperto de antes, escolha 250.**
+
+**Pelo OLED não se edita** — só pelo app, como já é com a opção VE dos gatilhos. Uma tela
+nova no aparelho é uma decisão separada.
+
+### 1.0.38 — o DELAY vence na hora
+
+O único erro de tempo do projeto saiu. Um DELAY de 300 ms vencia aos **290**; de 700, aos
+690; de 1200, aos 1190. Agora os três batem com a tabela:
+
+| DELAY | antes | agora |
+|---|---|---|
+| 300 ms | 290 ms | **300 ms** |
+| 700 ms | 690 ms | **700 ms** |
+| 1200 ms | 1190 ms | **1200 ms** |
+
+Vale com ALFA e sem ALFA, nas duas linhas. Com isso **todos** os tempos configuráveis do
+D-Sig medem exatamente o que a tela diz — eram 40 e poucos valores certos e um errado.
+
+**O que muda para você:** cada MOD com DELAY responde 10 ms mais tarde do que respondia.
+É o tempo que faltava, não um atraso novo.
+
+### 1.0.37 — o `THR_IN` não é mais oferecido em 0
+
+O app oferecia o valor e escrevia "sem condição"; o aparelho entendia **"nunca responde"**.
+Com limiar zero a zona da fonte fica ativa desde o boot, e as respostas só são religadas na
+**borda de entrada** na zona — sem borda, nunca voltam. O MOD calava.
+
+Agora a lista do `THR_IN` começa em **5**, nos dois lugares em que ela aparece no app e no
+menu do aparelho. O `THR_OUT` continua aceitando 0, que ali significa "sem teto" e funciona.
+
+**Nada do que você tem muda:** nenhum dos MODs da sua biblioteca usa o valor, e um MOD
+antigo gravado com 0 **se conserta sozinho** — ao carregar o jogo no app e ao abrir o MOD no
+aparelho. O campo continua de 0 a 20 no registro; o que saiu foi a oferta.
+
+### 1.0.36 — o AUTO-FIM do STATIC renova
 
 Uma chamada nova dentro da janela de encerramento **renova o tempo**, em vez de ser
 ignorada. Antes, um STATIC com AUTO-FIM de 500 ms caía aos 500 mesmo que você acionasse a
@@ -304,7 +358,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **31 verificações** que executam o script num
+Cada publicação passa por um portão de **33 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

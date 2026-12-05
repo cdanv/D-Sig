@@ -411,9 +411,15 @@ argumento contra é que a tela do BETA com fonte de botão hoje não existe, e c
 metade (dois campos de quatro) é uma assimetria nova para resolver uma antiga.
 
 **De carona, sem custo:** acima de x1.0 satura em 100 no STATIC **e** no TURBO, nos quatro
-caminhos, e a tela oferece x1.1 a x1.9 nos dois. São nove posições de uma lista que não
-fazem nada em duas das três saídas. O próprio código já diz isso (*"No STATIC e no TURBO a
-base é 100, então acima de x1.0 não muda nada"*); só a tela não diz.
+caminhos, e a tela oferece x1.1 a x1.9 nos dois. O próprio código já diz isso (*"No STATIC e
+no TURBO a base é 100, então acima de x1.0 não muda nada"*); só a tela não diz.
+
+Isso **não** vale para o DIRECT, e a diferença é do Daniel: com fonte analógica a saturação
+antecipada é técnica. Dirigindo com o analógico esquerdo — `LX` vira, `LY` para cima aciona
+o `R2` — o `LY` desce por geometria do polegar quando o `LX` vai aos extremos; com x1.9 o
+`LY` em **53** já entrega `R2 = 100`, e virar deixa de desacelerar. A lista sobe até x1.9
+por causa desse caso. Então o que se pede à tela aqui é informação (onde a saturação
+começa), não a remoção das posições — e nos dois DELTAs em que elas são inertes, aviso.
 
 ---
 
