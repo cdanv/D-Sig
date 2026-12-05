@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.39">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.39">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.40">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.40">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.39" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.40" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.39";
+const string DS_VERSAO    = "D-Sig 1.0.40";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -2367,7 +2367,11 @@ function Executar_Estatc_Fonte(num) {
         }
         if(!Estatc_Teto(num)) {
             if(Zona_Ativa_Fonte(num)) {
-                if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
+                if(!Estatc_Travado(num)) {
+                    if(Get_Cond_Dir(num) == F1_DIR_NEGATIVO) Set_Estatc_Neg(num, 1);
+                    else                                     Set_Estatc_Neg(num, 0);
+                    Set_TrbSt_X(num, 0);
+                }
                 Set_Estatc_Travado(num, 1);
             }
         } else if(!Zona_Ativa_Fonte(num)) {
@@ -6047,10 +6051,14 @@ function alertas(j,i){
   // 1.0.27 CORRIGIDO: o teste era d>=12&&d<=15 — LY, RX, RY e UP —, deixando o LX de fora
   // e avisando num UP. Os eixos sao 11 a 14 (eixoDst). E sem ALFA a frase mentia: nao ha
   // ALFA para empurrar, e o sentido e o do SINAL.
+  // 1.0.40: a frase do ALFA empurrado so vale para fonte de EIXO. Com fonte de BOTAO ou de
+  // GATILHO nao ha lado nenhum para onde empurrar, e desde a 1.0.40 quem decide e o SINAL.
   if(m.tipo===1&&temEixo(m))
-    O.push(m.fonte?'DELTA STATIC em eixo trava no sentido para onde o ALFA foi empurrado.'
-      :'DELTA STATIC em eixo sem ALFA trava no sentido do SINAL do BETA: '+(m.dir===0?'negativo':'positivo')+
-       ' (no LY e no RY, negativo é para cima/frente).');
+    O.push(!m.fonte?'DELTA STATIC em eixo sem ALFA trava no sentido do SINAL do BETA: '+(m.dir===0?'negativo':'positivo')+
+       ' (no LY e no RY, negativo é para cima/frente).'
+      :catBeta(m)==='eixo'?'DELTA STATIC em eixo trava no sentido para onde o ALFA foi empurrado.'
+      :'DELTA STATIC em eixo com ALFA de botão ou gatilho trava no sentido do SINAL do BETA: '+
+       (m.dir===0?'negativo':'positivo')+' — um botão não tem sentido próprio.');
   // 1.0.27: combinacoes do BETA sem ALFA que nao fazem nada — melhor a tela dizer
   if(!m.fonte&&temDestino(m)){
     if(m.mult>9&&m.tipo!==0)O.push('MULT '+MULT[m.mult]+' sem ALFA num '+['','STATIC','TURBO'][m.tipo]+
@@ -6579,7 +6587,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.39" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.40" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -6871,6 +6879,24 @@ function telaMod(A){
     sb.appendChild(fld('THR_OUT',sel(m.tout,['OFF'].concat(THR.slice(1,20)),function(v){m.tout=v;up()})));
     if(cat==='eixo')sb.appendChild(fld('DIR',sel(m.dir,['NEG','ABS','POS'],function(v){m.dir=v;up()})));
     A.appendChild(sb)}
+  // 1.0.40: BETA COM FONTE DE BOTAO. Decisao do Daniel: com botao o MULT nao faz sentido
+  // (um botao nao tem intensidade, e o Estatc_Val devolve 100 fixo) e os limiares nao fazem
+  // sentido (a zona de um botao e "apertado"). Mas o SINAL faz, e por isso ele aparece
+  // sozinho, so quando o DELTA e STATIC e ha destino de eixo. Antes a secao inteira era
+  // escondida e travar um eixo para TRAS com fonte de botao era impossivel, sem a tela
+  // dizer por que. E a politica que o Daniel fixou: esconder o que nao e util E avisar.
+  if(cat==='botao'){
+    var sb3=document.createElement('section');sb3.innerHTML='<h2>BETA</h2>';
+    var ehSt=(m.tipo===1&&temEixo(m));
+    if(ehSt)sb3.appendChild(fld('SINAL',sel(m.dir===0?0:1,['NEG','POS'],function(v){m.dir=v?1:0;up()}),
+      'Sentido em que o STATIC trava o eixo. No LY e no RY, NEG é para cima/frente.'));
+    var hb3=document.createElement('p');hb3.className='hint';
+    hb3.textContent='Com fonte de botão o BETA quase não tem campos: o MULT não vale (um botão '+
+      'não tem intensidade a multiplicar — o STATIC trava sempre em 100%) e os limiares não '+
+      'valem (a zona de um botão é "apertado"). '+(ehSt
+        ?'O SINAL aparece porque o sentido do eixo travado é escolha sua.'
+        :'O SINAL só aparece no DELTA STATIC com destino de eixo.');
+    sb3.appendChild(hb3);A.appendChild(sb3)}
   // 1.0.27: o BETA SEM ALFA. So o MULT (a intensidade) e o SINAL (o DIR, dos eixos).
   // O THR_IN e o THR_OUT nao aparecem: comparam a fonte com uma janela, e sem ALFA nao ha
   // fonte. O SINAL tem dois valores: NEG grava dir=0, POS grava dir=1 (o ABS de sempre).
@@ -7126,7 +7152,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.39" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.40" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

@@ -1309,18 +1309,18 @@ medido.
 
 ### 5.7 Em aberto
 
-1. **O MULT do STATIC com fonte de botão.** O modelo do Daniel diz que o MULT é o valor em
-   que o STATIC trava; com fonte de botão ele trava sempre em 100, porque a tela não exibe
-   o BETA e o `Estatc_Val` devolve 100 fixo. Sem fonte nenhuma o MULT **vale** (1.0.27).
-   Corrigir é coerente e custa pouco no motor — uma linha no `Estatc_Val`, e com x1.0 nada
-   muda em MOD algum —, **mas exige um campo novo na tela** (o BETA só para o MULT, só
-   quando a fonte é botão e o DELTA é STATIC). **Impacto na biblioteca: 0 MOD em 140.** É
-   decisão de tela, e por isso está aqui e não num commit: está escrita inteira, com custo e
-   alternativas, como **item 5 do plano** no [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
-2. **Travar um eixo para trás com fonte de botão é impossível** e a tela não diz isso. O DIR
-   só aparece com fonte de eixo; com fonte de botão o `Estatc_Neg` é zerado na borda do
-   travamento. Quem quer um `LY` travado para a frente tem de usar uma fonte de eixo ou
-   nenhuma. Decorre do item 1 e se resolveria com ele.
+1. ~~O MULT do STATIC com fonte de botão~~ — **decidido em 05/12/2026: fica assim, e a tela
+   passa a dizer por quê.** O Daniel decidiu ao contrário da proposta: *"se a fonte
+   ALFA/GAMA é botão e não é eixo ou gatilho, multiplicador não faz sentido"*. O
+   `Estatc_Val` continua devolvendo 100 fixo e o MULT continua escondido — mas a seção BETA
+   deixou de ser uma ausência e passou a ser uma frase que explica a ausência. Era o item 5
+   do plano; sai do plano decidido.
+2. ~~Travar um eixo para trás com fonte de botão é impossível~~ — **consertado na 1.0.18**
+   (§5.4). O que não fazia sentido com fonte de botão era o MULT, não o SINAL: a fonte não
+   tem lado, o **destino** tem. O `Executar_Estatc_Fonte` zerava o `Estatc_Neg` na borda do
+   travamento e descartava o DIR gravado em silêncio; agora o lê. Na tela o `SINAL` aparece
+   sozinho, só no STATIC com destino de eixo. Impacto na biblioteca: 0 MOD em 140, porque
+   todos estão gravados em ABS, que é positivo — o que o motor já fazia.
 3. **Acima de x1.0 não existe no STATIC nem no TURBO**, e a tela oferece x1.1 a x1.9 nos
    dois. No DIRECT com fonte analógica essas nove posições são a razão de ser da lista — a
    saturação antecipada é técnica de jogo, não defeito (§3.8, item 4). Nos outros dois a base

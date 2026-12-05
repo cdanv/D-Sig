@@ -662,6 +662,11 @@ try:
                 # O L1 nao e gatilho de nenhum MOD deste molde e o RY nao e destino de
                 # nenhum outro, entao o roteiro nao cruza com verificacao alguma.
                 _dmod(18, fonte=7, tipo=0, delay=1, dst=[14, 0, 0, 0])
+                # item 5 (o SINAL com fonte de BOTAO): ALFA no SHARE, STATIC, DIR NEG,
+                # destino LX (out18). O SHARE nao e fonte nem gatilho de nenhum outro MOD
+                # deste molde, e o unico outro MOD que escreve o LX e o 06, que so escreve
+                # quando o LX fisico passa de 20 — e este roteiro deixa o LX em repouso.
+                _dmod(19, fonte=22, tipo=1, dir=0, dst=[11, 0, 0, 0])
                 _dc = os.path.join(tmp, 'direct.json')
                 json.dump(_dj, open(_dc, 'w', encoding='utf-8'))
                 _dg = os.path.join(tmp, 'direct.gpc')
@@ -912,6 +917,25 @@ try:
                     passo('a janela do 2o clique vem do app e vale o que a tabela diz',
                           not _difw, '; '.join(_difw) if _difw else
                           'com 500 ms pedidos: 500 alterna, 510 nao')
+
+                    # --- 17. O SINAL VALE COM FONTE DE BOTAO (1.0.40) -----------------
+                    # Decisao do Daniel: com fonte de botao o MULT nao faz sentido, mas o
+                    # SINAL faz. Ate a 1.0.39 o Executar_Estatc_Fonte zerava o Estatc_Neg
+                    # na borda do travamento, e um botao SO conseguia travar um eixo para
+                    # frente — qualquer DIR gravado era ignorado em silencio.
+                    # O MOD_20 e ALFA SHARE (entrada 15) + STATIC + DIR NEG -> LX (out18).
+                    #   espera-se -100, travado, e que fique travado depois de soltar.
+                    # Em 1.0.39 e antes isto devolve +100: e o que torna o teste capaz de
+                    # pegar a regressao.
+                    _tn = [x for x in _du('500 15 100\n600 15 0\nEND 1200\n', [18])['18']
+                           if not (x[0] == 0 and x[1] == 0)]
+                    _difn = []
+                    if _tn != [(500, -100)]:
+                        _difn.append('esperado 500:-100 e nada mais, veio: ' +
+                                     (' '.join('%d:%d' % x for x in _tn) or 'nada'))
+                    passo('o DIR vale no STATIC com fonte de botao', not _difn,
+                          '; '.join(_difn) if _difn else
+                          'SHARE trava o LX em -100 e fica travado depois de soltar')
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

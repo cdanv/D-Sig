@@ -1415,6 +1415,61 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.40 — o DIR vale no STATIC com fonte de botao (05/12/2026)
+
+Item 5 do plano de engenharia comportamental, decidido pelo Daniel em 05/12/2026 — e
+decidido **ao contrario** do que a proposta escrita dizia. A proposta era fazer o `MULT`
+valer com fonte de botao. A decisao foi: *"se a fonte ALFA/GAMA é botão e não é eixo ou
+gatilho, multiplicador não faz sentido. Agora, se ALFA/GAMA tem botão e o DELTA STATIC é
+eixo, faz sentido BETA ter SINAL."*
+
+Ele esta certo, e o motor concordava com ele na metade do caminho: `Estatc_Val` devolve
+100 fixo para fonte de botao, porque um botao nao tem intensidade. O que estava errado
+era o **sinal**:
+
+```c
+// antes
+if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
+```
+
+`Executar_Estatc_Fonte` zerava o `Estatc_Neg` na borda do travamento, no ramo
+`CAT_BOTAO || CAT_GATILHO`. O comentario que justificava isso dizia que "botao e gatilho
+nunca sao negativos, entao aqui o sinal e sempre positivo" — verdade sobre a **fonte**,
+e irrelevante sobre o **destino**. O DIR gravado no MOD era descartado em silencio, e
+travar um eixo para tras com fonte de botao era impossivel. Agora:
+
+```c
+if(Get_Cond_Dir(num) == F1_DIR_NEGATIVO) Set_Estatc_Neg(num, 1);
+else                                     Set_Estatc_Neg(num, 0);
+```
+
+`F1_DIR_ABSOLUTO` e `F1_DIR_POSITIVO` continuam positivos, e `dir:1` (ABS) e o que esta
+gravado em todos os MODs de hoje — **impacto zero** na biblioteca sem configuracao nova.
+Custo: **zero variavel**, zero bit. O DIR ja morava nos 6 primeiros bits do
+`SHIFT_COND_PACK`, junto com o MULT.
+
+**Na tela — e aqui esta a politica dos avisos, que o Daniel fixou na mesma mensagem:**
+*"você terá que esconder o que não é útil e avisar sobre isso."* O `cat==='botao'` deixava
+de desenhar a secao BETA inteira; agora desenha uma secao que mostra **so o `SINAL`**, e
+so quando `m.tipo===1 && temEixo(m)`, mais uma frase que diz por que o `MULT` e os
+limiares nao estao ali. Esconder **e** avisar, nao esconder em silencio.
+
+E a frase de auditoria que dizia *"DELTA STATIC em eixo trava no sentido para onde o ALFA
+foi empurrado"* mentia para fonte de botao e de gatilho — nao ha lado nenhum para onde
+empurrar. Passou a tres ramos: sem ALFA, ALFA de eixo, ALFA de botao ou gatilho.
+
+**Verificacao 34** (`o DIR vale no STATIC com fonte de botao`): `MOD_20` novo no molde do
+portao — ALFA `SHARE` (entrada 15), STATIC, DIR NEG, destino `LX` (out18). Espera-se
+`500:-100` e nada mais; rodada contra o script da 1.0.39 ela devolve `500:100`, que e a
+regressao exata que ela existe para pegar. O `SHARE` nao e fonte nem gatilho de nenhum
+outro MOD do molde, e o unico outro MOD que escreve o `LX` so escreve quando o `LX` fisico
+passa de 20 — o roteiro deixa o `LX` em repouso.
+
+**O que fica em aberto e nao foi feito:** o `MULT` com fonte de botao continua escondido e
+o `Estatc_Val` continua devolvendo 100 fixo. Isso agora e **decidido**, nao pendente: o
+Daniel disse que ali o multiplicador nao faz sentido. O §5.7 item 1 do `MANUAL.md` e o
+item 5 do `COMPORTAMENTO.md` passam de "em aberto" para "decidido assim".
+
 ### 1.0.39 — a janela do segundo clique, uma e configurável (05/12/2026)
 
 **Item 3 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), aprovado pelo Daniel.** Fecha

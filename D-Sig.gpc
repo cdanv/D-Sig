@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.39";
+const string DS_VERSAO    = "D-Sig 1.0.40";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -2235,7 +2235,11 @@ function Executar_Estatc_Fonte(num) {
         }
         if(!Estatc_Teto(num)) {
             if(Zona_Ativa_Fonte(num)) {
-                if(!Estatc_Travado(num)) { Set_Estatc_Neg(num, 0); Set_TrbSt_X(num, 0); }
+                if(!Estatc_Travado(num)) {
+                    if(Get_Cond_Dir(num) == F1_DIR_NEGATIVO) Set_Estatc_Neg(num, 1);
+                    else                                     Set_Estatc_Neg(num, 0);
+                    Set_TrbSt_X(num, 0);
+                }
                 Set_Estatc_Travado(num, 1);
             }
         } else if(!Zona_Ativa_Fonte(num)) {

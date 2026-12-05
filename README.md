@@ -107,7 +107,21 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.39.** **A janela do 2º clique é sua.**
+**Versão 1.0.40.** **O SINAL vale com fonte de botão.**
+
+Um `CROSS` como ALFA travando o `LY` só conseguia travar **para a frente**. O campo que
+escolhe o sentido existia, estava gravado no MOD, e o motor o jogava fora em silêncio na
+borda do travamento. Agora ele vale.
+
+E o BETA com fonte de botão passa a **mostrar o que serve e dizer o que não serve**: o
+`SINAL` aparece (só no DELTA STATIC com destino de eixo, que é onde ele faz diferença), o
+`MULT` continua escondido — um botão não tem intensidade, o STATIC trava sempre em 100% —
+e a tela agora **explica por quê**, em vez de deixar a seção vazia.
+
+Nada muda em nenhum MOD existente: todos estão gravados com o sentido positivo, que é o
+que o motor já fazia.
+
+### 1.0.39 — a janela do 2º clique é sua
 
 Eram **três números fixos** no script: 250 ms para trocar de domínio, 250 ms para o
 duplo-toque do touchpad e 300 ms para o gatilho 2CLK de um MOD. **A mão é a mesma nos
@@ -358,7 +372,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **33 verificações** que executam o script num
+Cada publicação passa por um portão de **34 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem
