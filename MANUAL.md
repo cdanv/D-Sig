@@ -384,23 +384,43 @@ E o DIR do órfão sai como sinal: `−100` com DIR NEG, `100` com POS. O THR_IN
 não aparecem na tela nesse caso, e a razão é exata: eles comparam a fonte com uma janela, e
 ali não há fonte a comparar.
 
-### 3.6 A mesma fonte nos dois campos — a assimetria que sobrou
+### 3.6 A mesma fonte nos dois campos
 
-O `L2`, configurado como ALFA e como GAMA, com `THR_IN 50` nos dois:
+Resposta curta à pergunta: **não.** Um GAMA em `L2` ou `R2` não tem o BETA que um ALFA em
+`L2`/`R2` tem — e os três campos divergem de três maneiras diferentes. Medido, com o mesmo
+BETA escrito nos dois casos:
 
-| | L2 = 1 | L2 = 5 | L2 = 50 | L2 = 80 |
-|---|---|---|---|---|
-| como **ALFA** | nada | nada | — | responde |
-| como **GAMA** | **liga** | liga | liga | liga |
+| campo escrito | como **ALFA** em L2 | como **GAMA** em L2 |
+|---|---|---|
+| **MULT x0.5**, L2 em 20 / 50 / 100 | 10 / 25 / 50 — **ganho** sobre o valor | 50 / 50 / 50 — **amplitude** fixa |
+| **THR_IN 50**, L2 em 5 | não responde | **liga** (e liga até com L2 = 1) |
+| **janela 20 a 60**, L2 em 80 | sai da zona, a resposta cai | fica ligado |
+| o que o app oferece | categoria `gatilho`: MULT, THR_IN, THR_OUT | categoria `nenhuma`: MULT e SINAL |
 
-O `THR_IN` está **gravado no registro** (`tin = 10`) e nunca é consultado: o gatilho usa
-`event_press`, que no GPC é *"valor diferente de zero e antes era zero"* — sem limiar
-nenhum. **Um toque de 1% no L2 liga o MOD hoje.**
+A causa é uma só: **o gatilho não enxerga a força, só o zero/não-zero.** `event_press` no
+GPC é *"valor diferente de zero e antes era zero"*. Confirmado por um segundo caminho: um
+GAMA HOLD de 300 ms no L2 sobe no **mesmo instante** com o L2 em 5 e com o L2 em 80.
 
-Pela regra de §3.1 isso é uma assimetria, não uma escolha: a mesma fonte, com a mesma
-condição escrita, obedece num campo e ignora no outro. Fica **em aberto para a seção do
-GAMA**, que é onde o Daniel pediu para tratar. O dado já existe no registro; falta o motor
-consultá-lo e a tela oferecê-lo.
+E o `THR_IN` está **gravado no registro** (`tin = 10`) mesmo no caso do GAMA — o dado existe
+e ninguém o lê. **Um toque de 1% no L2 liga o MOD hoje.**
+
+**Mas isso vale só quando o GAMA É a fonte.** Com ALFA e GAMA no mesmo `L2`, atuando juntas,
+o THR_IN volta a valer:
+
+| ALFA L2 com THR_IN 50, GAMA TOGGLE no mesmo L2 | |
+|---|---|
+| L2 = 5 | nada |
+| L2 = 30 | nada |
+| L2 = 80 | responde, 80 |
+
+O motivo está no `Gatilho_Alterna_G`: havendo fonte, o gatilho **só finaliza** — quem liga é
+a zona do ALFA, e a zona obedece ao BETA. É a frase do Daniel medida nos dois sentidos: ALFA
+e GAMA são a mesma coisa, e só deixam de ser quando atuam juntas.
+
+Pela regra de §3.1 a divergência do primeiro quadro é uma assimetria, não uma escolha: a
+mesma fonte, com a mesma condição escrita, obedece num campo e ignora no outro. Fica **em
+aberto para a seção do GAMA**, que é onde o Daniel pediu para tratar. O dado já existe no
+registro; falta o motor consultá-lo e a tela oferecê-lo.
 
 ### 3.7 O repouso — uma condição de zona que não é campo nenhum
 

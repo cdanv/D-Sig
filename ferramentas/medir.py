@@ -594,6 +594,39 @@ def b_beta(T):
         ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 50', 'I %d 0' % L2x, 'S 30'], watch=[SQ]))
         s = [t for t, b, x in ev if x]
         print('     GAMA L2, THR_IN 50, L2=%-3d %s' % (v, 'LIGA em %d ms' % s[0] if s else 'nao liga'))
+    print('     MULT x0.5, o L2 de 20 a 100:')
+    for rot, spec in (('ALFA L2 (DIRECT)', {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'mult': 4,
+                                            'dst': [id_('RY'), 0, 0, 0]}),
+                      ('GAMA L2 (STATIC)', {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'mult': 4,
+                                            'dst': [id_('RY'), 0, 0, 0]})):
+        sa = []
+        for v in (20, 50, 100):
+            c = trincas({'x': spec})['x']
+            ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 50'], watch=[RY]))
+            x = [q for t, b, q in ev if b == RY]
+            sa.append(x[-1] if x else 0)
+        print('       %-18s L2=20 -> %-4d L2=50 -> %-4d L2=100 -> %-4d' % tuple([rot] + sa))
+    print('     THR_OUT, janela 20 a 60, com o L2 em 80 (FORA da janela):')
+    for rot, spec in (('ALFA L2', {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'tin': 4, 'tout': 12,
+                                   'dst': [id_('RY'), 0, 0, 0]}),
+                      ('GAMA L2', {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'tin': 4, 'tout': 12,
+                                   'dst': [id_('RY'), 0, 0, 0]})):
+        c = trincas({'x': spec})['x']
+        ev, _, _ = roda(cena_de(c, ['I %d 40' % L2x, 'S 40', 'I %d 80' % L2x, 'S 40'], watch=[RY]))
+        print('       %-18s %s' % (rot, ' '.join('%d:RY=%d' % (t, q) for t, b, q in ev)))
+    print('     E JUNTAS — ALFA L2 com THR_IN 50 e GAMA TOGGLE no MESMO L2:')
+    c = trincas({'x': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'tin': 10, 'gTog': ib('L2'),
+                       'dst': [id_('RY'), 0, 0, 0]}})['x']
+    for v in (5, 30, 80):
+        ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 60', 'I %d 0' % L2x, 'S 40'], watch=[RY]))
+        print('       L2 = %-3d -> %s' % (v, ' '.join('%d:RY=%d' % (t, q) for t, b, q in ev
+                                                      if q) or 'nada'))
+    print('     Com ALFA presente o gatilho SO FINALIZA (Gatilho_Alterna_G devolve 0), entao')
+    print('     quem liga e a zona do ALFA e o THR_IN volta a valer. A assimetria aparece so')
+    print('     quando o GAMA E a fonte — e e exatamente a frase do Daniel: ALFA e GAMA sao a')
+    print('     mesma coisa, e so deixam de ser quando atuam juntas.')
+    print('     E o tempo de um HOLD em L2 nao ve a forca: sobe no mesmo instante com L2 em 5')
+    print('     e com L2 em 80.')
     print('     O THR_IN esta GRAVADO no registro (tin=10) e nunca e consultado: o gatilho')
     print('     usa event_press, que no GPC e "valor != 0 e antes era 0" — sem limiar algum.')
     print('     Pela regra do Daniel (ALFA e GAMA sao a mesma coisa, uma fonte), a mesma')
