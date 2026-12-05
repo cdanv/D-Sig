@@ -293,7 +293,8 @@ aí o teto de MODs volta a ser uma pergunta aberta.
 
 ## Parte III — o plano
 
-Quatro itens, em ordem de valor. Os três primeiros são conserto; o quarto é recurso.
+Cinco itens, em ordem de valor. Os três primeiros são conserto; o quarto é recurso; o
+quinto saiu de medir o modelo do DELTA e é **decisão de tela**, não de motor.
 
 ### 1. `THR_IN = 0` — tirar a armadilha (regra 7 da lista de promessas: o app não pode prometer o que o aparelho não faz)
 
@@ -355,6 +356,64 @@ tela: quem tem tremor paga 50 ms de bom grado, e quem não tem não paga nada.
 **Antes de implementar, uma medição que falta:** o tremor real do Daniel. O banco mede
 ciclos sintéticos de 20 a 200 ms. A tabela certa sai de ver, no Device Monitor do aparelho,
 quanto dura o contato involuntário dele — e isso é medição de hardware, não de simulador.
+
+### 5. O MULT do STATIC com fonte de botão — a divergência que a seção 5 encontrou
+
+Saiu de medir o modelo do DELTA. O Daniel enunciou: *"o multiplicador é o marcador de valor
+em que o STATIC trava"*, e *"trabalha muito fiel ao BETA em qualquer condição de fonte ou
+ausência de fonte"*. Medido nos quatro caminhos que existem, o valor em que o STATIC trava:
+
+| FONTE | x0.1 | x0.5 | x1.0 | x1.5 | x1.9 |
+|---|---|---|---|---|---|
+| nenhuma (o GAMA é a fonte) | 10 | 50 | 100 | 100 | 100 |
+| **botão** | **100** | **100** | **100** | **100** | **100** |
+| gatilho (L2/R2) | 10 | 50 | 100 | 100 | 100 |
+| eixo | 10 | 50 | 100 | 100 | 100 |
+
+**Com fonte de botão o MULT não vale, e a tela concorda:** com `cat==='botao'` a seção BETA
+inteira não é exibida, então o campo não existe para ser configurado. Código e tela
+coerentes; a divergência é com o modelo.
+
+**O raciocínio que levou a isso é bom, e é por isso que não é um commit:** *"fonte de botão
+é remap puro, sem MULT/INV"* — um botão não traz intensidade para multiplicar. **Mas no
+STATIC o MULT não é um ganho: é um valor que o MOD inventa.** Não há o que multiplicar nem
+com fonte de botão nem sem fonte nenhuma — e no segundo caso o projeto decidiu, em 1.0.27,
+que o MULT vale. Uma fonte de botão informa *mais* que fonte nenhuma e tem *menos* controle.
+
+Junto com isso vem o **sinal**. Travar o `RY` para trás:
+
+| caminho | valor travado |
+|---|---|
+| sem fonte + SINAL NEG | **−100** |
+| fonte de botão + DIR NEG | **+100** |
+| fonte de eixo empurrada para −100 | **−100** |
+
+Com fonte de botão o STATIC **só trava para um lado** — um `LY` travado para a frente é
+impossível, e nada na tela diz isso.
+
+**Proposta:** exibir o BETA com **apenas o MULT e o SINAL** quando a fonte é botão e o DELTA
+é STATIC, e no motor tirar o retorno fixo do `Estatc_Val` para o `CAT_BOTAO`, deixando-o
+cair na mesma conta dos outros caminhos, com o `Estatc_Neg` semeado pelo DIR na borda do
+travamento.
+
+**Custo:** no motor, uma linha a menos e uma a mais; **zero variável** e **zero bit**, porque
+o MULT e o DIR já estão no `SPVAR_B` de todo MOD e só não eram lidos neste caminho. No app,
+uma condição na montagem da tela do BETA.
+
+**Impacto na biblioteca: 0 MOD em 140.** Os 11 MODs STATIC do Daniel usam todos
+`fonte=nenhuma`, `MULT x1.0` e `DIR ABS`. E com x1.0 a conta dá 100 — **o mesmo valor de
+hoje** —, então nenhuma configuração existente muda de comportamento, em lugar nenhum.
+
+**O que falta decidir, e é decisão de tela:** se vale um campo novo numa tela para um caso
+que nenhum MOD usa hoje. O argumento a favor é a coerência do modelo — o Daniel pensa o
+MULT como "o valor em que trava", e em três dos quatro caminhos é isso que ele é. O
+argumento contra é que a tela do BETA com fonte de botão hoje não existe, e criá-la pela
+metade (dois campos de quatro) é uma assimetria nova para resolver uma antiga.
+
+**De carona, sem custo:** acima de x1.0 satura em 100 no STATIC **e** no TURBO, nos quatro
+caminhos, e a tela oferece x1.1 a x1.9 nos dois. São nove posições de uma lista que não
+fazem nada em duas das três saídas. O próprio código já diz isso (*"No STATIC e no TURBO a
+base é 100, então acima de x1.0 não muda nada"*); só a tela não diz.
 
 ---
 

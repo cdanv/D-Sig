@@ -875,3 +875,446 @@ dos MODs, e uma chave nova em todo MOD mudaria o selo de todo jogo.
    adota. É coerente, mas a tela não avisa — e foi o MOD_03 do futebol.
 5. **O DELAY não conta o quadro de armar** (290 ms onde a tabela diz 300). Vale em todo
    lugar, não só no GAMA; é o item 2 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
+
+## 5. DELTA (a resposta)
+
+Para repetir esta seção: `cd ferramentas && python3 medir.py delta`. Medida nas duas linhas,
+saída idêntica.
+
+### 5.1 O que é
+
+**O DELTA é o que o jogo recebe.** Tudo o que vem antes — domínio, ALFA, BETA, GAMA — decide
+*se* e *quando*; o DELTA decide *o quê*. Nas palavras do Daniel:
+
+> O DELTA é simplesmente o produto final que entregamos para o jogo, a parte que impacta
+> diretamente no gameplay e que é o nosso calcanhar de Aquiles.
+
+São três saídas, e um MOD escolhe exatamente uma: **DIRECT**, **STATIC** e **TURBO**.
+
+Do modelo dele saíram **vinte e oito afirmações**, e o fecho delas é este:
+
+- **vinte e duas conferem** com o código, incluída a que ele próprio deixou em aberto (D10),
+  que foi medida e tem resposta;
+- **duas foram corrigidas** na 1.0.14/1.0.36 enquanto esta seção era escrita — a S8 e a A2,
+  que são a mesma regra vista dos dois lados;
+- **três não conferem** e estão registradas como divergência: a S3, a S7 e a T3. Não como
+  erro do código — nos três casos o código e a tela concordam entre si. Quem discorda é o
+  modelo, e é por isso que elas viram item do §5.7 e não commit;
+- **uma não é afirmação verificável** (T1, "é o mais dinâmico e complexo de todos"), e está
+  dita como o que é.
+
+**O DIRECT** — dez afirmações:
+
+| | afirmação | estado |
+|---|---|---|
+| D1 | é a resposta direta do sinal que se recebe | confere (§5.3) |
+| D2 | ALFA que não muda nada pelo BETA, sem GAMA: é **remapeamento puro** | confere (§5.3) |
+| D3 | com ou sem a própria fonte no jogo, conforme o **MODO** | confere (§5.3) |
+| D4 | sobe na **entrada** da fonte, desce na **borda** | confere (§5.3) |
+| D5 | é totalmente responsivo ao **BETA** | confere (§3 inteira, medida sobre DIRECT) |
+| D6 | é aceitável ao **DELAY**, para fonte ALFA | confere (§5.3) |
+| D7 | com fonte **GAMA** só o HOLD APÓS tem acesso funcional | confere, com uma exceção parcial (§5.3) |
+| D8 | não precisa de autofinalizador | confere — e **não existe onde guardá-lo** (§5.3) |
+| D9 | a função maior do GAMA no DIRECT é ser **chave do ALFA** | confere (§4.6) |
+| D10 | *"não sei dizer qual a melhor condição do DIRECT órfão com ZETA ASSOC"* | **medido e respondido** (§5.3) |
+
+**O STATIC** — oito afirmações:
+
+| | afirmação | estado |
+|---|---|---|
+| S1 | excelente dinâmica com ALFA **e** com GAMA como fonte | confere (§5.4) |
+| S2 | representa um modo de **travamento** | confere (§5.4) |
+| S3 | fiel ao BETA **em qualquer condição de fonte ou ausência de fonte** | **divergência** (§5.4) |
+| S4 | os GAMAs como fonte funcionam como **chave de ativação** do STATIC | confere (§4.6) |
+| S5 | com o autofinalizador, os GAMAs viram **só um meio de ativação** | confere (§5.6) |
+| S6 | o multiplicador é o **marcador de valor em que trava** | confere, exceto com fonte de botão (§5.4) |
+| S7 | acima de x1.0 é útil quando o STATIC é **eixo**; abaixo de x1.0, para qualquer um | **não se realiza** (§5.4) |
+| S8 | o auto encerramento deixa a fonte **praticamente só para ativar** | **corrigido na 1.0.14/1.0.36** (§5.6) |
+
+**O TURBO** — sete afirmações:
+
+| | afirmação | estado |
+|---|---|---|
+| T1 | é o mais dinâmico, completo e complexo dos três | não é afirmação verificável — mas os números a sustentam (§5.5) |
+| T2 | interage com ALFA e GAMA, com o GAMA **de forma completa** | confere — medido nos cinco gestos (§5.5) |
+| T3 | totalmente fiel a **todas** as variáveis do BETA | **divergência**: o DIR não entra (§5.5) |
+| T4 | tem auto finalização pelos **ciclos** | confere (§5.6) |
+| T5 | pode ser turbo **ou sequência de 4 comandos** | confere (§5.5) |
+| T6 | conta com uso ou não de **latência** | confere (§5.5) |
+| T7 | soma de tempos de **passos vazios** para ampliar a dinâmica | confere (§5.5) |
+
+**Os auto-finalizadores** — três afirmações, e são as que valem para os dois:
+
+| | afirmação | estado |
+|---|---|---|
+| A1 | ao finalizar, as fontes voltam ao estado de **nova chamada** | confere (§5.6) |
+| A2 | outra chamada dentro da janela **renova o tempo** | **corrigido na 1.0.14/1.0.36** (§5.6) |
+| A3 | só **GAMA FINALIZA** ou **ZETA EXCL** interrompem dentro da janela | confere, e o BLOK é o contraexemplo que confirma (§5.6) |
+
+### 5.2 Onde mora
+
+O tipo do DELTA são 2 bits — `Get_F1_Tipo(num)`, com `DST_TIPO_DIRECT = 0`,
+`DST_TIPO_ESTATC = 1` e `DST_TIPO_TURBO = 2`. Os quatro destinos são quatro campos de 5
+bits; os quatro tempos do TURBO, quatro de 3 bits.
+
+E há **um campo compartilhado nos bits 18–21**, um por tipo: o **LAT** no TURBO, o
+**AUTO-FIM** no STATIC, e **nada** no DIRECT. O `spvars()` do app escreve zero ali quando o
+tipo é DIRECT. É por isso que D8 confere de um jeito mais forte do que o Daniel enunciou:
+não é que o DIRECT não precise de autofinalizador — **não há bit onde guardá-lo**.
+
+### 5.3 DIRECT — o remapeamento
+
+**Sem GAMA e com um BETA que não muda nada, o DIRECT é um remapeamento e nada mais.** ALFA
+no `CROSS`, DIRECT no `SQUARE`, o botão segurado 200 ms:
+
+| | traço |
+|---|---|
+| o `SQUARE` que o MOD escreve | `0:100 200:0` |
+| o `CROSS` que o jogo vê | `0:100 200:0` |
+
+Os dois no mesmo quadro, subindo e descendo juntos — **D1, D2 e D4 numa medição só**. E
+*"com ou sem a própria fonte, dependendo do modo"* (**D3**) é o MODO:
+
+| MODO | o `SQUARE` | o `CROSS` no jogo |
+|---|---|---|
+| ATIVO | `0:100 200:0` | `0:100 200:0` |
+| PASSIVO | `0:100 200:0` | **nada** |
+
+**O DELAY (D6).** ALFA no `CROSS` segurado 1500 ms:
+
+| DELAY | o `SQUARE` |
+|---|---|
+| sem DELAY | `0:100 1500:0` |
+| 300 ms | `290:100 1500:0` |
+| 700 ms | `690:100 1500:0` |
+| 1200 ms | `1190:100 1500:0` |
+
+O DELAY **atrasa a subida e não estende a descida** — a janela útil encurta pelo tempo do
+DELAY. Os 10 ms que faltam em cada linha são o quadro de armar, que a tabela não conta; é o
+item 5 do §4.10 e o item 2 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
+
+**O BETA (D5).** Não há medição nova aqui porque **a §3 inteira foi medida sobre um MOD
+DIRECT** — a tabela do MULT, as quatro janelas de THR, os três DIR. D5 está confirmado por
+construção.
+
+**Com fonte GAMA, o DIRECT quase não tem acesso (D7).** Dos cinco gestos, o botão segurado
+200 ms:
+
+| gatilho como fonte | o `SQUARE` |
+|---|---|
+| TOGGLE | `0:100 200:0` |
+| 2CLK | nada |
+| **HOLD APÓS** | `50:100 200:0` |
+| HOLD ATÉ | nada |
+| AFTER | nada |
+
+**O Daniel acertou o motivo exato:** o HOLD APÓS é o único gesto que dá sinal **com o botão
+ainda apertado**. Os outros disparam quando o botão já está solto, e o DIRECT espelha zero.
+
+O TOGGLE é a **exceção parcial**: ele arma a instância e o destino espelha o botão do
+gatilho em tempo real. Funciona — mas é um remapeamento que se inverte a cada aperto, e não
+é o que se quer de um gatilho. A função maior do GAMA aqui é ser chave do ALFA (**D9**,
+§4.6).
+
+**O AUTO-FIM no DIRECT (D8)**: nenhum efeito, com a fonte segurada 600 ms —
+`0:100 600:0` com o campo em OFF e `0:100 600:0` com ele em 100 ms. E não é o motor
+ignorando: o campo nunca chega ao motor, porque o `spvars()` grava zero ali (§5.2) e a tela
+não o oferece. **Os três concordam.**
+
+**D10 — o órfão do ASSOC, que o Daniel deixou em aberto.** A dúvida dele:
+
+> Confesso que até hoje não sei dizer qual a melhor condição, interação do DELTA DIRECT com
+> ZETA ASSOC sendo o DIRECT um MOD órfão.
+
+Um órfão é um MOD sem ALFA e sem GAMA, que só responde porque o ASSOC o adotou. Num DIRECT
+isso parece sem sentido — **espelhar o quê, se não há fonte?** Medido. MOD_01: ALFA no `L2`
+(analógico) → `SQUARE`. MOD_02: órfão, DIRECT → `L1`, com ASSOC no MOD_01. O `L2` vai a 60
+e depois a 100:
+
+| MULT do órfão | o alvo (`SQUARE`) | o órfão (`L1`) |
+|---|---|---|
+| x1.0 | `0:60 200:100 400:0` | `0:60 200:100 400:0` |
+| x0.5 | `0:60 200:100 400:0` | `0:30 200:50 400:0` |
+| x1.5 | `0:60 200:100 400:0` | `0:90 200:100 400:0` |
+
+**Ele espelha a intensidade do alvo, e o MULT dele escala por cima.** É a decisão da
+1.0.27, escrita no comentário do `Gama_Val`: *"o órfão adotado herda a intensidade do alvo,
+e o MULT dele escala POR CIMA disso; o sinal fica o do alvo."*
+
+E é o único espelho coerente possível: sem fonte própria, a única intensidade que existe no
+MOD é a do alvo. Isso dá ao DIRECT órfão um uso concreto que vale dizer em voz alta — **um
+segundo destino com intensidade própria, acompanhando um analógico em tempo real**. Um `L2`
+que entrega `R2` cheio e, no mesmo gesto, `LY` a 50%, sem gastar um segundo botão nem um
+gatilho. Em x1.5 ele satura em 100 como todo o resto (§5.4).
+
+### 5.4 STATIC — o travamento
+
+**O STATIC trava um destino e o solta depois** — por um gesto novo, por um finalizador, ou
+pelo AUTO-FIM. O travamento é fiel ao BETA e funciona com ALFA, com GAMA e sem fonte
+nenhuma (**S1**, **S2**, **S4**).
+
+**S6 e S3 — o multiplicador, e a divergência.** O modelo diz: *"o multiplicador é o marcador
+de valor em que o STATIC trava"*, e *"trabalha muito fiel ao BETA em qualquer condição de
+fonte ou ausência de fonte"*. São **três caminhos diferentes no código**, e foram medidos
+nos dois tipos de destino:
+
+| FONTE | x0.1 | x0.5 | x1.0 | x1.5 | x1.9 |
+|---|---|---|---|---|---|
+| nenhuma (o GAMA é a fonte) | 10 | 50 | 100 | 100 | 100 |
+| **botão (`CROSS`)** | **100** | **100** | **100** | **100** | **100** |
+| gatilho (`L2` a 60) | 10 | 50 | 100 | 100 | 100 |
+| eixo (`LY` a 100) | 10 | 50 | 100 | 100 | 100 |
+
+(os números são iguais para destino de botão e destino de eixo — **quem decide é a categoria
+da fonte, não o destino**.)
+
+**Com fonte de botão o MULT não vale:** o `Estatc_Val` devolve 100 fixo. E a tela **concorda**
+— com fonte de botão a seção BETA inteira não é exibida (`index.html`, `cat!=='botao'`),
+então o campo não existe para ser configurado. Código e tela coerentes entre si; **a
+divergência é com o modelo**, e é por isso que S3 está marcado como divergência e não como
+erro.
+
+O raciocínio por trás da decisão está escrito no código e é bom: *"fonte de botão é remap
+puro, sem MULT/INV"* — um botão não traz intensidade para multiplicar. **Mas no STATIC o
+MULT não é um ganho: é um valor inventado pelo MOD.** Não há nada a multiplicar nem quando a
+fonte é um botão nem quando não há fonte — e no segundo caso o projeto decidiu, em 1.0.27,
+que o MULT vale. Uma fonte de botão informa **mais** que fonte nenhuma e tem **menos**
+controle. Está no §5.7 como item a decidir, com a nota de que mexer nisso é mexer na tela.
+
+**S7 — não se realiza.** *"Valores acima de 1.0 são úteis quando o STATIC é algum eixo."*
+Acima de x1.0 **satura em 100 nos quatro caminhos, inclusive no eixo**: x1.1 a x1.9 não se
+distinguem de x1.0 em lugar nenhum. E isto não é descoberta — o próprio código já o diz,
+no bloco do BETA sem ALFA: *"No STATIC e no TURBO a base é 100, então acima de x1.0 não
+muda nada; no DIRECT a base é o valor do botão do gatilho (L2 e R2 são analógicos), e ali
+x1.5 faz diferença."* **O x1.5 útil é o do DIRECT, não o do STATIC.** É a mesma saturação
+dos itens 3 e 4 do §3.8, aqui confirmada para a terceira saída.
+
+**O sinal, que é o que de fato serve a um destino de eixo.** Travar o `RY` para trás:
+
+| caminho | valor travado |
+|---|---|
+| sem fonte + SINAL NEG | **−100** |
+| fonte de **botão** + DIR NEG | **+100** |
+| fonte de eixo, `LY` empurrado para −100 | **−100** |
+
+Com fonte de botão o STATIC **só trava para um lado**: o `Estatc_Neg` é zerado na borda do
+travamento, e o DIR nem é oferecido na tela — ele só aparece com fonte de eixo, e como
+SINAL quando não há fonte. **Para travar um eixo para trás a fonte tem de ser um eixo** (que
+segue o lado atual, e com DIR ABS um MOD cobre os dois sentidos) **ou nenhuma**, com o SINAL
+NEGATIVO.
+
+**O AUTO-FIM.** A tabela inteira, cada linha medida contra o valor da tela:
+
+| idx | tabela | medido | erro |
+|---|---|---|---|
+| 0 | OFF | não cai | — |
+| 1 | 50 ms | 50 ms | +0 |
+| 2 | 100 ms | 100 ms | +0 |
+| 3 | 250 ms | 250 ms | +0 |
+| 4 | 500 ms | 500 ms | +0 |
+| 5 | 1000 ms | 1000 ms | +0 |
+| 6 | 1500 ms | 1500 ms | +0 |
+| 7 | 2000 ms | 2000 ms | +0 |
+| 8 | 2500 ms | 2500 ms | +0 |
+| 9 | 3000 ms | 3000 ms | +0 |
+| 10 | 3500 ms | 3500 ms | +0 |
+| 11 | 4000 ms | 4000 ms | +0 |
+
+Doze valores, erro zero em todos. O campo tem **16 posições e 12 usadas** — as 4 livres
+seguem anotadas como espaço disponível.
+
+### 5.5 TURBO — a sequência
+
+**O TURBO é quatro passos, cada um com seu tempo e seu destino, repetindo.** O Daniel chama
+de *"o mais dinâmico, completo e complexo de todos"* (**T1**) — não é afirmação verificável,
+mas os números a sustentam: é a única saída com quatro destinos independentes, quatro
+tempos, latência, ciclos e um MODO próprio de eixo com quatro valores.
+
+**O PASSO é a largura do pulso; o LAT é o silêncio entre pulsos (T6).**
+
+| passo | pulsos medidos (LAT 50) | silêncios |
+|---|---|---|
+| 30 ms | 30, 30, 30, 30 | 50, 50, 50 |
+| 50 ms | 50, 50, 50, 50 | 50, 50, 50 |
+| 70 ms | 70, 70, 70, 70 | 50, 50, 50 |
+| 100 ms | 100, 100, 100, 100 | 50, 50, 50 |
+| 150 ms | 150, 150, 150, 150 | 50, 50, 50 |
+| 250 ms | 250, 250, 250, 250 | 50, 50, 50 |
+| 500 ms | 500, 500, 500, 500 | 50, 50, 50 |
+| 1000 ms | 1000, 1000, 1000, 1000 | 50, 50, 50 |
+
+| LAT | pulsos (passo 100) | silêncios |
+|---|---|---|
+| 10 ms | 100, 100, 100 | 10, 10, 10 |
+| 50 ms | 100, 100, 100 | 50, 50, 50 |
+| 100 ms | 100, 100, 100 | 100, 100, 100 |
+| 150 ms | 100, 100, 100 | 150, 150, 150 |
+| 750 ms | 100, 100 | 750 |
+
+Erro zero nas duas tabelas. Oito valores de passo, e o LAT de 10 a 750 ms.
+
+**A sequência de quatro comandos (T5).** Quatro passos com tempos e destinos diferentes —
+30 ms no `SQUARE`, 100 no `L1`, 250 no `CIRCLE`, 1000 no `TRIANGLE`, LAT 50:
+
+```
+    0 ms  SQUARE    sobe        530 ms  TRIANGLE  sobe
+   30 ms  SQUARE    cai        1530 ms  TRIANGLE  cai
+   80 ms  L1        sobe       1580 ms  SQUARE    sobe   <- reinicia
+  180 ms  L1        cai        1610 ms  SQUARE    cai
+  230 ms  CIRCLE    sobe       1660 ms  L1        sobe
+  480 ms  CIRCLE    cai
+```
+
+Cada passo com o seu tempo, 50 ms de silêncio entre eles, e a sequência **reinicia** no
+primeiro passo. É um TURBO e é uma macro, no mesmo campo.
+
+**Os passos vazios (T7).** Quatro passos de 100 ms, LAT 0:
+
+| passos | o `SQUARE` |
+|---|---|
+| `SQUARE`, `SQUARE`, `SQUARE`, `SQUARE` | `0:100 400:0` |
+| `SQUARE`, —, —, `SQUARE` | `0:100 100:0 300:100 400:0` |
+| `SQUARE`, —, —, — | `0:100 100:0` |
+
+Dois achados numa medição: **com LAT 0, passos contíguos no mesmo destino se fundem num
+pulso só** (os quatro de 100 ms viram um de 400 — com LAT 50 eles não se fundem, como se vê
+na tabela do T2 acima), e **um passo vazio é silêncio programável** — 100 ms de pausa sem
+gastar destino. É exatamente a *"soma de tempos de passos vazios para ampliar a
+dinâmica de tempo"* do modelo, e é o que permite um ritmo que a tabela de passos sozinha não
+alcança.
+
+**O MULT é a altura do pulso:** x0.1 → 10, x0.5 → 50, x1.0 → 100. E acima de x1.0 satura,
+pela mesma razão do STATIC.
+
+**T2 — "com o GAMA de forma completa".** Onde o DIRECT aproveita **uma** das cinco, o TURBO
+aproveita as **cinco**. Quatro passos de 100 ms no `SQUARE`, LAT 50, sem limite de ciclos,
+cada gesto na cena que ele exige:
+
+| gatilho como fonte | o `SQUARE` |
+|---|---|
+| TOGGLE | `0:100 100:0 150:100 250:0 300:100 400:0 450:100 550:0 600:100 700:0` |
+| 2CLK | `100:100 200:0 250:100 350:0 400:100 500:0 550:100 650:0 700:100 800:0` |
+| HOLD APÓS | `50:100 150:0 200:100 300:0 350:100 450:0 500:100 600:0 650:100 750:0` |
+| HOLD ATÉ | `100:100 200:0 250:100 350:0 400:100 500:0 550:100 650:0 700:100` |
+| AFTER | `70:100 170:0 220:100 320:0 370:100 470:0 520:100 620:0 670:100` |
+
+Os cinco ligam o TURBO e ele pulsa sem parar, cada um a partir do **instante do seu gesto** —
+o TOGGLE na borda, o 2CLK no segundo clique, o HOLD APÓS com o botão ainda apertado, o HOLD
+ATÉ na soltura, o AFTER depois do tempo dele. O ritmo é o mesmo nos cinco.
+
+**E é aqui que a diferença estrutural entre as três saídas fica clara:** o DIRECT precisa da
+fonte **presente** para espelhar, e só o HOLD APÓS ainda está com o botão apertado. O TURBO
+e o STATIC precisam só do **instante** que os liga — e aí qualquer gesto serve. Não é que o
+GAMA seja melhor no TURBO; é que o DIRECT pede da fonte algo que quatro dos cinco gestos
+não têm para dar.
+
+**T3 — a divergência.** *"Totalmente fiel a todas as variáveis do BETA."* O MULT vale (é a
+altura do pulso, medida acima). O THR_IN e o THR_OUT também — ALFA de eixo no `LY`, passo
+100, LAT 50, janela de 20 a 60:
+
+| entrada | o `SQUARE` |
+|---|---|
+| `LY` a 10, abaixo da janela | nada |
+| `LY` a 40, **dentro** | `0:100 100:0 150:100 250:0 300:100` |
+| `LY` a 80, acima do teto | nada |
+
+A janela do BETA manda no TURBO como manda no DIRECT. **O que não vale é o DIR**: o sinal
+dos destinos de eixo vem do **MODO** do TURBO, que tem quatro valores próprios — ABS, POS,
+NEG e ABSF (`Trb_Valor_Eixo`).
+Não é omissão: é decisão escrita, e a tela avisa (*"SINAL NEG não vale no TURBO: o sentido
+dos eixos é o do MODO"*). O modelo diz "todas"; são todas menos uma, e a que falta foi
+substituída por algo mais expressivo — o ABSF faz o polo seguir o sinal **atual** da fonte,
+que nenhum DIR faria.
+
+### 5.6 Os auto-finalizadores — as três regras comuns
+
+Esta é a parte do modelo que o Daniel enunciou como válida para **todos** os
+auto-finalizadores, e é a que trouxe a correção da 1.0.14/1.0.36:
+
+> Ao finalizar, fazem que as fontes voltem para o estado de nova chamada e não outro
+> encerramento. Se dentro da janela de tempo de encerramento vier outra chamada de
+> ativação, o tempo se renova. Somente GAMA com finaliza ou ZETA EXCL que interrompe o
+> processo dentro da janela de tempo de encerramento.
+
+**São dois auto-finalizadores no D-Sig**, e só dois: o **AUTO-FIM** do STATIC e os
+**CICLOS** do TURBO. O DIRECT não tem (§5.2).
+
+**A2 — a renovação.** Era onde o modelo e o código discordavam. STATIC com AUTO-FIM de
+500 ms, ALFA no `CROSS`:
+
+| | antes (até 1.0.13/1.0.35) | agora |
+|---|---|---|
+| um toque só | cai aos 500 | cai aos 500 |
+| 2º toque aos 300 | cai aos 500 | **cai aos 800** |
+| 2º e 3º, aos 300 e 600 | cai aos 500 | **cai aos 1100** |
+
+E o mesmo STATIC **sem ALFA**, com TOGGLE no `CROSS`: um toque cai aos 500, o 2º aos 300
+leva para 800 — ele **renova em vez de desligar o MOD no meio da janela**, que é o que
+fazia antes. É literalmente **S8**: *"o auto encerramento do STATIC coloca a fonte ALFA ou
+GAMA praticamente só para ativar."*
+
+O relógio mora no `TrbSt_X` e só acumulava `get_rtime()`; não havia evento que o zerasse com
+a trava de pé. Com ALFA quem renova é a borda de entrada, no `Religa_Fonte`; sem ALFA é o
+`Delta_Se_Encerra`, que generalizou o `Disparo_Unico` da 1.0.21 — *"o DELTA se encerra
+sozinho, logo o gatilho só ativa"*. Custo: zero variável. Nenhum dos 140 MODs da biblioteca
+usa STATIC com AUTO-FIM: é correção de modelo, feita sabendo disso.
+
+**O TURBO já cumpria A2** desde a 1.0.21. 2 ciclos, sem ALFA, TOGGLE no `CROSS`:
+
+| | o `SQUARE` |
+|---|---|
+| um toque só | `0:100 100:0 150:100 250:0` |
+| 2º toque aos 120 | `0:100 100:0 120:100 220:0 270:100 370:0` |
+
+Reinicia a sequência do primeiro passo. **Foi daqui que a regra do STATIC saiu** — não de
+uma invenção nova, mas do finalizador que já estava certo.
+
+**T4 — os ciclos encerram com a fonte ainda acionada.** ALFA no `CROSS` segurado 600 ms,
+2 ciclos: `0:100 100:0 150:100 250:0`. Dois ciclos e para, **com o dedo ainda no botão**. É
+o que faz dos CICLOS um auto-finalizador de verdade e não um limite de repetição.
+
+**A1 — voltar ao estado de nova chamada.** É o que as medições de A2 provam de lado: depois
+que a janela vence, o toque seguinte recomeça limpo — o passo volta ao primeiro
+(`Set_TrbSt_X(num, 0)`) e o DELAY recomeça a contagem (`Delay_Zerar(num)`). O MOD não fica
+num estado de "já encerrei", fica num estado de "nunca fui chamado".
+
+**A3 — o que interrompe.** AUTO-FIM de 1000 ms, ALFA no `CROSS`, e a interrupção chega aos
+300:
+
+| | o `SQUARE` |
+|---|---|
+| nada | `0:100 1000:0` |
+| GAMA TOGGLE em **FINALIZA** | `0:100 300:0` |
+| **ZETA EXCL** no alvo que sobe | `0:100 300:0` |
+| **BLOK** | `0:100 300:0 320:100 1020:0` |
+
+As duas exceções do modelo conferem, e **o BLOK é o contraexemplo que confirma a regra**:
+ele cai aos 300, volta aos 320, e a janela de 1000 ms vence aos **1020** — os 20 ms que
+ficou suspenso. **Ele congela o relógio.** Não interrompe porque não deve: é a definição de
+BLOQ, contínuo e reversível, e cai da decisão da `v3zm` de o BLOK suspender em vez de
+desmontar. Ninguém projetou o congelamento explicitamente; ele é consequência, e está
+medido.
+
+### 5.7 Em aberto
+
+1. **O MULT do STATIC com fonte de botão.** O modelo do Daniel diz que o MULT é o valor em
+   que o STATIC trava; com fonte de botão ele trava sempre em 100, porque a tela não exibe
+   o BETA e o `Estatc_Val` devolve 100 fixo. Sem fonte nenhuma o MULT **vale** (1.0.27).
+   Corrigir é coerente e custa pouco no motor — uma linha no `Estatc_Val`, e com x1.0 nada
+   muda em MOD algum —, **mas exige um campo novo na tela** (o BETA só para o MULT, só
+   quando a fonte é botão e o DELTA é STATIC). **Impacto na biblioteca: 0 MOD em 140.** É
+   decisão de tela, e por isso está aqui e não num commit: está escrita inteira, com custo e
+   alternativas, como **item 5 do plano** no [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
+2. **Travar um eixo para trás com fonte de botão é impossível** e a tela não diz isso. O DIR
+   só aparece com fonte de eixo; com fonte de botão o `Estatc_Neg` é zerado na borda do
+   travamento. Quem quer um `LY` travado para a frente tem de usar uma fonte de eixo ou
+   nenhuma. Decorre do item 1 e se resolveria com ele.
+3. **Acima de x1.0 não existe no STATIC nem no TURBO**, e a tela oferece x1.1 a x1.9 nos
+   dois. São os itens 3 e 4 do §3.8 vistos da terceira saída — nove posições de uma lista
+   que não fazem nada em dois dos três DELTAs, sem aviso.
+4. **As 4 posições livres do AUTO-FIM** (12 de 16 usadas). Ficam anotadas; não há pedido
+   para elas.
+5. **O DIRECT com fonte GAMA entrega um comando útil em um dos cinco gestos.** Confere com
+   o modelo, mas a tela deixa configurar os outros quatro sem avisar que o destino vai
+   espelhar zero. É o mesmo gênero de silêncio dos itens anteriores: configurável, válido,
+   inerte.

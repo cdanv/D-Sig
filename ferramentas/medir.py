@@ -563,21 +563,69 @@ def b_delta(T):
     print('     botao do gatilho em tempo real (a "predisposicao" da v3t). Funciona, mas e')
     print('     um remapeamento que se inverte a cada aperto — e nao o que se quer de um')
     print('     gatilho. A funcao maior do GAMA aqui e ser CHAVE do ALFA (ver a bateria gama).')
+    print('\n     O DELAY vale para o DIRECT com ALFA — "aceitavel ao DELAY". ALFA no CROSS')
+    print('     segurado 1500 ms, DIRECT no SQUARE:')
+    for d, rot in ((0, 'sem DELAY'), (1, '300 ms'), (2, '700 ms'), (3, '1200 ms')):
+        c = cs1(tipo=0, fonte=if_('CROSS'), delay=d)
+        ev, _, _ = roda(cena_de(c, toque(CR, 1500, 300), watch=[SQ]))
+        print('       %-10s %s' % (rot, tr(ev, SQ)))
+    print('     Sobe depois do DELAY e desce com a fonte — o DELAY atrasa a subida, nao')
+    print('     estende a descida. A janela util encurta pelo tempo do DELAY, e os 10 ms')
+    print('     que faltam em cada um sao o quadro de armar, que a tabela nao conta.')
+    print('\n     E o AUTO-FIM nao tem efeito nenhum no DIRECT — "nem precisa dizer que nao')
+    print('     precisa de autofinalizador". AUTO-FIM 100 ms com a fonte segurada 600 ms:')
+    for af, rot in ((0, 'AUTO-FIM OFF'), (2, 'AUTO-FIM 100 ms')):
+        c = cs1(tipo=0, fonte=if_('CROSS'), autofim=af)
+        ev, _, _ = roda(cena_de(c, toque(CR, 600, 300), watch=[SQ]))
+        print('       %-16s %s' % (rot, tr(ev, SQ)))
+    print('     E nao e que o motor ignore: o campo NUNCA CHEGA AO MOTOR. O spvars() do app')
+    print('     empacota lat no TURBO, autofim no STATIC e ZERO no DIRECT (index.html, o')
+    print('     campo compartilhado dos bits 18-21). A tela tambem nao o oferece. Os tres')
+    print('     concordam — o DIRECT nao tem auto-finalizador porque nao ha onde guarda-lo.')
 
     # ---------------------------------------------------------------- STATIC
-    print('\n   STATIC — o travamento. O MULT e O VALOR EM QUE TRAVA, nao um ganho:')
-    print('     %-8s %-16s %s' % ('MULT', 'destino BOTAO', 'destino EIXO'))
-    for mult, rot in ((0, 'x0.1'), (4, 'x0.5'), (9, 'x1.0'), (14, 'x1.5'), (18, 'x1.9')):
-        c = cs1(tipo=1, gTog=ib('CROSS'), mult=mult, dst=[id_('SQUARE'), 0, 0, 0])
-        ev, _, _ = roda(cena_de(c, toque(CR, 20, 200), watch=[SQ]))
-        v1 = [v for t, b, v in ev if b == SQ and v != 0]
-        c = cs1(tipo=1, gTog=ib('CROSS'), mult=mult, dst=[id_('RY'), 0, 0, 0])
-        ev, _, _ = roda(cena_de(c, toque(CR, 20, 200), watch=[RY]))
-        v2 = [v for t, b, v in ev if b == RY and v != 0]
-        print('     %-8s %-16s %s' % (rot, v1[0] if v1 else 'nao sobe', v2[0] if v2 else 'nao sobe'))
-    print('     Abaixo de x1.0 o valor e util em qualquer destino. ACIMA DE x1.0 SATURA EM')
-    print('     100, inclusive no eixo — entao x1.5 e x1.9 nao se distinguem de x1.0. E a')
-    print('     mesma saturacao de 3.5/3.8, aqui confirmada para o STATIC.')
+    print('\n   STATIC — o travamento. O MULT e O VALOR EM QUE TRAVA, nao um ganho — mas')
+    print('   QUEM DECIDE SE O MULT VALE E A CATEGORIA DA FONTE, nao o destino. Tres')
+    print('   caminhos diferentes no codigo, medidos nos dois tipos de destino:')
+    L2 = g('L2')
+    def trava(src, mult, dsti):
+        kw = dict(tipo=1, mult=mult, dst=[dsti, 0, 0, 0])
+        if src == 'nenhuma': kw['gTog'] = ib('CROSS'); o = toque(CR, 20, 300)
+        elif src == 'botao':  kw['fonte'] = if_('CROSS'); o = ['I %d 100' % CR, 'S 300']
+        elif src == 'gatilho': kw['fonte'] = if_('L2');  o = ['I %d 60' % L2, 'S 300']
+        else:                  kw['fonte'] = if_('LY');  o = ['I %d 100' % LY, 'S 300']
+        w = [dsti == id_('RY') and RY or SQ]
+        ev, _, _ = roda(cena_de(cs1(**kw), o, watch=w))
+        v = [vv for t, b, vv in ev if b == w[0] and vv != 0]
+        return v[-1] if v else 0
+    print('     %-22s %s' % ('FONTE', '  '.join('%-7s' % r for r in
+          ('x0.1', 'x0.5', 'x1.0', 'x1.5', 'x1.9'))))
+    for src, rot in (('nenhuma', 'nenhuma (GAMA e fonte)'), ('botao', 'botao (CROSS)'),
+                     ('gatilho', 'gatilho (L2 a 60)'), ('eixo', 'eixo (LY a 100)')):
+        for dsti, dr in ((id_('SQUARE'), 'dst BOTAO'), (id_('RY'), 'dst EIXO')):
+            print('     %-22s %s   <- %s' % (rot if dr == 'dst BOTAO' else '',
+                  '  '.join('%-7s' % trava(src, m, dsti) for m in (0, 4, 9, 14, 18)), dr))
+    print('     O MULT e o valor em que trava — EXCETO com fonte de BOTAO, onde o')
+    print('     Estatc_Val devolve 100 fixo. E a tela CONCORDA: com fonte de botao a secao')
+    print('     BETA inteira nao e exibida, entao o campo nem existe para ser configurado.')
+    print('     Codigo e tela coerentes entre si; a divergencia e com o modelo. Em todos os')
+    print('     caminhos ACIMA DE x1.0 SATURA EM 100, inclusive no eixo: x1.1 a x1.9 nao')
+    print('     se distinguem de x1.0 em lugar nenhum. E a saturacao de 3.5/3.8 outra vez.')
+    print('\n     E o SINAL, que e o que de fato serve ao destino de EIXO. Travar um eixo')
+    print('     PARA TRAS (-100) com destino RY, por caminho:')
+    for src, rot, kw, o in (
+            ('nenhuma', 'nenhuma + DIR NEG', dict(gTog=ib('CROSS'), dir=0), toque(CR, 20, 300)),
+            ('botao',   'botao  + DIR NEG', dict(fonte=if_('CROSS'), dir=0), ['I %d 100' % CR, 'S 300']),
+            ('eixo',    'eixo LY empurrado p/ -100', dict(fonte=if_('LY'), dir=1),
+             ['I %d -100' % LY, 'S 300'])):
+        ev, _, _ = roda(cena_de(cs1(tipo=1, dst=[id_('RY'), 0, 0, 0], **kw), o, watch=[RY]))
+        v = [vv for t, b, vv in ev if b == RY and vv != 0]
+        print('       %-26s %s' % (rot, v[-1] if v else 'fica em 0'))
+    print('     Com fonte de BOTAO o STATIC so trava PARA UM LADO: o Estatc_Neg e zerado na')
+    print('     borda do travamento, e o DIR nem e oferecido na tela (so aparece com fonte')
+    print('     de EIXO, e como SINAL sem fonte). Para travar um eixo para tras a fonte tem')
+    print('     de ser um eixo (que segue o lado atual, e com DIR ABS um MOD cobre os dois)')
+    print('     ou nenhuma, com o SINAL NEGATIVO.')
     print('\n     O AUTO-FIM solta a trava. A tabela inteira:')
     print('     %-6s %-10s %-10s %s' % ('idx', 'tabela', 'duracao', 'erro'))
     for idx in range(len(T['TAFIM'])):
@@ -589,6 +637,35 @@ def b_delta(T):
               '%+d ms' % (q - s - T['TAFIM'][idx]) if q is not None else '(OFF e OFF)'))
 
     # ---------------------------------------------------------------- TURBO
+    print('\n   O TURBO e o BETA (T3). O MULT ja esta medido acima como a altura do pulso.')
+    print('   O THR_IN e o THR_OUT, com ALFA de EIXO no LY, passo 100, LAT 50, THR 20 a 60:')
+    for v, rot in ((10, 'LY a 10  (abaixo)'), (40, 'LY a 40  (na janela)'),
+                   (80, 'LY a 80  (acima do teto)')):
+        c = cs1(tipo=2, fonte=if_('LY'), tin=4, tout=12, lat=5, tmp=[3] * 4, ciclos=0)
+        ev, _, _ = roda(cena_de(c, ['I %d %d' % (LY, v), 'S 400'], watch=[SQ]))
+        print('     %-22s %s' % (rot, tr(ev, SQ)))
+    print('     A janela do BETA manda no TURBO como manda no DIRECT: fora dela a sequencia')
+    print('     nao roda. Entao do BETA valem o MULT, o THR_IN e o THR_OUT; o que NAO vale e')
+    print('     o DIR — o sinal dos eixos vem do MODO do TURBO (ABS/POS/NEG/ABSF), decisao')
+    print('     escrita no Trb_Valor_Eixo e avisada na tela.')
+    print('\n   T2 — "interage com ALFA e GAMA, com o GAMA de forma COMPLETA". Onde o DIRECT')
+    print('   so aproveita o HOLD APOS (uma das cinco), o TURBO com cada um dos cinco como')
+    print('   FONTE, sem ALFA: quatro passos de 100 ms no SQUARE, LAT 50, sem limite de')
+    print('   ciclos. Cada gesto na cena que ele exige — o 2CLK leva dois toques:')
+    for nome, kw, o in (
+            ('TOGGLE',    dict(gTog=ib('CROSS')),                        toque(CR, 20, 700)),
+            ('2CLK',      dict(g2clk=ib('CROSS')),                       toque(CR, 20, 80) + toque(CR, 20, 700)),
+            ('HOLD APOS', dict(gHold=ib('CROSS'), gHoldT=0, gHoldM=0),   toque(CR, 700, 200)),
+            ('HOLD ATE',  dict(gHold=ib('CROSS'), gHoldT=26, gHoldM=1),  toque(CR, 100, 700)),
+            ('AFTER',     dict(gAfter=ib('CROSS'), gAfterT=0),           toque(CR, 20, 700))):
+        c = cs1(tipo=2, lat=5, tmp=[3] * 4, ciclos=0, dst=[id_('SQUARE')] * 4, **kw)
+        ev, _, _ = roda(cena_de(c, o, watch=[SQ]))
+        print('     %-10s %s' % (nome, tr(ev, SQ)))
+    print('     Os CINCO ligam o TURBO e ele pulsa sem parar — contra UMA das cinco no')
+    print('     DIRECT. E a diferenca estrutural entre as saidas: o DIRECT precisa da fonte')
+    print('     PRESENTE para espelhar, e so o HOLD APOS ainda esta com o botao apertado; o')
+    print('     TURBO e o STATIC precisam so do INSTANTE que os liga, e qualquer gesto')
+    print('     serve. Por isso "de forma completa".')
     print('\n   TURBO — o PASSO e a largura do pulso; a LAT e o silencio entre pulsos')
     print('     %-8s %-26s %s' % ('passo', 'pulsos medidos (LAT 50)', 'silencios'))
     for idx in range(len(T['TPASSO'])):
@@ -610,7 +687,7 @@ def b_delta(T):
         print('     %-8s %-26s %s' % ('%d ms' % T['TLAT'][idx], dur, gap))
     print('\n   TURBO de quatro passos, cada um com seu tempo e seu destino:')
     c = cs1(tipo=2, gTog=ib('CROSS'), lat=5, tmp=[0, 3, 5, 7],
-            dst=[id_('SQUARE'), id_('L1'), id_('CROSS'), id_('TRIANGLE')])
+            dst=[id_('SQUARE'), id_('L1'), id_('CIRCLE'), id_('TRIANGLE')])
     ev, _, _ = roda(cena_de(c, toque(CR, 20) + ['S 1700'], watch=[SQ, L1, CI, TR]))
     nm = {SQ: 'SQUARE', L1: 'L1', CI: 'CIRCLE', TR: 'TRIANGLE'}
     for t, b, v in ev:
@@ -681,6 +758,36 @@ def b_delta(T):
     print('       O FINALIZA interrompe. O BLOK NAO interrompe: ele suspende e CONGELA o')
     print('       relogio — cai aos 300, volta aos 320, e a janela de 1000 vence aos 1020,')
     print('       os 20 ms que ficou suspenso. E a definicao de BLOQ: continuo e reversivel.')
+
+    print('\n     (f) e o ZETA EXCL, a outra metade da regra — "somente GAMA com finaliza ou')
+    print('     ZETA EXCL que interrompe o processo dentro da janela". MOD_01 STATIC')
+    print('     AUTO-FIM 1000 ms, ALFA no CROSS, com EXCL apontando para o MOD_02;')
+    print('     o MOD_02 e um STATIC com ALFA no CIRCLE, e sobe aos 300:')
+    t = trincas({'a': dict(STATIC, fonte=if_('CROSS'), autofim=5),
+                 'b': {'d1': 1, 'tipo': 1, 'fonte': if_('CIRCLE'), 'dst': [id_('L1'), 0, 0, 0]}})
+    for z, rot in (((), 'sem EXCL'), (((1, 2, 0, 0),), 'com EXCL no MOD_02')):
+        ev, _, _ = roda(cena([t['a']['sp'], t['b']['sp']],
+                             toque(CR, 20, 280) + toque(CI, 20, 1200), watch=[SQ], zeta=z))
+        print('       %-20s %s' % (rot, tr(ev, SQ)))
+    print('     O EXCL interrompe na BORDA de subida do alvo, como o FINALIZA. Com isso as')
+    print('     tres excecoes da regra estao medidas: FINALIZA corta, EXCL corta, BLOK nao')
+    print('     corta (congela). Nada mais interrompe a janela.')
+    print('\n     (g) o ORFAO que o Daniel deixou em aberto: um DIRECT sem ALFA e sem GAMA,')
+    print('     adotado pelo ZETA ASSOC. O que ele espelha, se nao tem fonte nenhuma?')
+    print('     MOD_01: ALFA no L2 (analogico) -> SQUARE, DIRECT. MOD_02: orfao, DIRECT ->')
+    print('     L1, com ASSOC no MOD_01. O L2 vai a 60 e depois a 100:')
+    L2g = g('L2')
+    for mult, rot in ((9, 'MULT x1.0'), (4, 'MULT x0.5'), (14, 'MULT x1.5')):
+        t = trincas({'a': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'dst': [id_('SQUARE'), 0, 0, 0]},
+                     'b': {'d1': 1, 'tipo': 0, 'mult': mult, 'dst': [id_('L1'), 0, 0, 0]}})
+        ev, _, _ = roda(cena([t['a']['sp'], t['b']['sp']],
+                             ['I %d 60' % L2g, 'S 200', 'I %d 100' % L2g, 'S 200',
+                              'I %d 0' % L2g, 'S 200'], watch=[SQ, L1],
+                             zeta=[(2, 0, 1, 0)]))
+        print('       %-12s alvo %-26s orfao %s' % (rot, tr(ev, SQ), tr(ev, L1)))
+    print('     O orfao HERDA A INTENSIDADE DO ALVO e o MULT dele escala por cima — e o que')
+    print('     a decisao da 1.0.27 escreveu, e e o unico espelho coerente possivel: sem')
+    print('     fonte propria, a unica intensidade que existe no MOD e a do alvo.')
 
 def b_alfa(T):
     print('A FONTE DO SINAL. Quem e a fonte, quem chega ao jogo, e o que o DELAY conta.')
