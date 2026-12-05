@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.33";
+const string DS_VERSAO    = "D-Sig 1.0.34";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -1886,6 +1886,15 @@ function Set_Dc(num, v) {
         }
     }
 }
+function Resp_Off_Desligar(num) {
+    Resp_Off_X = Resp_Off_X | (1 << (num - 1));
+    Resp_Off_Y = Resp_Off_Y | (1 << (num - 1));
+    Resp_Off_F2 = Resp_Off_F2 | (1 << (num - 1));
+    Resp_Off_Fonte = Resp_Off_Fonte | (1 << (num - 1));
+    Set_Estatc_Travado(num, 0);
+    Delay_Zerar(num);
+    Set_TrbSt_X(num, 0);
+}
 function Aplicar_RespOff_Inst(num) {
     if(Inst_Esta_Ativa(num)) {
         Resp_Off_X = Resp_Off_X & (~(1 << (num - 1)));
@@ -1894,13 +1903,7 @@ function Aplicar_RespOff_Inst(num) {
         Resp_Off_Fonte = Resp_Off_Fonte & (~(1 << (num - 1)));
         Excl_Veto  = Excl_Veto  & (~(1 << (num - 1)));
     } else {
-        Resp_Off_X = Resp_Off_X | (1 << (num - 1));
-        Resp_Off_Y = Resp_Off_Y | (1 << (num - 1));
-        Resp_Off_F2 = Resp_Off_F2 | (1 << (num - 1));
-        Resp_Off_Fonte = Resp_Off_Fonte | (1 << (num - 1));
-        Set_Estatc_Travado(num, 0);
-        Delay_Zerar(num);
-        Set_TrbSt_X(num, 0);
+        Resp_Off_Desligar(num);
     }
 }
 function Disparo_Unico(num) {
@@ -2056,7 +2059,7 @@ function Gatilho_HPHOLD_v3(num) {
                     Toggle_Inst(num);
                 } else {
                     Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                    Aplicar_RespOff_Inst(num);
+                    Resp_Off_Desligar(num);
                 }
             }
         }
@@ -2070,7 +2073,7 @@ function Gatilho_HPHOLD_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);
             }
             Hp_Travado = Hp_Travado | (1 << (num - 1));
         }
@@ -2095,7 +2098,7 @@ function Gatilho_DUPLO_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);
             }
             Work_D = 0;
         } else {
@@ -2115,7 +2118,7 @@ function BTN_FN_Finaliza_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);
             }
             Fz_Travado = Fz_Travado | (1 << (num - 1));
         }
@@ -2147,7 +2150,7 @@ function BTN_FN_FinalAfter_v3(num) {
                 if(Work_D <= 0) {
                     if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
                     else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                    if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+                    if(!Gatilho_Alterna_G(num, 3)) Resp_Off_Desligar(num);
                     Work_D = 0;
                 }
             }

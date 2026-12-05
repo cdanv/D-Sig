@@ -107,7 +107,27 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.33.** **Um GAMA em `L2` ou `R2` passou a obedecer ao THR_IN e ao THR_OUT.**
+**Versão 1.0.34.** **Um GAMA marcado FINALIZA voltou a finalizar.**
+
+Num MOD que tem ALFA, marcar um gatilho como **FINALIZA** não fazia absolutamente nada.
+Os quatro — 2CLK, TOGGLE, HOLD e AFTER — ficavam inertes: o botão era lido, o gesto era
+reconhecido, e a resposta continuava de pé como se nada tivesse acontecido. Medido antes de
+mexer, com o ALFA no `CIRCLE` e o gatilho no `TRIANGLE`:
+
+| gatilho | em ALTERNA | marcado FINALIZA |
+|---|---|---|
+| 2CLK | corta em 130 ms | **não corta** |
+| TOGGLE | corta em 100 ms | **não corta** |
+| HOLD | corta em 150 ms | **não corta** |
+| AFTER | corta em 170 ms | **não corta** |
+
+Na biblioteca do Daniel era **1 MOD em 140**: o *Mad Max* MOD 08, "Ajuste vertical da
+mira" — `LY` PASSIVO com TOGGLE no `L1` em FINALIZA, que nunca finalizou. Agora corta, e
+quem devolve a resposta é a próxima entrada do ALFA, como sempre foi a regra.
+
+Quem não usa FINALIZA não vê diferença nenhuma: nada mais mudou de comportamento.
+
+### 1.0.33 — um GAMA em `L2` ou `R2` passou a obedecer ao THR_IN e ao THR_OUT
 
 Antes, um MOD sem ALFA com o GAMA num gatilho analógico ligava com **qualquer** toque. Um
 `THR_IN` escrito no MOD ficava gravado e ignorado: o gatilho usa `event_press`, que é
@@ -229,7 +249,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **28 verificações** que executam o script num
+Cada publicação passa por um portão de **29 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

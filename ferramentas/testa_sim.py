@@ -640,6 +640,10 @@ try:
                 _dmod(13, tipo=0, gTog=2, mult=4, dir=0, dst=[13, 16, 0, 0])   # DIRECT x0.5 NEG -> RX, DOWN
                 _dmod(14, tipo=2, gTog=2, mult=2, ciclos=1, lat=0,             # TURBO x0.3, 1 ciclo -> LEFT
                       tmp=[4, 3, 3, 3], dst=[17, 0, 0, 0])
+                # item 12 (o FINALIZA com ALFA), MOD proprio para nao perturbar os outros:
+                # ele LE o L3 e o TRIANGLE fisicos e ESCREVE o CROSS (out6), que nenhuma
+                # outra verificacao olha.
+                _dmod(15, fonte=9, tipo=0, gTog=10, finTog=1, dst=[7, 0, 0, 0])
                 _dc = os.path.join(tmp, 'direct.json')
                 json.dump(_dj, open(_dc, 'w', encoding='utf-8'))
                 _dg = os.path.join(tmp, 'direct.gpc')
@@ -787,6 +791,29 @@ try:
                     passo('o BETA sem ALFA da a intensidade e o sinal da resposta',
                           not _difb, '; '.join(_difb) if _difb else
                           'STATIC LY -50, DIRECT RX -40 ate soltar, TURBO a 30')
+
+                    # --- 12. o FINALIZA COM ALFA FINALIZA (1.0.12/1.0.34) -----
+                    # O Aplicar_RespOff_Inst nunca foi um "desliga": ele SINCRONIZA a
+                    # supressao com a resposta do Inst_Esta_Ativa. Nos cinco pontos em que
+                    # um gatilho em FINALIZA desliga a instancia, isso se fechava num
+                    # circulo: o Tem_Gatilho_Estado DESCONTA os marcados FINALIZA (v7b, e
+                    # com razao — um FINALIZA nao liga nada), e havendo ALFA uma instancia
+                    # sem gatilho de estado e SEMPRE ATIVA; entao o Inst_Esta_Ativa dizia
+                    # "ativa" no mesmo quadro e a limpeza desfazia o desligamento uma linha
+                    # depois. Com ALFA, marcar FINALIZA deixava os quatro gatilhos inertes.
+                    # O MOD_16: ALFA no L3 (DIRECT -> CROSS), TOGGLE no TRIANGLE em
+                    # FINALIZA. L3 500-900, TRIANGLE 600-620, L3 de novo em 1000.
+                    #   certo        : sobe 500, CAI ~600-620, e o ALFA religa em 1000
+                    #   1.0.11 e antes: sobe 500 e SO cai aos 900, quando o L3 sai
+                    _tf = _du('500 2 100\n600 9 100\n620 9 0\n900 2 0\n'
+                              '1000 2 100\n1100 2 0\nEND 1500\n', [6])['6']
+                    _tf = [x for x in _tf if not (x[0] == 0 and x[1] == 0)]
+                    _okf = (len(_tf) == 4 and _tf[0] == (500, 100)
+                            and 600 <= _tf[1][0] <= 630 and _tf[1][1] == 0
+                            and _tf[2] == (1000, 100) and _tf[3] == (1100, 0))
+                    passo('um GAMA marcado FINALIZA finaliza, mesmo havendo ALFA',
+                          _okf, ' '.join('%d:%d' % x for x in _tf) if not _okf else
+                          'TOGGLE FIN corta aos %d ms; o ALFA religa aos 1000' % _tf[1][0])
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

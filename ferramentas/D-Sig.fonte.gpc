@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.33";
+const string DS_VERSAO    = "D-Sig 1.0.34";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -3243,6 +3243,45 @@ function Set_Dc(num, v) {
 // Alterna o estado lig/desl da instância (bit num-1 de Inst_Ativa)
 // Sincroniza o veto por eixo ao estado da instância (ação de nível de instância afeta os dois eixos):
 // instância ativa → libera ambos; instância desativada → suprime ambos.
+// 1.0.34 O FINALIZA COM ALFA NAO FINALIZAVA NADA.
+// O Aplicar_RespOff_Inst nunca foi um "desliga": ele SINCRONIZA a supressao com a
+// resposta do Inst_Esta_Ativa. Nos cinco pontos em que um gatilho em modo FINALIZA
+// desliga a instancia, isso abria um buraco fechado:
+//   o Tem_Gatilho_Estado DESCONTA os gatilhos marcados FINALIZA (v7b, e com razao: um
+//   FINALIZA nao liga nada, logo nao gata a instancia). Havendo ALFA, uma instancia sem
+//   gatilho de estado e SEMPRE ATIVA. Entao o Inst_Esta_Ativa respondia 1 no mesmo quadro,
+//   e o Aplicar_RespOff_Inst tomava o ramo de LIMPAR a supressao — desfazendo, uma linha
+//   depois, o desligamento que o gatilho acabara de fazer.
+// Medido no banco antes da correcao, com ALFA no CIRCLE e o gatilho no TRIANGLE:
+//   2CLK, TOGGLE, HOLD e AFTER em ALTERNA  -> cortam (130/100/150/170 ms)
+//   os mesmos quatro marcados FINALIZA     -> NAO CORTAM, nenhum dos quatro
+// Ou seja: com ALFA, marcar FINALIZA deixava o gatilho inteiramente inerte. Na biblioteca
+// do Daniel e 1 MOD em 140 — Mad Max MOD 08, "Ajuste vertical da mira", LY PASSIVO com
+// TOGGLE no L1 em FINALIZA, que simplesmente nunca finalizou.
+// Correcao espelhada da linha RAM 1.0.12, medida la e conferida aqui.
+// A correcao nao mexe na sincronizacao: parte a funcao em suas duas metades e faz os cinco
+// pontos do FINALIZA chamarem a metade "desligar" DIRETO, que e o que eles sempre quiseram
+// dizer. O sexto ponto com o mesmo par de linhas (o autoencerramento do gatilho sem ALFA)
+// fica como esta de proposito: ali nao ha ALFA, a instancia nao e "sempre ativa" e a
+// sincronizacao ja acerta. Nenhum ponto de chamada muda, e nao custa uma variavel.
+// Com isto, com ALFA os dois modos passam a fazer a mesma coisa — exatamente o que o
+// comentario do Gatilho_Alterna_G ja prometia: "com ALFA -> so desliga (o ALFA religa)".
+function Resp_Off_Desligar(num) {
+    Resp_Off_X = Resp_Off_X | (1 << (num - 1));
+    Resp_Off_Y = Resp_Off_Y | (1 << (num - 1));
+    Resp_Off_F2 = Resp_Off_F2 | (1 << (num - 1));
+    Resp_Off_Fonte = Resp_Off_Fonte | (1 << (num - 1));  // v3: fonte única
+    // Bug 6: instância desligada limpa a trava do ESTATC-como-chave. É por aqui que o
+    // destino travado é liberado por FINALIZA/FINAL_AFTER/HOLD/2CLK e pelos MODs —
+    // todos passam por aqui ao desligar a instância.
+    Set_Estatc_Travado(num, 0);
+    Delay_Zerar(num);   // v5: proxima subida recomeca a contagem limpa
+    // v3t: rearma a máquina do TURBO no desligamento. Com fonte "---" a zona é sempre 1
+    // (não existe fonte pra sair da zona), então os CICLOS terminavam e NUNCA rearmavam
+    // — o turbo rodava uma vez só e travava. Agora o próprio ciclo lig/desl do gatilho
+    // faz o papel que a saída da zona fazia quando há fonte.
+    Set_TrbSt_X(num, 0);
+}
 function Aplicar_RespOff_Inst(num) {
     if(Inst_Esta_Ativa(num)) {
         Resp_Off_X = Resp_Off_X & (~(1 << (num - 1)));
@@ -3251,20 +3290,7 @@ function Aplicar_RespOff_Inst(num) {
         Resp_Off_Fonte = Resp_Off_Fonte & (~(1 << (num - 1)));  // v3: fonte única
         Excl_Veto  = Excl_Veto  & (~(1 << (num - 1)));   // MOD_EXCL: reativação pelas condições internas
     } else {
-        Resp_Off_X = Resp_Off_X | (1 << (num - 1));
-        Resp_Off_Y = Resp_Off_Y | (1 << (num - 1));
-        Resp_Off_F2 = Resp_Off_F2 | (1 << (num - 1));
-        Resp_Off_Fonte = Resp_Off_Fonte | (1 << (num - 1));  // v3: fonte única
-        // Bug 6: instância desligada limpa a trava do ESTATC-como-chave. É por aqui que o
-        // destino travado é liberado por FINALIZA/FINAL_AFTER/HOLD/2CLK e pelos MODs —
-        // todos passam por Aplicar_RespOff_Inst ao desligar a instância.
-        Set_Estatc_Travado(num, 0);
-        Delay_Zerar(num);   // v5: proxima subida recomeca a contagem limpa
-        // v3t: rearma a máquina do TURBO no desligamento. Com fonte "---" a zona é sempre 1
-        // (não existe fonte pra sair da zona), então os CICLOS terminavam e NUNCA rearmavam
-        // — o turbo rodava uma vez só e travava. Agora o próprio ciclo lig/desl do gatilho
-        // faz o papel que a saída da zona fazia quando há fonte.
-        Set_TrbSt_X(num, 0);
+        Resp_Off_Desligar(num);
     }
 }
 // 1.0.21 — O DISPARO UNICO. Um MOD sem ALFA, com TURBO de CICLOS contados e gatilho que
@@ -3474,7 +3500,7 @@ function Gatilho_HPHOLD_v3(num) {
                     Toggle_Inst(num);
                 } else {
                     Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                    Aplicar_RespOff_Inst(num);
+                    Resp_Off_Desligar(num);   // 1.0.34: desliga, nao sincroniza
                 }
             }
         }
@@ -3489,7 +3515,7 @@ function Gatilho_HPHOLD_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);   // 1.0.34: desliga, nao sincroniza
             }
             Hp_Travado = Hp_Travado | (1 << (num - 1));
         }
@@ -3514,7 +3540,7 @@ function Gatilho_DUPLO_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);   // 1.0.34: desliga, nao sincroniza
             }
             Work_D = 0;
         } else {
@@ -3534,7 +3560,7 @@ function BTN_FN_Finaliza_v3(num) {
                 Toggle_Inst(num);
             } else {
                 Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                Aplicar_RespOff_Inst(num);
+                Resp_Off_Desligar(num);   // 1.0.34: desliga, nao sincroniza
             }
             Fz_Travado = Fz_Travado | (1 << (num - 1));
         }
@@ -3582,7 +3608,7 @@ function BTN_FN_FinalAfter_v3(num) {
                 if(Work_D <= 0) {
                     if(Gatilho_Alterna_G(num, 3)) Toggle_Inst(num);
                     else Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
-                    if(!Gatilho_Alterna_G(num, 3)) Aplicar_RespOff_Inst(num);
+                    if(!Gatilho_Alterna_G(num, 3)) Resp_Off_Desligar(num);   // 1.0.34
                     Work_D = 0;
                 }
             }

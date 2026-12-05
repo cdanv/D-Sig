@@ -182,6 +182,11 @@ STATIC = {'d1': 1, 'tipo': 1, 'dst': [id_('SQUARE'), 0, 0, 0]}
 TOG    = {'gTog': ib('CIRCLE')}
 def sp1(**kw):
     e = dict(STATIC); e.update(kw); return trincas({'x': e})['x']['sp']
+def cs1(**kw):
+    """Como sp1, mas devolve o CASO inteiro — com o fin/blok que o Zeta_Fin/Zeta_Blk
+    semeiam fora das tres SPVARs. Quem mede FINALIZA, VE ou BLOK precisa deste, nao do
+    sp1: com o fin em zero o banco mede ALTERNA onde a tela diz FINALIZA."""
+    e = dict(STATIC); e.update(kw); return trincas({'x': e})['x']
 
 # ---------------------------------------------------------------- as baterias
 def b_dominio(T):
@@ -332,6 +337,130 @@ def b_gama(T):
         s = subiu(ev, SQ)
         print('     %-8d %-10s %-10s %s' % (idx, '%d ms' % T['TAFTER'][idx],
               '%d ms' % (s - 20), '%+d ms' % (s - 20 - T['TAFTER'][idx])))
+    # ------------------------------------------------------------------ 1.0.11+
+    # O que vem daqui para baixo e para a secao 4 do MANUAL. Os cinco gestos acima
+    # medem QUANDO cada gatilho dispara; estes medem O QUE ele faz com o MOD.
+    def traco(ev, b, nome):
+        for t, bb, v in ev:
+            if bb != b: continue
+            if t == 0 and v == 0: continue
+            print('       %5d ms  %s = %d' % (t, nome, v))
+
+    print('\n   ALTERNA x FINALIZA — a opcao da tela so tem efeito SEM ALFA')
+    print('     COM ALFA no CIRCLE (DIRECT, SQUARE espelha o CIRCLE) e o gatilho no')
+    print('     TRIANGLE. Aperta o CIRCLE, dispara o gesto, e ve se a resposta cai:')
+    ALFA_D = {'tipo': 0, 'fonte': if_('CIRCLE')}
+    GES = [('2CLK',   'g2clk',  'fin2clk',  {},
+            ['I %d 100' % TR, 'S 10', 'I %d 0' % TR, 'S 20',
+             'I %d 100' % TR, 'S 10', 'I %d 0' % TR, 'S 200']),
+           ('TOGGLE', 'gTog',   'finTog',   {},
+            ['I %d 100' % TR, 'S 20', 'I %d 0' % TR, 'S 200']),
+           ('HOLD',   'gHold',  'finHold',  {'gHoldT': 0, 'gHoldM': 0},
+            ['I %d 100' % TR, 'S 120', 'I %d 0' % TR, 'S 200']),
+           ('AFTER',  'gAfter', 'finAfter', {'gAfterT': 0},
+            ['I %d 100' % TR, 'S 20', 'I %d 0' % TR, 'S 400'])]
+    print('     %-10s %-22s %s' % ('gesto', 'ALTERNA (nao marcado)', 'FINALIZA (marcado)'))
+    for nome, kg, kf, kx, gesto in GES:
+        lin = []
+        for fin in (0, 1):
+            kw = dict(ALFA_D); kw.update(kx); kw[kg] = ib('TRIANGLE'); kw[kf] = fin
+            c = cs1(**kw)
+            ev, _, _ = roda(cena_de(c, ['I %d 100' % CI, 'S 100'] + gesto +
+                                       ['I %d 0' % CI, 'S 50'], watch=[SQ]))
+            q = caiu(ev, SQ)
+            lin.append('corta em %d ms' % q if q is not None and q < 300 else 'NAO CORTA')
+        print('     %-10s %-22s %s' % (nome, lin[0], lin[1]))
+    print('     As duas colunas sao iguais, e e assim que tem de ser: o Gatilho_Alterna_G')
+    print('     diz que COM ALFA o gatilho so desliga, e o ALFA religa — nos dois modos.')
+    print('     ATE A 1.0.11 A COLUNA DA DIREITA ERA "NAO CORTA" NOS QUATRO. Marcar')
+    print('     FINALIZA deixava o gatilho inerte: o Aplicar_RespOff_Inst sincroniza com o')
+    print('     Inst_Esta_Ativa, que respondia "ativa" porque o Tem_Gatilho_Estado desconta')
+    print('     os FINALIZA — e a limpeza desfazia o desligamento no mesmo quadro. Esta')
+    print('     linha e a prova de que a 1.0.12 corrigiu: se um dia voltar a dizer NAO')
+    print('     CORTA, a correcao foi desfeita.')
+    print('     E quem religa e o ALFA, nao o gatilho (FINALIZA + ALFA, CIRCLE solto e')
+    print('     apertado de novo no fim):')
+    c = cs1(**ALFA_D, gTog=ib('TRIANGLE'), finTog=1)
+    ev, _, _ = roda(cena_de(c, ['I %d 100' % CI, 'S 100', 'I %d 100' % TR, 'S 20',
+                                'I %d 0' % TR, 'S 100', 'I %d 0' % CI, 'S 50',
+                                'I %d 100' % CI, 'S 150', 'I %d 0' % CI, 'S 50'], watch=[SQ]))
+    traco(ev, SQ, 'SQUARE')
+    print('\n     SEM ALFA e que a opcao muda o comportamento (STATIC, gatilho no CIRCLE,')
+    print('     dois apertos no mesmo botao):')
+    for rot, fin in (('ALTERNA', 0), ('FINALIZA', 1)):
+        c = cs1(gTog=ib('CIRCLE'), finTog=fin)
+        ev, _, _ = roda(cena_de(c, toque(CI, 20, 200) + toque(CI, 20, 200), watch=[SQ]))
+        s, q = subiu(ev, SQ), caiu(ev, SQ)
+        print('     %-10s 1o aperto %s, 2o aperto %s' % (rot,
+              'ligou em %d ms' % s if s is not None else 'NAO LIGOU',
+              'desligou em %d ms' % q if q is not None else 'nao desligou'))
+    print('     O FINALIZA sem ALFA nao liga nunca, e sem ALFA nada religa: o MOD nasce e')
+    print('     morre inerte. Era o MOD_03 do futebol, e e por isso que o')
+    print('     Tem_Gatilho_Estado desconta os FINALIZA — descontado, o MOD volta a ser')
+    print('     adotavel pelo ZETA ASSOC, que e o unico caminho que lhe resta.')
+    print('     EM ABERTO: a tela oferece ALTERNA/FINALIZA tambem quando ha ALFA, onde a')
+    print('     escolha nao muda nada. Ou a tela avisa, ou a opcao se esconde.')
+
+    print('\n   BLOK — continuo e reversivel: suspende, nao finaliza')
+    c = cs1(**ALFA_D, gBlok=ib('TRIANGLE'))
+    ev, _, _ = roda(cena_de(c, ['I %d 100' % CI, 'S 100', 'I %d 100' % TR, 'S 100',
+                                'I %d 0' % TR, 'S 100', 'I %d 0' % CI, 'S 100'], watch=[SQ]))
+    traco(ev, SQ, 'SQUARE')
+    print('     Enquanto o TRIANGLE esta apertado o SQUARE cai; soltando, VOLTA sem')
+    print('     precisar de novo acionamento do ALFA. E o unico gatilho que nao mexe no')
+    print('     estado do MOD: ele para na porta da resposta (BTN_FN_Bloqueia_v3).')
+
+    print('\n   VE — o gatilho que enxerga o DELTA de OUTRO MOD')
+    print('     MOD 1: ALFA no CIRCLE, DIRECT -> SQUARE.')
+    print('     MOD 2: sem ALFA, TOGGLE no SQUARE, STATIC -> TRIANGLE.')
+    for rotulo, ve in (('sem VE (so o fisico)', 0), ('com VE marcado', 1)):
+        c1 = cs1(**ALFA_D)
+        m2 = {'d1': 1, 'tipo': 1, 'dst': [id_('TRIANGLE'), 0, 0, 0], 'gTog': ib('SQUARE')}
+        if ve: m2['veTog'] = 1
+        c2 = trincas({'x': m2})['x']
+        ev, _, _ = roda(cena_de([c1, c2], toque(CI, 100, 300), watch=[SQ, TR]))
+        s = subiu(ev, TR)
+        print('     %-22s TRIANGLE %s' % (rotulo,
+              'sobe em %d ms' % s if s is not None else 'nao sobe'))
+    print('     O MOD 2 nunca viu um dedo: ele foi acionado pelo DELTA do MOD 1. E o que')
+    print('     permite encadear MODs. Ve_Liga recusa o botao que e destino do PROPRIO MOD,')
+    print('     entao nao ha como um MOD se acionar a si mesmo.')
+
+    print('\n   OS QUATRO GATILHOS DE ESTADO SAO QUATRO MAOS NA MESMA CHAVE')
+    print('     Um MOD so, sem ALFA, STATIC -> SQUARE. TOGGLE no CIRCLE, HOLD "APOS 50 ms"')
+    print('     no TRIANGLE. Os dois em ALTERNA, os dois escrevendo o mesmo Inst_Ativa:')
+    c = cs1(gTog=ib('CIRCLE'), gHold=ib('TRIANGLE'), gHoldT=0, gHoldM=0)
+    ev, _, _ = roda(cena_de(c, toque(CI, 20, 200) + toque(TR, 150, 200) +
+                               toque(CI, 20, 200), watch=[SQ]))
+    traco(ev, SQ, 'SQUARE')
+    print('     O TOGGLE ligou, o HOLD desligou, o TOGGLE ligou de novo. Nao sao dois')
+    print('     estados: e um, e cada gatilho configurado e mais uma forma de virar.')
+
+    print('\n   ALFA E GAMA SAO A MESMA COISA — ate atuarem juntas')
+    print('     Os tres casos, mesmo destino (SQUARE), medidos lado a lado:')
+    c = cs1(**ALFA_D)
+    ev, _, _ = roda(cena_de(c, toque(CI, 150, 200), watch=[SQ]))
+    print('     1. SO ALFA (CIRCLE, DIRECT):')
+    traco(ev, SQ, 'SQUARE')
+    c = cs1(gTog=ib('CIRCLE'))
+    ev, _, _ = roda(cena_de(c, toque(CI, 20, 300), watch=[SQ]))
+    print('     2. SO GAMA (TOGGLE no CIRCLE, STATIC):')
+    traco(ev, SQ, 'SQUARE')
+    print('     Sozinha, cada uma E o acionamento. O dedo faz a mesma coisa nos dois, e')
+    print('     nada no comportamento diz qual das duas estava configurada.')
+    print('     3. AS DUAS (ALFA no CIRCLE + TOGGLE no TRIANGLE, DIRECT) — com o CIRCLE')
+    print('        SEGURADO o tempo todo, para ver o GAMA cortar por dentro do ALFA:')
+    c = cs1(**ALFA_D, gTog=ib('TRIANGLE'))
+    ev, _, _ = roda(cena_de(c, ['I %d 100' % CI, 'S 100', 'I %d 100' % TR, 'S 20',
+                                'I %d 0' % TR, 'S 200', 'I %d 0' % CI, 'S 50',
+                                'I %d 100' % CI, 'S 150', 'I %d 0' % CI, 'S 50'], watch=[SQ]))
+    traco(ev, SQ, 'SQUARE')
+    print('        O ALFA levantou em 0. O TOGGLE cortou em 100, com o dedo AINDA no')
+    print('        CIRCLE — e nao voltou enquanto o dedo nao saiu e entrou de novo (370).')
+    print('     Juntas, deixam de ser a mesma coisa: o GAMA so DERRUBA, e quem levanta e')
+    print('     sempre a borda de entrada do ALFA (Religa_Fonte, que religa e remarca o')
+    print('     Inst_Ativa na subida). Na ordem do Run_Instance_v3 os quatro gatilhos')
+    print('     correm ANTES do Inst_Esta_Ativa, e o Religa_Fonte corre entre os dois.')
 
 def b_delta(T):
     print('AS TRES SAIDAS.')
