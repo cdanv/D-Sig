@@ -348,6 +348,25 @@ diz('o THR_IN vai de 5 a 100, no app e no aparelho', not _t0,
     'app e menu travados em 1; JSON antigo e MOD gravado se consertam'
     if not _t0 else '; '.join(_t0))
 
+# ---- 1.0.42: o app continua perguntando se ha versao nova ------------------------------
+# Esta e uma conferencia ESTATICA de proposito: jsdom nao tem service worker, e a unica
+# forma de medir o comportamento de verdade seria um navegador com dois deploys. O que se
+# protege aqui e o que custou o defeito: a checagem existia SO na carga, e um app instalado
+# que fica dias aberto nunca mais perguntava. Se alguem apagar um destes tres pedacos, o
+# portao fecha em vez de a funcao desaparecer em silencio.
+_t1 = []
+if 'function reverVersao()' not in app:
+    _t1.append('o app nao tem mais a funcao que repergunta a versao')
+if "document.addEventListener('visibilitychange',function(){\n        if(!document.hidden)reverVersao()})" not in app:
+    _t1.append('o app nao repergunta a versao ao voltar para o primeiro plano')
+if 'setInterval(reverVersao,3600000)' not in app:
+    _t1.append('o app nao repergunta a versao de hora em hora')
+if 'mostrarAviso()' not in app:
+    _t1.append('o app nao avisa quando ha versao nova')
+diz('o app pergunta por versao nova tambem depois da carga', not _t1,
+    'ao voltar ao primeiro plano e de hora em hora, com aviso'
+    if not _t1 else '; '.join(_t1))
+
 print()
 if falhas:
     print(f'  => {len(falhas)} divergencia(s): ' + '; '.join(falhas))

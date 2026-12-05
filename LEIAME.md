@@ -1415,6 +1415,33 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.42 — o app repergunta a versao depois da carga (05/12/2026)
+
+O aviso de versao nova existia desde cedo, e funcionava. O defeito estava em QUANDO ele era
+procurado: o `reg.update()` rodava uma vez, no `load`. Um app instalado nao e recarregado —
+e aberto e deixado aberto, dias num celular e semanas num tablet. Quem nunca fechava o app
+nunca via versao nova, e isso vale exatamente para quem mais depende dele.
+
+```js
+function reverVersao(){try{reg.update()}catch(e){}}
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden)reverVersao()});
+setInterval(reverVersao,3600000);
+```
+
+`reg.update()` **nao recarrega e nao troca nada**: so pergunta ao servidor se o `sw.js`
+mudou. A troca continua sendo decisao de quem usa — o botao do aviso e que manda o service
+worker novo assumir, e desde a 1.0.18 ele espera o `controllerchange` em vez de recarregar
+no escuro.
+
+**Verificacao no `testa_tabelas.py`**, e ela e **estatica de proposito**: jsdom nao tem
+service worker, e medir isso de verdade exigiria um navegador com dois deploys no ar. O que
+a conferencia protege e o que produziu o defeito — ela exige que os tres pedacos existam (a
+funcao, o `visibilitychange`, o intervalo) mais o `mostrarAviso()`. Nao prova que a
+atualizacao funciona; impede que ela volte a existir so na carga, em silencio. Rodada contra
+um app com o `setInterval` apagado, reprova com "o app nao repergunta a versao de hora em
+hora".
+
 ### 1.0.41 — a biblioteca sincroniza entre aparelhos (05/12/2026)
 
 O Daniel pediu "atualizacao automatica das bibliotecas dos apps" e sugeriu Telegram.
