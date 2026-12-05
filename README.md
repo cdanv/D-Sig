@@ -107,7 +107,30 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.40.** **O SINAL vale com fonte de botão.**
+**Versão 1.0.41.** **A biblioteca viaja sozinha entre os seus aparelhos.**
+
+Editar no celular e depois reeditar tudo no PC acabou. O app guarda uma cópia da sua
+biblioteca num **gist privado** da sua conta do GitHub, e a mantém em dia nos dois lados:
+cada edição sobe sozinha alguns segundos depois, e o app puxa o que houver de novo quando
+você o abre ou volta para ele.
+
+**No primeiro aparelho** você cria um token clássico no GitHub marcando **só o escopo
+`gist`**, cola em `Exportar / importar` e toca em **Criar o gist**. **Nos outros** você não
+repete isso: copia a **chave do aparelho** e cola. O token fica **só naquele navegador** —
+não vai para o repositório, não aparece no `Exportar / importar`, e com o escopo `gist` não
+alcança mais nada da sua conta.
+
+**Se os dois lados mudarem** desde a última sincronização, o app **pergunta** qual manter e
+não funde nada: fundir sem saber qual jogo é "o mesmo jogo" perderia edição em silêncio.
+
+**Não usei Telegram** nem bot nenhum, e a razão é concreta: um bot só fala com a API dele
+usando o **token do bot**, que num app estático fica legível no código-fonte — e quem o
+tiver lê e escreve a sua biblioteca inteira. Aqui o token é **seu**, no **seu** aparelho.
+
+Continue exportando de vez em quando: esta cópia vive na sua conta do GitHub, e conta do
+GitHub também se perde.
+
+### 1.0.40 — o SINAL vale com fonte de botão
 
 Um `CROSS` como ALFA travando o `LY` só conseguia travar **para a frente**. O campo que
 escolhe o sentido existia, estava gravado no MOD, e o motor o jogava fora em silêncio na
@@ -372,7 +395,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **34 verificações** que executam o script num
+Cada publicação passa por um portão de **35 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

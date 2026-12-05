@@ -61,6 +61,7 @@ GERA = os.path.join(AQUI, 'sim_gera.js')
 DOM = os.path.join(AQUI, 'testa_dom.js')
 TAB = os.path.join(AQUI, 'testa_tabelas.py')
 A11Y = os.path.join(AQUI, 'testa_a11y.js')
+SYNC = os.path.join(AQUI, 'testa_sync.js')
 VERIF = os.path.join(AQUI, 'verificar_gpc.py')
 
 # O MOD_11 do molde: 2CLK no CROSS dispara TURBO no CROSS com tmp=[4,4,4,5]
@@ -470,6 +471,20 @@ try:
                       _ra.returncode == 0,
                       '; '.join(l.strip()[:60] for l in _linhas[:2]) if _linhas
                       else '8 conferencias em 4 telas')
+
+            # --- A SINCRONIZACAO DA BIBLIOTECA (1.0.41) --------------------------
+            # Dois aparelhos de verdade (duas janelas jsdom, cada uma com o seu
+            # localStorage) contra um gist FALSO que implementa os tres verbos que o app
+            # usa e devolve os mesmos codigos de erro. Prova o que nenhuma outra
+            # verificacao alcanca: que o segundo aparelho PUXA em vez de sobrescrever,
+            # que mudanca nos dois lados PERGUNTA, e que o token nao entra no D — se
+            # entrasse, sairia no texto do Exportar / importar.
+            _rs = roda(['node', SYNC, app_tmp], cwd=AQUI, limite=240)
+            _ls = [l for l in (_rs.stdout or '').split('\n') if 'FALHAS' in l or l.startswith('  ')]
+            passo('a biblioteca sincroniza entre dois aparelhos',
+                  _rs.returncode == 0,
+                  '; '.join(l.strip()[:70] for l in _ls[:3]) if _rs.returncode != 0
+                  else (_rs.stdout or '').strip().replace('ok — ', ''))
 
             ok, res = constroi(os.path.join(tmp, 'cfg.gpc'), 'cfg', tmp)
             if passo('o gerado transpila e compila', ok, '' if ok else res):

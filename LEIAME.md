@@ -1415,6 +1415,72 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.41 — a biblioteca sincroniza entre aparelhos (05/12/2026)
+
+O Daniel pediu "atualizacao automatica das bibliotecas dos apps" e sugeriu Telegram.
+**Recusei o Telegram, e a razao e concreta:** um bot do Telegram so fala com a Bot API
+usando o token **do bot**. Num app estatico servido pelo GitHub Pages esse token fica no
+JavaScript, legivel por qualquer um que abra o fonte — e quem o tiver le e escreve a
+biblioteca inteira. Seria desfazer pela porta da frente a protecao que o `.gitignore` e o
+`empacotar.py` existem para dar.
+
+**O que foi feito:** um **gist privado** (`public:false`, nao listado) na conta do proprio
+dono, com um arquivo `d-sig-biblioteca.json`. O token e **dele**, com escopo `gist` e mais
+nada, e vive **so no localStorage do aparelho**. Zero servidor, zero mensalidade, zero
+segredo no repositorio.
+
+**O formato no gist:** `{ rev, quando, aparelho, app, lib }`. O `lib` e a biblioteca
+inteira — os mesmos bytes do Exportar / importar. O **`rev` e um contador que so sobe**, e
+e ele que decide quem e mais novo. **Nao o relogio:** relogio de celular erra e fuso muda,
+e um `quando` maior nao prova nada. O `quando` fica so para a frase do conflito.
+
+**A regra de quem ganha** (`syncAgora`), com `SK_REV` = o `rev` que ESTE aparelho viu:
+
+| gist | aqui | o que acontece |
+|---|---|---|
+| mais novo | nada mudou | puxa |
+| igual | algo mudou | empurra |
+| mais novo | algo mudou | **PERGUNTA** |
+| igual | nada mudou | nada |
+
+**Nao funde**, e isso e deliberado: fundir duas bibliotecas sem saber qual jogo e "o mesmo
+jogo" perde edicao em silencio, que e o pior resultado possivel nesta funcao.
+
+**A chave de aparelho.** Configurar o segundo aparelho com duas colagens (token e id do
+gist) e convite a erro. Os dois viram um texto so, `btoa(token + "\n" + gist)`. **Nao e
+criptografia** — e o mesmo segredo, embrulhado para nao ser lido por cima do ombro.
+`syncAbrirChave` zera o `SK_REV`, e esse zero e o detalhe que importa: faz o primeiro
+sincronismo **puxar** o que ja esta no gist, em vez de sobrescrever com a biblioteca
+vazia do aparelho novo.
+
+**O que NAO entra no `D`:** nem token, nem id do gist, nem `rev`. Tudo em chaves proprias
+do localStorage (`CHAVE_sync_*`). Dois motivos: o `D` e o que sai no texto do
+Exportar / importar, que se cola em qualquer lugar; e o portao compara o `D` contra as
+tabelas do script, entao campo novo ali e campo novo no portao.
+
+**Detalhes que custam silencio se faltarem:**
+- gist grande vem **truncado** no corpo da resposta, com `raw_url` para o resto. Sem
+  tratar isso, uma biblioteca de 30 MODs por jogo sincroniza pela metade e sem avisar.
+- cada codigo do GitHub vira uma frase que diz **o que fazer**: 401 "refaca a chave", 403
+  "o token pode nao ter o escopo gist, ou voce passou do limite", 404 "o gist foi apagado".
+- `visibilitychange`, e nao so a abertura: o uso real e editar no celular, guardar o
+  celular e sentar no PC — e o PC nao e reaberto, so volta a ter foco.
+- o envio e **adiado 4 s** (`syncMarcar`): um MOD se edita campo por campo, e um PATCH por
+  campo seria absurdo.
+- `esc()` — o app nao tinha escapador de HTML. Nome de aparelho e texto de erro sao
+  **conteudo**, nao marcacao, e entram escapados.
+
+**Verificacao 35** (`ferramentas/testa_sync.js`): **dois aparelhos de verdade** — duas
+janelas jsdom, cada uma com o seu `localStorage` — contra um **gist falso** que implementa
+os tres verbos e devolve os mesmos codigos de erro. Um teste que dependesse da rede e do
+token do dono nao rodaria no portao. Dezesseis afirmacoes, entre elas as que importam: que
+o segundo aparelho **puxa** em vez de sobrescrever, que mudanca nos dois lados
+**pergunta**, que o token **nao** entra no `D`, e que um 401 nao apaga nada.
+
+Tres sabotagens foram rodadas contra o proprio app e vistas reprovar antes de a verificacao
+valer: (1) a chave nao zerando o `rev` — `B ficou com 0 jogo(s)`; (2) nada sendo empurrado
+— quatro afirmacoes caem; (3) o gist nascendo **publico** — o gist falso recusa com 422.
+
 ### 1.0.40 — o DIR vale no STATIC com fonte de botao (05/12/2026)
 
 Item 5 do plano de engenharia comportamental, decidido pelo Daniel em 05/12/2026 — e
