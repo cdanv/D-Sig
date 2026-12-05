@@ -455,6 +455,24 @@ def b_gama(T):
     traco(ev, SQ, 'SQUARE')
     print('     O TOGGLE ligou, o HOLD desligou, o TOGGLE ligou de novo. Nao sao dois')
     print('     estados: e um, e cada gatilho configurado e mais uma forma de virar.')
+    print('\n     E daqui sai a regra do Daniel: so GAMA, UM gatilho liga e os OUTROS')
+    print('     finalizam, varios no mesmo MOD. TOGGLE no CIRCLE em ALTERNA, HOLD no')
+    print('     TRIANGLE em FINALIZA, 2CLK no L1 em FINALIZA:')
+    c = cs1(gTog=ib('CIRCLE'), finTog=0,
+            gHold=ib('TRIANGLE'), gHoldT=0, gHoldM=0, finHold=1,
+            g2clk=ib('L1'), fin2clk=1)
+    ev, _, _ = roda(cena_de(c, toque(CI, 20, 200)
+                               + ['I %d 100' % TR, 'S 120', 'I %d 0' % TR, 'S 200']
+                               + toque(CI, 20, 200)
+                               + ['I %d 100' % L1, 'S 10', 'I %d 0' % L1, 'S 30',
+                                  'I %d 100' % L1, 'S 10', 'I %d 0' % L1, 'S 200'],
+                            watch=[SQ]))
+    _qu = [(t, v) for t, b, v in ev if b == SQ and not (t == 0 and v == 0)]
+    _rot = ['liga (TOGGLE)', 'finaliza (HOLD)', 'liga (TOGGLE)', 'finaliza (2CLK)']
+    for _k, (_t, _v) in enumerate(_qu):
+        print('       %5d ms  SQUARE = %-3d  %s' % (_t, _v, _rot[_k] if _k < len(_rot) else ''))
+    print('     Dois finalizadores DIFERENTES derrubando o mesmo MOD, cada um com o seu')
+    print('     gesto, e o mesmo gatilho religando entre eles.')
 
     print('\n   ALFA E GAMA, O QUE E COMUM E O QUE NAO E')
     print('     A regra do Daniel: "ALFA e GAMA sao absolutamente a mesma coisa; so deixam')

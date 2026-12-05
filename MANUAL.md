@@ -307,8 +307,13 @@ A regra que organiza a seção inteira, e que é a decisão do Daniel:
 
 Os dois são fonte de sinal. O BETA condiciona **a fonte**, não o campo da tela em que ela
 foi configurada. Daí a consequência direta: *mesmo não tendo ALFA, os GAMAs herdam esse
-potencial* — e um GAMA em eixo ou gatilho deveria ter as condições do eixo ou do gatilho.
-Hoje não tem (§3.6), e é o item que a seção do GAMA vai resolver.
+potencial* — e um GAMA em eixo ou gatilho tem as condições do eixo ou do gatilho. Até a
+1.0.11/1.0.33 não tinha (§3.6).
+
+O Daniel depois precisou o "absolutamente", e a precisão é o que abre a seção 4: *"preciso
+assumir que não é exatamente por absolutamente, mas por princípios bem comuns"*. Os
+princípios comuns estão em §4.1; o que não é comum — **o ALFA dá sinal na entrada, o GAMA na
+borda** — está em §4.4.
 
 ### 3.2 Onde mora
 
@@ -530,3 +535,343 @@ libera.
 4. **A saturação não avisa.** Medido, o ponto em que a saída trava em 100: entrada **53**
    no x1.9, **67** no x1.5, **100** no x1.0. No x1.9, 48 dos 100 valores de entrada saem
    iguais — e a tela não diz onde isso começa.
+
+---
+
+## 4. GAMA (os gatilhos)
+
+Para repetir esta seção: `cd ferramentas && python3 medir.py gama`. Medida nas duas linhas,
+saída idêntica.
+
+### 4.1 O que é
+
+**O GAMA é o acionamento por comportamento.** Onde o ALFA é um valor que entra numa zona, o
+GAMA é um *gesto* — um duplo-clique, um toque, uma segurada, uma soltura.
+
+O modelo do Daniel, nas palavras dele, e é o que organiza toda a seção:
+
+> Quando digo que GAMA e ALFA são absolutamente a mesma coisa, preciso assumir que não é
+> exatamente por *absolutamente*, mas por **princípios bem comuns**.
+
+E os princípios comuns são dois, enunciados por ele assim:
+
+1. **Quando só se tem ALFA, as condições — MODO, DELAY e BETA — são integralmente do ALFA.
+   Quando só se tem GAMA, as mesmas três são do GAMA.** Sozinho, cada um *é* a fonte.
+2. **Quando os dois estão no mesmo MOD, eles param de ser a mesma coisa:** o GAMA vira uma
+   **chave** de ativação/desativação do ALFA (modo ALTERNA) ou um **finalizador** (modo
+   FINALIZA), e MODO, DELAY e BETA passam a ser **só do ALFA**.
+
+Nove afirmações saíram desse modelo e foram medidas uma por uma. Oito batiam com o código
+na primeira medição. Duas não batiam e foram corrigidas: a 9 na 1.0.12/1.0.34 e a 4 na
+1.0.13/1.0.35.
+
+| | afirmação | estado |
+|---|---|---|
+| 1 | só ALFA: MODO, DELAY e BETA são do ALFA | confere (§2.4, §2.6, §3) |
+| 2 | só GAMA: os mesmos três são do GAMA | confere (§4.5) |
+| 3 | ALFA dá sinal **na entrada**; GAMA **na borda** — exceto HOLD APÓS e BLOK | confere (§4.4) |
+| 4 | juntos: o GAMA é **chave** do ALFA em ALTERNA | **corrigido na 1.0.13/1.0.35** (§4.6) |
+| 5 | juntos: MODO, DELAY e BETA só se aplicam ao ALFA | confere (§4.6) |
+| 6 | só GAMA: ele **é** a fonte | confere (§4.5) |
+| 7 | só GAMA: vários GAMAs como finalizadores no mesmo MOD | confere (§4.7) |
+| 8 | só GAMA: o DELTA responde **de imediato** à borda que liga | confere (§4.3) |
+| 9 | GAMA marcado só para finalizar deve **só** finalizar | **corrigido na 1.0.12/1.0.34** (§4.6) |
+
+### 4.2 Onde mora
+
+| | |
+|---|---|
+| o botão de cada gatilho | `SHIFT_GAT_*` no registro de 96 bits, 5 bits cada (0 = nenhum, 1–16 = botão + 1) |
+| o tempo do HOLD e o modo APÓS/ATÉ | no registro, com a tabela `THOLD` |
+| o tempo do AFTER | `SHIFT_AFTER_TMP`, 3 bits |
+| **o modo ALTERNA/FINALIZA** | **fora do registro:** bits 0–3 da palavra `Fin_nn`, semeada por `Zeta_Fin()` |
+| **o VE** | **fora do registro:** bits 4–7 da mesma palavra (`SHIFT_VE`) |
+| **o botão do BLOK** | **fora do registro:** semeado por `Zeta_Blk()` |
+| quem decide ALTERNA x FINALIZA | `Gatilho_Alterna_G(num, g)` |
+| quem conta se o MOD tem chave | `Tem_Gatilho_Estado(num)` |
+| quem vira a chave | `Toggle_Inst(num)` → `Inst_Ativa` |
+| quem desliga e suprime | `Resp_Off_Desligar(num)` |
+| quem religa pelo ALFA | `Religa_Fonte(num)` |
+
+Três coisas do GAMA **não vivem nas três SPVARs** — o modo, o VE e o botão do BLOK — porque
+`Zeta_Um` já usa os quatro parâmetros que o projeto se permite. Elas são reaplicadas a cada
+boot pelo `Config_Zeta()`, e **um banco de medição que não as semeia mede ALTERNA onde a
+tela diz FINALIZA**. Foi o que aconteceu aqui, e as ordens `F` e `L` do banco existem por
+causa disso.
+
+### 4.3 Os cinco gestos, medidos
+
+O DELTA é STATIC para a subida ser inequívoca. **"0 ms" quer dizer no mesmo quadro do
+gesto** — o quadro é de 10 ms.
+
+**TOGGLE — na borda do aperto.** Um quadro basta; segurar não muda nada.
+
+| aperto de | 10 ms | 20 ms | 40 ms | 1000 ms |
+|---|---|---|---|---|
+| sobe em | 0 ms | 0 ms | 0 ms | 0 ms |
+
+**HOLD "APÓS" — N ms depois do aperto, e não dispara se soltar antes.** Erro zero em toda a
+tabela:
+
+| idx | 0 | 5 | 25 | 39 | 55 | 62 |
+|---|---|---|---|---|---|---|
+| pedido | 50 ms | 100 ms | 300 ms | 1000 ms | 2600 ms | 4000 ms |
+| medido | 50 | 100 | 300 | 1000 | 2600 | 4000 |
+
+Soltar em 300 ms um pedido de 350: **não dispara**.
+
+**HOLD "ATÉ" — na soltura, se ela vier dentro do prazo.** Pedido de 350 ms:
+
+| soltou em | 50 | 200 | 340 | 350 | 360 | 600 |
+|---|---|---|---|---|---|---|
+| sobe em | 50 | 200 | 340 | 350 | **não** | **não** |
+
+**2CLK — na borda do segundo aperto, se ele vier dentro da janela.** Do primeiro aperto ao
+segundo, o primeiro total que falha é **300 ms**. Esta é **a única janela de tempo do D-Sig
+que não é configurável**: 300 ms escritos à mão no `BTN_FN_Duplo_v3`, menos um quadro de
+contagem.
+
+**AFTER — N ms depois da soltura, invariante à duração do aperto.** Erro zero nos oito:
+
+| idx | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| pedido | 50 | 100 | 150 | 200 | 300 | 500 | 1000 | 2000 |
+| da soltura | 50 | 100 | 150 | 200 | 300 | 500 | 1000 | 2000 |
+
+Sobre a afirmação 8 — *a resposta do DELTA deve vir de imediato à borda do GAMA que liga, e
+na entrada do HOLD APÓS*: confere, e as duas tabelas acima são a prova. O TOGGLE sobe no
+**mesmo quadro** do aperto, e o HOLD APÓS sobe no quadro exato do prazo pedido, com erro
+zero. Não há latência escondida entre o gesto e o DELTA.
+
+### 4.4 Como o sinal é dado: o ALFA na entrada, o GAMA na borda
+
+É aqui que ALFA e GAMA deixam de ser literalmente a mesma coisa, mesmo sozinhos. A
+afirmação 3 do Daniel:
+
+> Alfa sempre é na entrada, Gama sempre na borda, com exceção do HOLD APÓS e BLOCK.
+
+| | como dá o sinal | consequência |
+|---|---|---|
+| **ALFA** | **entrada** (nível) | responde **enquanto** estiver na zona; sair da zona encerra |
+| 2CLK, TOGGLE, AFTER | **borda** (o gesto) | um instante; o estado fica, o gesto não |
+| **HOLD APÓS** | **entrada** | precisa continuar apertado até o prazo; soltar antes cancela |
+| **BLOK** | **entrada** | vale **enquanto** estiver apertado, e só |
+
+Medido, lado a lado com o mesmo destino:
+
+```
+SÓ ALFA (CIRCLE, DIRECT, apertado 150 ms):   sobe 0, cai 150     <- acompanha o dedo
+SÓ GAMA (TOGGLE no CIRCLE, STATIC, 20 ms):   sobe 0              <- fica de pé
+```
+
+O ALFA acompanha o dedo; o GAMA registra o gesto e sai de cena. O estado que sobra é o
+mesmo `Inst_Ativa` nos dois casos.
+
+### 4.5 Sozinho, o GAMA é a fonte
+
+Afirmações 2 e 6. Sem ALFA, **MODO, DELAY e BETA são condições do GAMA, como se ele fosse o
+ALFA** — e as três foram medidas.
+
+**O BETA.** Resolvido na 1.0.11/1.0.33 (§3.6): um GAMA em `L2` ou `R2` obedece ao `THR_IN` e
+ao `THR_OUT`, e fora da zona não vê nada — nem nível, nem borda, nem tempo de aperto.
+
+```
+sem ALFA, TOGGLE no L2 com THR_IN 50:   L2 em 20 -> nada   |   L2 em 80 -> liga
+```
+
+**O DELAY.** Vale, e com o mesmo desvio de um quadro que o DELAY tem em qualquer lugar:
+
+| idx | OFF | 300 ms | 700 ms |
+|---|---|---|---|
+| medido | 0 ms | 290 ms | 690 ms |
+
+**O MODO (ATIVO/PASSIVO).** Vale, e é o que se espera: em PASSIVO o botão do gatilho **não
+chega ao jogo**.
+
+| | o `CIRCLE` chega ao jogo? |
+|---|---|
+| ATIVO | sim |
+| PASSIVO | **não** — suprimido, e o MOD responde igual |
+
+Quem faz isso é o `Suprime_Gatilhos(num)`, chamado **depois** da detecção e **antes de
+qualquer return** — para valer com a instância ligada ou desligada.
+
+E há a consequência que o Daniel também enunciou: *no caso de órfão somente o multiplicador
+e o sinal passam a fazer sentido, mas é o próprio DELTA que assume a multiplicação e a
+direção para si.* Está medido em §3.5.
+
+### 4.6 Junto com o ALFA: chave ou finalizador
+
+Afirmações 4, 5 e 9 — as duas que estavam erradas e a que as separa.
+
+**A escolha da tela.** Cada um dos quatro gatilhos de estado tem um modo:
+
+| modo | sem ALFA | com ALFA |
+|---|---|---|
+| **ALTERNA** (não marcado) | alterna o MOD — é o único caminho que existe para ligar | é **chave**: liga e desliga, e **mantém** |
+| **FINALIZA** (marcado) | só desliga — e sem ALFA nada religa, logo o MOD nasce e morre inerte | só desliga, e **o ALFA religa** na próxima entrada |
+
+Medido, `ALFA CIRCLE` (DIRECT → `SQUARE`) com o gatilho no `TRIANGLE`, e o `TRIANGLE` tocado
+com o `CIRCLE` **solto** — onde só uma chave pode mudar algo:
+
+```
+CIRCLE 0-150 | TRIANGLE 200 | CIRCLE 300-450 | TRIANGLE 500 | CIRCLE 600-750
+
+ALTERNA   0:100 150:0             600:100 750:0     <- o 2o CIRCLE não responde
+FINALIZA  0:100 150:0  300:100 450:0  600:100 750:0 <- responde sempre
+```
+
+E com o ALFA **segurado**, que é onde o FINALIZA age, a diferença está na volta:
+
+| gesto | ALTERNA | FINALIZA |
+|---|---|---|
+| 2CLK | corta 130, **mantém** | corta 130, o ALFA volta aos 390 |
+| TOGGLE | corta 100, **mantém** | corta 100, o ALFA volta aos 370 |
+| HOLD | corta 150, **mantém** | corta 150, o ALFA volta aos 470 |
+| AFTER | corta 170, **mantém** | corta 170, o ALFA volta aos 570 |
+
+**O nascimento.** Um MOD **com** ALFA nasce **ligado**, e nasce ligado também a cada troca
+de domínio — regra `v3zc` do `Inicializar_Estado`, *"com fonte nasce LIGADA, sem fonte nasce
+DESLIGADA"*. Sem isso, a chave obrigaria a armar o MOD antes de jogar, o que é exatamente o
+contrário do propósito do projeto.
+
+**O que estava errado, e por quê.** As duas correções são instrutivas porque nenhuma delas
+foi um descuido: foram duas decisões certas produzindo um terceiro comportamento que nenhuma
+das duas quis.
+
+*A 9 (1.0.12/1.0.34).* O `Aplicar_RespOff_Inst` nunca foi um "desliga" — ele **sincroniza** a
+supressão com o que o `Inst_Esta_Ativa` responde. E o `Tem_Gatilho_Estado` passou a
+**descontar** os gatilhos marcados FINALIZA, com razão: um FINALIZA não liga nada, logo não
+gata a instância. Só que, havendo ALFA, uma instância sem gatilho de estado é *sempre ativa*
+— então o `Inst_Esta_Ativa` dizia "ativa" no mesmo quadro e a sincronização desfazia, uma
+linha depois, o desligamento que o gatilho acabara de fazer. **Com ALFA, marcar FINALIZA
+deixava os quatro gatilhos inteiramente inertes.** Na biblioteca era 1 MOD em 140: *Mad Max*
+MOD 08, "Ajuste vertical da mira".
+
+*A 4 (1.0.13/1.0.35).* Duas linhas, as duas no caminho do estado, e vieram em par porque
+corrigir uma sozinha não resolvia. O `Gatilho_Alterna_G` dizia que havendo ALFA o gatilho
+**nunca** alterna; e o `Religa_Fonte` remarcava o `Inst_Ativa` **incondicionalmente** na
+borda de entrada do ALFA — então, mesmo com a primeira corrigida, a chave seria desfeita na
+entrada seguinte. A linha passou a ser `if(!Tem_Gatilho_Estado(num)) Inst_Ativa = ...`:
+tendo o MOD uma chave, o `Inst_Ativa` pertence a ela. Na biblioteca era 1 MOD em 140: *GPs
+e Rally* MOD 06, "Freio de mão Rally", cujo duplo-clique no `R3` não fazia nada.
+
+As duas correções custaram **zero variável**.
+
+**MODO, DELAY e BETA passam a ser só do ALFA** (afirmação 5), e isso é por construção: o
+`Gat_Zona_Abrir` só liga a zona dos gatilhos analógicos quando `Get_Fonte_Tipo(num) ==
+FONTE_NENHUMA`. Medido, com o gatilho em FINALIZA para a leitura não se confundir:
+
+| | |
+|---|---|
+| **com** ALFA: um `L2` em 20, **fora** da zona `THR_IN 50`, com a resposta de pé | **cortou** aos 100 ms |
+| **sem** ALFA: o mesmo MOD, `L2` em 20 e depois em 80 | o 20 não fez nada; o 80 ligou aos 200 |
+
+Com ALFA o gatilho **viu** um valor que o BETA teria barrado, porque ali o BETA é do ALFA.
+
+**A ordem que sustenta tudo isso** está no `Run_Instance_v3`, e vale decorar:
+
+```
+1. perfil / gate de entrada (Ent_Trava)
+2. Gat_Zona_Abrir                 <- a zona dos gatilhos analógicos, só sem ALFA
+3. os quatro gatilhos de estado   <- mandam no Inst_Ativa
+4. Suprime_Gatilhos (se PASSIVO)
+5. Religa_Fonte                   <- o ALFA religa quem é FINALIZA, e só ele
+6. Suprime_Fonte (se PASSIVO)
+7. Inst_Esta_Ativa                <- a chave decide aqui
+8. BLOQ / EXCL / ASSOC / BLOK
+9. DELAY
+10. o DELTA
+```
+
+Os gatilhos correm **antes** do `Inst_Esta_Ativa` — é por isso que mandam no estado. O
+`Religa_Fonte` corre **entre** os dois — é por isso que o ALFA pode religar um FINALIZA sem
+poder desfazer uma chave.
+
+### 4.7 Vários gatilhos no mesmo MOD
+
+Os cinco gatilhos **coexistem**: um MOD pode ter BLOK, 2CLK, TOGGLE, HOLD e AFTER ao mesmo
+tempo, em botões diferentes.
+
+**Os quatro de estado são quatro mãos na mesma chave.** Não são quatro estados: é um
+`Inst_Ativa`, e cada gatilho configurado é mais uma forma de virá-lo. Medido, sem ALFA, com
+TOGGLE no `CIRCLE` e HOLD "APÓS 50 ms" no `TRIANGLE`, os dois em ALTERNA:
+
+```
+0 ms    SQUARE = 100   <- o TOGGLE ligou
+270 ms  SQUARE = 0     <- o HOLD desligou
+570 ms  SQUARE = 100   <- o TOGGLE ligou de novo
+```
+
+**E é isso que dá a afirmação 7:** só GAMA, um gatilho liga e os outros finalizam, vários no
+mesmo MOD. Medido, TOGGLE no `CIRCLE` em ALTERNA + HOLD no `TRIANGLE` em FINALIZA + 2CLK no
+`L1` em FINALIZA:
+
+```
+0 ms    liga (TOGGLE)
+270 ms  finaliza (HOLD)
+540 ms  liga (TOGGLE)
+800 ms  finaliza (2CLK)
+```
+
+Dois finalizadores diferentes derrubando o mesmo MOD, cada um com o seu gesto.
+
+### 4.8 O BLOK, que não é chave nem finalizador
+
+O BLOK é o quinto gatilho e o único que **não mexe no estado do MOD**. Ele para na porta da
+resposta — `BTN_FN_Bloqueia_v3`, no passo 8 da ordem acima. É **contínuo e reversível**:
+
+```
+0 ms    SQUARE = 100   <- o ALFA (CIRCLE) subiu
+100 ms  SQUARE = 0     <- o TRIANGLE do BLOK foi apertado
+200 ms  SQUARE = 100   <- o TRIANGLE foi solto: VOLTOU
+300 ms  SQUARE = 0     <- o CIRCLE foi solto
+```
+
+Enquanto apertado, a resposta cai; soltando, **volta sem precisar de novo acionamento do
+ALFA**. Por isso ele não tem modo ALTERNA/FINALIZA e não entra no `Tem_Gatilho_Estado`: não
+há estado para alternar.
+
+O BLOK **suspende, não desmonta** — e isso foi uma correção (`v3zm`, achado do Daniel): antes
+ele zerava a trava do ESTATC e a máquina do TURBO, e para o ESTATC isso era destrutivo, pois
+a trava só é recriada quando a fonte **entra** na zona. Com o botão já solto ela nunca
+voltava, e bloquear se comportava como finalizar — contra a definição de BLOQ. Hoje o TURBO
+**congela e retoma de onde parou**.
+
+### 4.9 O VE — o gatilho que enxerga o DELTA
+
+Cada um dos quatro gatilhos de estado tem, além do botão, uma opção **VE**: com ela marcada,
+o gatilho conta **o que outro MOD escreve naquele botão pelo DELTA**, e não só o dedo.
+
+Medido. MOD 1: ALFA no `CIRCLE`, DIRECT → `SQUARE`. MOD 2: sem ALFA, TOGGLE no `SQUARE`,
+STATIC → `TRIANGLE`.
+
+| | o `TRIANGLE` do MOD 2 |
+|---|---|
+| sem VE | **não sobe** — é o comportamento de sempre |
+| com VE | **sobe em 10 ms** |
+
+O MOD 2 nunca viu um dedo: foi acionado pelo DELTA do MOD 1. **É o que permite encadear
+MODs** — e dá um segundo DELTA a um acionamento que já existe, sem gastar botão nem gatilho.
+
+Duas guardas, as duas no `Ve_Liga`: o botão tem de poder ser destino (0–13; `TOUCH` e
+`SHARE` nenhum MOD escreve), e **não pode ser destino do próprio MOD** — então não há como
+um MOD se acionar a si mesmo.
+
+O VE vive nos bits 4–7 do `Fin_nn`, fora das três SPVARs, e **a chave não entra no
+`modVazio()` nem é criada pela normalização**. Isso é de propósito: o selo é o hash do JSON
+dos MODs, e uma chave nova em todo MOD mudaria o selo de todo jogo.
+
+### 4.10 Em aberto
+
+1. **A tela não explica o que o modo decide.** Agora que ALTERNA/FINALIZA importa nos dois
+   casos, a assimetria ficou visível: **com** ALFA o modo decide *quem religa*; **sem** ALFA
+   decide *se liga*. A tela oferece a mesma escolha com as mesmas palavras nos dois.
+2. **A janela do 2CLK é o único tempo não configurável do D-Sig** — 300 ms à mão no
+   `BTN_FN_Duplo_v3`. É o item 3 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
+3. **O relógio do HOLD começa no toque físico, não na zona** — decidido em 05/12/2026 que
+   fica como está (§3.6). Os outros quatro gatilhos estão protegidos pela zona.
+4. **Sem ALFA e com o único gatilho em FINALIZA, o MOD é inerte** e só o ZETA ASSOC o
+   adota. É coerente, mas a tela não avisa — e foi o MOD_03 do futebol.
+5. **O DELAY não conta o quadro de armar** (290 ms onde a tabela diz 300). Vale em todo
+   lugar, não só no GAMA; é o item 2 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
