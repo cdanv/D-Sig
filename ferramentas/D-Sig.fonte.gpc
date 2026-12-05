@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.34";
+const string DS_VERSAO    = "D-Sig 1.0.35";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -2862,7 +2862,19 @@ function Religa_Fonte(num) {
     // religa só na subida (está na zona e não estava antes) E se as respostas estão suprimidas
     if(Work_E && !((Src_Acima_Fonte >> (num - 1)) & 1) && ((Resp_Off_Fonte >> (num - 1)) & 1)) {
         Resp_Off_Fonte = Resp_Off_Fonte & (~(1 << (num - 1)));
-        Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        // 1.0.35 QUEM TEM CHAVE MANDA NA CHAVE. Esta linha era incondicional, e por isso
+        // um GAMA em ALTERNA nunca conseguia manter um MOD com ALFA desligado: ele zerava
+        // o Inst_Ativa, e a entrada seguinte do ALFA o religava. Medido antes: ALFA no
+        // CIRCLE com TOGGLE no TRIANGLE em ALTERNA, o SQUARE seguia o CIRCLE nas tres
+        // vezes e o TRIANGLE nao fazia nada.
+        // Agora, tendo o MOD um gatilho de estado (= um gatilho NAO marcado FINALIZA), o
+        // Inst_Ativa pertence a ele e so ele o vira. Marcado FINALIZA, o Tem_Gatilho_Estado
+        // devolve 0, esta linha roda como sempre, e o ALFA segue sendo quem religa — que e
+        // a outra metade do modelo. O Resp_Off_Fonte e o Excl_Veto continuam sendo limpos
+        // nos dois casos: com a chave desligada o Inst_Esta_Ativa ja barra a resposta, e
+        // nao mexer no Excl_Veto mantem o MOD_EXCL exatamente como estava.
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
         Excl_Veto  = Excl_Veto  & (~(1 << (num - 1)));
     }
     if(Work_E) Src_Acima_Fonte = Src_Acima_Fonte | (1 << (num - 1));
@@ -3079,10 +3091,16 @@ function Set_GT_Relig(num, v) {
 function Gatilho_Idx(pos) {
     return pos;
 }
+// 1.0.35 A CHAVE VOLTOU A SER CHAVE. A terceira linha dizia: havendo ALFA, o gatilho
+// nunca alterna, so desliga — e a opcao ALTERNA/FINALIZA da tela nao significava nada.
+// O modelo do Daniel diz o contrario, e com razao: "quando ALFA e GAMA estao no mesmo MOD,
+// GAMA vira uma CHAVE de ativacao/desativacao do ALFA no modo alterna, ou so finaliza no
+// modo finalizar". Agora a funcao faz exatamente o que a tela promete, com ALFA ou sem.
+// Vem em par com o Religa_Fonte: sem a mudanca de la, a chave era desfeita na entrada
+// seguinte do ALFA e nao mantinha nada desligado.
 function Gatilho_Alterna_G(num, g) {
     if((Get_Fin(num) >> g) & 1) return 0;
-    if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) return 1;
-    return 0;
+    return 1;
 }
 // v3: agora persistente — reaproveita o bit 5 do SPVAR_A, liberado
 // depois que FONTE_ON foi removido (redundante com S1-S4 todos OFF).

@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.34";
+const string DS_VERSAO    = "D-Sig 1.0.35";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -1554,7 +1554,8 @@ function Religa_Fonte(num) {
     if(Zona_Ativa_Fonte(num)) Work_E = 1;
     if(Work_E && !((Src_Acima_Fonte >> (num - 1)) & 1) && ((Resp_Off_Fonte >> (num - 1)) & 1)) {
         Resp_Off_Fonte = Resp_Off_Fonte & (~(1 << (num - 1)));
-        Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
         Excl_Veto  = Excl_Veto  & (~(1 << (num - 1)));
     }
     if(Work_E) Src_Acima_Fonte = Src_Acima_Fonte | (1 << (num - 1));
@@ -1737,8 +1738,7 @@ function Gatilho_Idx(pos) {
 }
 function Gatilho_Alterna_G(num, g) {
     if((Get_Fin(num) >> g) & 1) return 0;
-    if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) return 1;
-    return 0;
+    return 1;
 }
 function Ptime_Btn(idx) {
     if(idx == 0)  return get_ptime(PS5_L1);

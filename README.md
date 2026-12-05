@@ -107,7 +107,38 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.34.** **Um GAMA marcado FINALIZA voltou a finalizar.**
+**Versão 1.0.35.** **Um GAMA em ALTERNA voltou a ser chave.**
+
+Num MOD que tem ALFA, a opção **ALTERNA / FINALIZA** do GAMA não significava nada: os dois
+modos faziam a mesma coisa, e nenhum dos dois conseguia manter o MOD desligado. Medido
+antes, com o ALFA no `CIRCLE` e o TOGGLE no `TRIANGLE`, tocando o `TRIANGLE` com o `CIRCLE`
+solto — onde só uma chave pode mudar algo:
+
+| | o que o `SQUARE` fez |
+|---|---|
+| **ALTERNA**, antes | respondeu ao `CIRCLE` **as três vezes** — o `TRIANGLE` não fez nada |
+| **ALTERNA**, agora | respondeu, o `TRIANGLE` **desligou a chave**, a 2ª vez não respondeu, o `TRIANGLE` religou |
+| **FINALIZA** | responde sempre, e só derruba resposta **de pé** — como deve |
+
+E com o ALFA **segurado**, que é onde o FINALIZA age, a diferença fica nítida: os dois
+cortam, mas o FINALIZA deixa o ALFA religar e o ALTERNA não.
+
+```
+ALTERNA   corta aos 100 ms e MANTEM                (só o gatilho a levanta)
+FINALIZA  corta aos 100 ms e o ALFA religa aos 270
+```
+
+Vale para os quatro gestos — 2CLK, TOGGLE, HOLD e AFTER.
+
+É a regra do Daniel: *"quando ALFA e GAMA estão no mesmo MOD, GAMA vira uma chave de
+ativação/desativação do ALFA no modo alterna, ou só finaliza no modo finalizar."*
+
+**Nada a reconfigurar.** Um MOD com ALFA **nasce ligado**, inclusive a cada troca de
+domínio, então ele continua funcionando sem que você precise armar nada; a chave serve para
+desligá-lo quando você quiser. Na biblioteca é **1 MOD em 140** que passa a fazer o que
+pedia: *GPs e Rally* MOD 06, "Freio de mão Rally", cujo duplo-clique no `R3` não fazia nada.
+
+### 1.0.34 — um GAMA marcado FINALIZA voltou a finalizar
 
 Num MOD que tem ALFA, marcar um gatilho como **FINALIZA** não fazia absolutamente nada.
 Os quatro — 2CLK, TOGGLE, HOLD e AFTER — ficavam inertes: o botão era lido, o gesto era
@@ -249,7 +280,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **29 verificações** que executam o script num
+Cada publicação passa por um portão de **30 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

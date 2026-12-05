@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.34">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.34">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.35">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.35">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.34" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.35" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.34";
+const string DS_VERSAO    = "D-Sig 1.0.35";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -1686,7 +1686,8 @@ function Religa_Fonte(num) {
     if(Zona_Ativa_Fonte(num)) Work_E = 1;
     if(Work_E && !((Src_Acima_Fonte >> (num - 1)) & 1) && ((Resp_Off_Fonte >> (num - 1)) & 1)) {
         Resp_Off_Fonte = Resp_Off_Fonte & (~(1 << (num - 1)));
-        Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+        if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
         Excl_Veto  = Excl_Veto  & (~(1 << (num - 1)));
     }
     if(Work_E) Src_Acima_Fonte = Src_Acima_Fonte | (1 << (num - 1));
@@ -1869,8 +1870,7 @@ function Gatilho_Idx(pos) {
 }
 function Gatilho_Alterna_G(num, g) {
     if((Get_Fin(num) >> g) & 1) return 0;
-    if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) return 1;
-    return 0;
+    return 1;
 }
 function Ptime_Btn(idx) {
     if(idx == 0)  return get_ptime(PS5_L1);
@@ -6533,7 +6533,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.34" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.35" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7074,7 +7074,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.34" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.35" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

@@ -30,7 +30,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado. É o único arquivo que se edita à mão** |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação.** Limpa, publica, embute, propaga a versão e recusa entregar algo errado |
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
-| `ferramentas/testa_sim.py` | o portão de comportamento: 29 verificações que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão de comportamento: 30 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
 | `ferramentas/medir.py` | **o banco de medição.** Não é teste e não reprova nada: diz em quantos milissegundos cada função responde. Nove baterias; `python3 medir.py` roda todas. O que ele mediu está em [`COMPORTAMENTO.md`](../COMPORTAMENTO.md) |
@@ -1412,6 +1412,73 @@ resultado da 1.0.23; boot, EEPROM e 800 mil voltas de fuzz por jogo, idem; 240
 configurações sem ALFA sorteadas batem com um modelo independente; o órfão, o
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
+
+### 1.0.35 — a chave voltou a ser chave (05/12/2026)
+
+**Só o script mudou.** O app não mudou uma linha. Continua sem passar pelo Zen Studio nem
+pelo aparelho.
+
+O modelo do Daniel para o GAMA, em nove afirmações, foi medido uma por uma. Oito batiam.
+Esta não:
+
+> *"Quando ALFA e GAMA estão no mesmo mod, GAMA vira uma 'chave' de ativação/desativação do
+> ALFA no modo alterna, ou só finaliza no modo finalizar."*
+
+Medido antes, `ALFA CIRCLE` + `TOGGLE TRIANGLE`, o `TRIANGLE` tocado com o `CIRCLE` solto:
+
+```
+ALTERNA  0:100 150:0 300:100 450:0 600:100 750:0   <- o TRIANGLE nao fez nada
+FINALIZA 0:100 150:0 300:100 450:0 600:100 750:0   <- identico
+```
+
+**Duas linhas, as duas no caminho do estado.**
+
+A primeira, no `Gatilho_Alterna_G`, dizia que havendo ALFA o gatilho **nunca** alterna:
+
+```c
+if((Get_Fin(num) >> g) & 1) return 0;
+if(Get_Fonte_Tipo(num) == FONTE_NENHUMA) return 1;   // <- esta
+return 0;
+```
+
+A segunda, no `Religa_Fonte`, remarcava o `Inst_Ativa` **incondicionalmente** na borda de
+entrada do ALFA. Mesmo que a primeira fosse corrigida sozinha, a chave seria desfeita na
+entrada seguinte do ALFA e não manteria nada desligado. Por isso as duas vêm em par:
+
+```c
+if(!Tem_Gatilho_Estado(num)) Inst_Ativa = Inst_Ativa | (1 << (num - 1));
+```
+
+`Tem_Gatilho_Estado` é exatamente *"tem gatilho não marcado FINALIZA"*. Tendo um, o
+`Inst_Ativa` pertence a ele. Marcado FINALIZA, a função devolve 0, a linha roda como sempre
+e o ALFA segue sendo quem religa — a outra metade do modelo.
+
+O `Resp_Off_Fonte` e o `Excl_Veto` continuam sendo limpos **nos dois casos**: com a chave
+desligada o `Inst_Esta_Ativa` já barra a resposta, e não tocar no `Excl_Veto` deixa o
+MOD_EXCL exatamente como estava.
+
+**O nascimento não precisou de nada.** A regra `v3zc` do `Inicializar_Estado` já diz "com
+fonte nasce LIGADA, sem fonte nasce DESLIGADA", e ela roda a cada troca de domínio. Então
+um MOD com ALFA continua nascendo funcional e a chave só serve para desligá-lo — que é o
+único arranjo aceitável para quem não quer armar nada antes de jogar.
+
+**Custo: zero variável.**
+
+**O portão ganhou a 30ª verificação**, e o par com a do FINALIZA é o que a torna barata: o
+MOD_17 é o MOD_16 com o modo trocado e a mesma entrada, e **um só roteiro** separa os dois.
+Rodada contra o script anterior, reprova com o traço exato (`500:100 600:0 1000:100
+1100:0` — o ALFA ressuscitou a resposta aos 1000).
+
+**O fuzz não pegou isto**, e vale registrar: o hash configurado não mudou. A combinação
+ALFA + gatilho em ALTERNA não aparece no corpus, e é por isso que a verificação dirigida
+existe.
+
+**Impacto na biblioteca: 1 MOD em 140** — *GPs e Rally* MOD 06, "Freio de mão Rally", ALFA
+no `TOUCH` com 2CLK no `R3` não marcado, onde o duplo-clique efetivamente não fazia nada.
+
+**Em aberto**, para a seção 4 do manual: a tela oferece ALTERNA/FINALIZA e agora a escolha
+importa sempre — mas ela não explica que com ALFA o modo decide *quem religa*, e sem ALFA
+decide *se liga*.
 
 ### 1.0.34 — o FINALIZA com ALFA não finalizava nada (05/12/2026)
 

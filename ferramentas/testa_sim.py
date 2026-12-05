@@ -644,6 +644,10 @@ try:
                 # ele LE o L3 e o TRIANGLE fisicos e ESCREVE o CROSS (out6), que nenhuma
                 # outra verificacao olha.
                 _dmod(15, fonte=9, tipo=0, gTog=10, finTog=1, dst=[7, 0, 0, 0])
+                # item 13 (a chave): o PAR do 15. Mesmo ALFA (L3) e mesmo gatilho
+                # (TRIANGLE), so que em ALTERNA, escrevendo o SQUARE (out8). O MESMO
+                # roteiro prova as duas metades do modelo de uma vez.
+                _dmod(16, fonte=9, tipo=0, gTog=10, finTog=0, dst=[9, 0, 0, 0])
                 _dc = os.path.join(tmp, 'direct.json')
                 json.dump(_dj, open(_dc, 'w', encoding='utf-8'))
                 _dg = os.path.join(tmp, 'direct.gpc')
@@ -805,8 +809,9 @@ try:
                     # FINALIZA. L3 500-900, TRIANGLE 600-620, L3 de novo em 1000.
                     #   certo        : sobe 500, CAI ~600-620, e o ALFA religa em 1000
                     #   1.0.11 e antes: sobe 500 e SO cai aos 900, quando o L3 sai
-                    _tf = _du('500 2 100\n600 9 100\n620 9 0\n900 2 0\n'
-                              '1000 2 100\n1100 2 0\nEND 1500\n', [6])['6']
+                    _rtf = _du('500 2 100\n600 9 100\n620 9 0\n900 2 0\n'
+                               '1000 2 100\n1100 2 0\nEND 1500\n', [6, 8])
+                    _tf = _rtf['6']
                     _tf = [x for x in _tf if not (x[0] == 0 and x[1] == 0)]
                     _okf = (len(_tf) == 4 and _tf[0] == (500, 100)
                             and 600 <= _tf[1][0] <= 630 and _tf[1][1] == 0
@@ -814,6 +819,24 @@ try:
                     passo('um GAMA marcado FINALIZA finaliza, mesmo havendo ALFA',
                           _okf, ' '.join('%d:%d' % x for x in _tf) if not _okf else
                           'TOGGLE FIN corta aos %d ms; o ALFA religa aos 1000' % _tf[1][0])
+
+                    # --- 13. O GAMA EM ALTERNA E CHAVE (1.0.35) --------
+                    # A outra metade do modelo do Daniel: "quando ALFA e GAMA estao no
+                    # mesmo MOD, GAMA vira uma CHAVE de ativacao/desativacao do ALFA no
+                    # modo alterna, ou so finaliza no modo finalizar". O MOD_17 e o MOD_16
+                    # com a MESMA entrada e o modo trocado, e o mesmo roteiro separa os
+                    # dois: desligada a chave, a reentrada do L3 aos 1000 NAO pode
+                    # ressuscitar a resposta.
+                    #   certo        : sobe 500, cai ~600, e FICA CAIDA (so duas transicoes)
+                    #   1.0.34 e antes: igual ao FINALIZA — o ALFA religava aos 1000, porque
+                    #                   o Gatilho_Alterna_G devolvia "so desliga" havendo
+                    #                   ALFA e o Religa_Fonte remarcava o Inst_Ativa
+                    _tk = [x for x in _rtf['8'] if not (x[0] == 0 and x[1] == 0)]
+                    _okk = (len(_tk) == 2 and _tk[0] == (500, 100)
+                            and 600 <= _tk[1][0] <= 630 and _tk[1][1] == 0)
+                    passo('um GAMA em ALTERNA e chave: desligado, o ALFA nao religa',
+                          _okk, ' '.join('%d:%d' % x for x in _tk) if not _okk else
+                          'a chave caiu aos %d ms e o L3 nao a levantou' % _tk[1][0])
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
