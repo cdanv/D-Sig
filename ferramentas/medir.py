@@ -670,8 +670,24 @@ def b_beta(T):
     print('     No segundo caso a zona abriu em 500 ms e o MOD ligou no MESMO quadro: o')
     print('     get_ptime do L2 ja contava desde o toque leve. O limiar impediu o disparo')
     print('     enquanto a forca era baixa, mas nao reiniciou o relogio quando ela subiu.')
-    print('     Consertar custa 30 inteiros (um por MOD, so o HOLD usa o G_Ptime) mais um')
-    print('     par de arvores Get_/Set_. Em aberto.')
+    print('     Consertar custaria 30 inteiros (um por MOD, so o HOLD usa o G_Ptime) mais')
+    print('     um par de arvores Get_/Set_: a linha RAM iria de 634 para ~664 de 1.024.')
+    print('     DECISAO DO DANIEL, 05/12/2026: FICA COMO ESTA — medido o custo contra o')
+    print('     beneficio, nao paga. Limite conhecido e escrito, nao defeito esquecido.')
+    print('     BLOK, 2CLK, TOGGLE e AFTER ficaram inteiramente protegidos pela zona:')
+    print('     nenhum deles consulta o G_Ptime (conferido: so o Gatilho_HPHOLD_v3 chama, e')
+    print('     o Ptime_Btn so e chamado pelo G_Ptime). A limitacao e do HOLD, e so dele.')
+    print('     E no AFTER, que conta da SOLTURA, "sair da zona" passou a ser a soltura:')
+    c = trincas({'x': {'d1': 1, 'tipo': 1, 'gAfter': ib('L2'), 'gAfterT': 5, 'tin': 10,
+                       'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+    for rot, o in (('80, solta de vez em 60 ms', ['I %d 80' % L2x, 'S 60', 'I %d 0' % L2x, 'S 900']),
+                   ('80, cai para 20 (ainda toca)', ['I %d 80' % L2x, 'S 60', 'I %d 20' % L2x, 'S 900']),
+                   ('so 20: nunca entra na zona', ['I %d 20' % L2x, 'S 60', 'I %d 0' % L2x, 'S 900'])):
+        ev, _, _ = roda(cena_de(c, o, watch=[SQ]))
+        st = [t for t, b, x in ev if x]
+        print('       %-30s -> %s' % (rot, 'LIGA em %d ms' % st[0] if st else 'nao liga'))
+    print('       (o dedo continua no gatilho e o AFTER arma; e quem nunca entrou na zona')
+    print('        nao arma nada, porque nao houve soltura de nada)')
     print()
     print('   O REPOUSO — uma condicao de zona que nao e campo nenhum (Ent_Trava, v3z1)')
     c = trincas({'x': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'passivo': 1,

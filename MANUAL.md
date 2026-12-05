@@ -458,7 +458,7 @@ O `MULT` continua sendo **amplitude** no caso sem ALFA, não ganho: os 6 MODs da
 afetados são todos `STATIC x1.0`, e virar ganho faria a resposta seguir a força — um STATIC
 deixaria de ser estático. É também o que o modelo do Daniel diz do caso sem fonte.
 
-#### O que ainda falta, e é decisão
+#### O limite que ficou, por decisão
 
 **O relógio do HOLD começa no toque físico, não na zona.** Medido, HOLD em L2 com `APÓS
 50 ms` e `THR_IN 50`:
@@ -472,9 +472,30 @@ O limiar impediu o disparo enquanto a força era baixa, mas não reiniciou o rel
 ela subiu: `get_ptime` conta desde o toque leve. Para uma mão que descansa no gatilho antes
 de apertar, o HOLD vira instantâneo.
 
-Consertar custa **30 inteiros** — um por MOD, e só um, porque o `G_Ptime` é usado apenas
-pelo HOLD e um MOD tem um HOLD só — mais um par de árvores `Get_`/`Set_`. Está medido e
-registrado; a decisão é do Daniel.
+Consertar custaria **30 inteiros** — um por MOD, e só um, porque o `G_Ptime` é usado apenas
+pelo HOLD e um MOD tem um HOLD só — mais um par de árvores `Get_`/`Set_`, levando a linha
+RAM de 634 para cerca de 664 das 1.024 variáveis.
+
+> **Decisão do Daniel, 05/12/2026: fica como está.** Medido o custo contra o benefício, não
+> paga. É um limite conhecido, escrito, e não um defeito esquecido.
+
+O que existe sem gastar nada, para quem precisar: os outros quatro gatilhos — **BLOK, 2CLK,
+TOGGLE e AFTER** — ficaram inteiramente protegidos pela zona. Conferido no código, não
+suposto: `G_Ptime` é chamado só pelo `Gatilho_HPHOLD_v3`, e `Ptime_Btn` só pelo `G_Ptime`.
+Um MOD onde o descanso no gatilho incomoda pode trocar o HOLD por um TOGGLE com `THR_IN`,
+ou levar o HOLD para um botão digital. A limitação é do HOLD analógico, e só dele.
+
+E no **AFTER**, que conta da soltura, **sair da zona passou a ser a soltura.** Medido, AFTER
+em L2 com `THR_IN 50` e 500 ms:
+
+| | |
+|---|---|
+| sobe a 80, solta de vez em 60 ms | liga em 560 ms |
+| sobe a 80, **cai para 20** em 60 ms — o dedo continua no gatilho | liga em 560 ms |
+| só 20, nunca entra na zona | **não liga** |
+
+As duas primeiras linhas são o que se quer: aliviar a força vale como soltar. A terceira
+também: quem nunca entrou na zona não arma nada, porque não houve soltura de nada.
 
 ### 3.7 O repouso — uma condição de zona que não é campo nenhum
 
@@ -503,7 +524,8 @@ libera.
    fica ativa desde o boot, o `Religa_Fonte` só religa na **borda** de entrada, e sem borda
    as respostas nunca voltam. Botão escapa porque a zona dele é "apertado". É o item 1 do
    plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e 0 dos 140 MODs da biblioteca o usa.
-2. **O relógio do HOLD na zona** (§3.6) — 30 inteiros, medido, à espera de decisão.
+2. ~~O relógio do HOLD na zona~~ — **decidido em 05/12/2026: fica como está** (§3.6). Os
+   outros quatro gatilhos estão protegidos; a limitação é do HOLD analógico.
 3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100.
 4. **A saturação não avisa.** Medido, o ponto em que a saída trava em 100: entrada **53**
    no x1.9, **67** no x1.5, **100** no x1.0. No x1.9, 48 dos 100 valores de entrada saem
