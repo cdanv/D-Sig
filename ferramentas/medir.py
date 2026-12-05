@@ -627,11 +627,51 @@ def b_beta(T):
     print('     mesma coisa, e so deixam de ser quando atuam juntas.')
     print('     E o tempo de um HOLD em L2 nao ve a forca: sobe no mesmo instante com L2 em 5')
     print('     e com L2 em 80.')
-    print('     O THR_IN esta GRAVADO no registro (tin=10) e nunca e consultado: o gatilho')
-    print('     usa event_press, que no GPC e "valor != 0 e antes era 0" — sem limiar algum.')
-    print('     Pela regra do Daniel (ALFA e GAMA sao a mesma coisa, uma fonte), a mesma')
-    print('     fonte deveria ter as mesmas condicoes nos dois campos. Em aberto, na secao')
-    print('     do GAMA: um toque de 1 por cento no L2 liga o MOD hoje.')
+    print()
+    print('   A ZONA NO GATILHO ANALOGICO — o conserto da 1.0.11 / 1.0.33')
+    R2x = g('R2')
+    print('     GAMA TOGGLE em L2, SEM ALFA, THR_IN 50, varrendo a forca:')
+    for v in (1, 20, 45, 50, 80):
+        c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'tin': 10,
+                           'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+        ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 50', 'I %d 0' % L2x, 'S 30'], watch=[SQ]))
+        print('       L2 = %-3d -> %s' % (v, 'LIGA' if [1 for t, b, x in ev if x] else 'nao liga'))
+    print('     (antes da 1.0.11 os cinco ligavam, inclusive o de 1 por cento)')
+    print('     THR_OUT, janela de 20 a 60, no mesmo GAMA:')
+    for v in (10, 40, 80):
+        c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'tin': 4, 'tout': 12,
+                           'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+        ev, _, _ = roda(cena_de(c, ['I %d %d' % (L2x, v), 'S 50', 'I %d 0' % L2x, 'S 30'], watch=[SQ]))
+        print('       L2 = %-3d -> %s' % (v, 'LIGA' if [1 for t, b, x in ev if x] else 'nao liga'))
+    print('     E O QUE NAO PODE MUDAR:')
+    c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('CIRCLE'), 'tin': 10,
+                       'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+    ev, _, _ = roda(cena_de(c, toque(CI, 20, 60), watch=[SQ]))
+    print('       gatilho DIGITAL com THR_IN 50 (CIRCLE): %s' %
+          ('ignora o limiar, liga' if [1 for t, b, x in ev if x] else 'NAO LIGA — ERRADO'))
+    c = trincas({'x': {'d1': 1, 'tipo': 1, 'gTog': ib('L2'), 'gHold': ib('R2'), 'gHoldT': 0,
+                       'tin': 10, 'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+    for rot, o in (('L2 em 20', ['I %d 20' % L2x, 'S 60']), ('L2 em 80', ['I %d 80' % L2x, 'S 60']),
+                   ('R2 em 20', ['I %d 20' % R2x, 'S 200']), ('R2 em 80', ['I %d 80' % R2x, 'S 200'])):
+        ev, _, _ = roda(cena_de(c, o, watch=[SQ]))
+        st = [t for t, b, x in ev if x]
+        print('       gatilhos nos DOIS analogicos, %-9s -> %s' %
+              (rot, 'LIGA em %d ms' % st[0] if st else 'nao liga'))
+    print('     O QUE AINDA FALTA, e e decisao do Daniel: o RELOGIO do HOLD comeca no toque')
+    print('     fisico, nao na zona. HOLD em L2, APOS 50 ms, THR_IN 50:')
+    c = trincas({'x': {'d1': 1, 'tipo': 1, 'gHold': ib('L2'), 'gHoldT': 0, 'tin': 10,
+                       'dst': [id_('SQUARE'), 0, 0, 0]}})['x']
+    for rot, o in (('aperta direto em 80', ['I %d 80' % L2x, 'S 500']),
+                   ('descansa em 20 por 500 ms, depois 80',
+                    ['I %d 20' % L2x, 'S 500', 'I %d 80' % L2x, 'S 300'])):
+        ev, _, _ = roda(cena_de(c, o, watch=[SQ]))
+        st = [t for t, b, x in ev if x]
+        print('       %-38s -> %s' % (rot, 'LIGA em %d ms' % st[0] if st else 'nao liga'))
+    print('     No segundo caso a zona abriu em 500 ms e o MOD ligou no MESMO quadro: o')
+    print('     get_ptime do L2 ja contava desde o toque leve. O limiar impediu o disparo')
+    print('     enquanto a forca era baixa, mas nao reiniciou o relogio quando ela subiu.')
+    print('     Consertar custa 30 inteiros (um por MOD, so o HOLD usa o G_Ptime) mais um')
+    print('     par de arvores Get_/Set_. Em aberto.')
     print()
     print('   O REPOUSO — uma condicao de zona que nao e campo nenhum (Ent_Trava, v3z1)')
     c = trincas({'x': {'d1': 1, 'tipo': 0, 'fonte': if_('L2'), 'passivo': 1,

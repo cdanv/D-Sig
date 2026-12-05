@@ -386,9 +386,12 @@ ali não há fonte a comparar.
 
 ### 3.6 A mesma fonte nos dois campos
 
-Resposta curta à pergunta: **não.** Um GAMA em `L2` ou `R2` não tem o BETA que um ALFA em
-`L2`/`R2` tem — e os três campos divergem de três maneiras diferentes. Medido, com o mesmo
-BETA escrito nos dois casos:
+**Consertado na 1.0.11** (1.0.33 na linha antiga). O que segue é o que havia antes, porque
+é o que explica a mudança — e o quadro final está no fim da seção.
+
+Até a 1.0.10, um GAMA em `L2` ou `R2` **não** tinha o BETA que um ALFA em `L2`/`R2` tem, e
+os três campos divergiam de três maneiras diferentes. Medido, com o mesmo BETA escrito nos
+dois casos:
 
 | campo escrito | como **ALFA** em L2 | como **GAMA** em L2 |
 |---|---|---|
@@ -417,10 +420,61 @@ O motivo está no `Gatilho_Alterna_G`: havendo fonte, o gatilho **só finaliza**
 a zona do ALFA, e a zona obedece ao BETA. É a frase do Daniel medida nos dois sentidos: ALFA
 e GAMA são a mesma coisa, e só deixam de ser quando atuam juntas.
 
-Pela regra de §3.1 a divergência do primeiro quadro é uma assimetria, não uma escolha: a
-mesma fonte, com a mesma condição escrita, obedece num campo e ignora no outro. Fica **em
-aberto para a seção do GAMA**, que é onde o Daniel pediu para tratar. O dado já existe no
-registro; falta o motor consultá-lo e a tela oferecê-lo.
+#### O que a 1.0.11 mudou
+
+Pela regra de §3.1 a divergência era uma assimetria, não uma escolha. O gatilho analógico
+passou a **ser** a fonte quando não há ALFA, e a obedecer à mesma zona. Medido depois:
+
+| GAMA TOGGLE em L2, sem ALFA, `THR_IN 50` | antes | depois |
+|---|---|---|
+| L2 = 1 | liga | **não liga** |
+| L2 = 20 | liga | **não liga** |
+| L2 = 45 | liga | **não liga** |
+| L2 = 50 | liga | liga |
+| L2 = 80 | liga | liga |
+
+E o `THR_OUT` passou a fechar a janela: com `20 a 60`, o L2 em 10 não liga, em 40 liga, em
+80 não liga.
+
+Três invariantes que a mudança **não** podia tocar, e não tocou:
+
+1. **Com ALFA, nada muda** — o BETA é do ALFA e o gatilho só finaliza. Medido: `L2 = 5` e
+   `30` não fazem nada, `80` responde, igual a antes.
+2. **Gatilho digital ignora o limiar.** Um `THR_IN 50` num GAMA no CIRCLE não impede nada —
+   botão não tem força.
+3. **Um MOD com gatilhos nos dois analógicos** funciona com os dois independentes. É por
+   isso que as máscaras de borda são duas: o MOD_07 do GPs e Rally e o MOD_11 do GTA VI
+   fazem isso hoje.
+
+Como se consertou, em três pontos de passagem: `Gat_Zona_Abrir(num)` no **alto** do
+`Run_Instance_v3` (antes de qualquer retorno antecipado, senão um retorno pelo `Ent_Trava`
+deixaria a borda velha de pé); `G_Ler` devolvendo 0 fora da zona; e `G_Press` usando a
+**borda da zona** em lugar da borda física, porque `event_press` dispara em "valor ≠ 0" e o
+que interessa é "entrou na zona". Custo: nove inteiros, nenhum por MOD, menos os dois que
+saíram — saldo de sete. E a regra da zona passou a existir **uma vez** (`Zona_Thr`), usada
+pela fonte e pelos gatilhos.
+
+O `MULT` continua sendo **amplitude** no caso sem ALFA, não ganho: os 6 MODs da biblioteca
+afetados são todos `STATIC x1.0`, e virar ganho faria a resposta seguir a força — um STATIC
+deixaria de ser estático. É também o que o modelo do Daniel diz do caso sem fonte.
+
+#### O que ainda falta, e é decisão
+
+**O relógio do HOLD começa no toque físico, não na zona.** Medido, HOLD em L2 com `APÓS
+50 ms` e `THR_IN 50`:
+
+| | |
+|---|---|
+| aperta direto em 80 | liga em 50 ms — correto |
+| descansa em 20 por 500 ms, depois 80 | **liga em 500 ms**, no quadro em que a zona abriu |
+
+O limiar impediu o disparo enquanto a força era baixa, mas não reiniciou o relógio quando
+ela subiu: `get_ptime` conta desde o toque leve. Para uma mão que descansa no gatilho antes
+de apertar, o HOLD vira instantâneo.
+
+Consertar custa **30 inteiros** — um por MOD, e só um, porque o `G_Ptime` é usado apenas
+pelo HOLD e um MOD tem um HOLD só — mais um par de árvores `Get_`/`Set_`. Está medido e
+registrado; a decisão é do Daniel.
 
 ### 3.7 O repouso — uma condição de zona que não é campo nenhum
 
@@ -449,7 +503,7 @@ libera.
    fica ativa desde o boot, o `Religa_Fonte` só religa na **borda** de entrada, e sem borda
    as respostas nunca voltam. Botão escapa porque a zona dele é "apertado". É o item 1 do
    plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e 0 dos 140 MODs da biblioteca o usa.
-2. **A assimetria ALFA/GAMA de §3.6** — para a seção do GAMA.
+2. **O relógio do HOLD na zona** (§3.6) — 30 inteiros, medido, à espera de decisão.
 3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100.
 4. **A saturação não avisa.** Medido, o ponto em que a saída trava em 100: entrada **53**
    no x1.9, **67** no x1.5, **100** no x1.0. No x1.9, 48 dos 100 valores de entrada saem

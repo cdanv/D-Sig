@@ -107,6 +107,30 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
+**Versão 1.0.33.** **Um GAMA em `L2` ou `R2` passou a obedecer ao THR_IN e ao THR_OUT.**
+
+Antes, um MOD sem ALFA com o GAMA num gatilho analógico ligava com **qualquer** toque. Um
+`THR_IN` escrito no MOD ficava gravado e ignorado: o gatilho usa `event_press`, que é
+*"valor diferente de zero"*, e um toque de **1%** no L2 já ligava o MOD. Para uma mão que
+treme, isso é um disparo falso a cada roçar.
+
+Agora o gatilho analógico **é** a fonte, e obedece ao BETA como um ALFA em `L2`/`R2` sempre
+obedeceu — fora da zona ele não vê nada: nem nível, nem borda. É a regra do Daniel: ALFA e
+GAMA são a mesma coisa, e só deixam de ser a mesma coisa quando atuam juntas. Havendo ALFA,
+nada muda: o BETA é do ALFA e o gatilho apenas finaliza.
+
+O painel **BETA do app passou a aparecer** nesse caso, com `MULT`, `SINAL`, `THR_IN` e
+`THR_OUT` — antes ele mostrava só os dois primeiros, porque olhava a fonte e não o MOD. O
+menu do aparelho ganhou as mesmas quatro linhas.
+
+E a regra da zona virou **uma função só** (`Zona_Thr`), usada pela fonte e pelos gatilhos.
+Antes existia em um lugar; agora que são dois usos, não há como divergirem. Com isso saíram
+duas variáveis que só serviam para guardar o limiar durante a comparação.
+
+**Nenhum MOD existente muda de comportamento na prática:** os 6 MODs da biblioteca com GAMA
+em `L2`/`R2` e sem ALFA têm `THR_IN` em **5**, e um toque de verdade passa de 5 no primeiro
+quadro. O que muda é que agora o número pode ser levantado.
+
 **Versão 1.0.32.** **Os eixos do touchpad passaram a ser eixos.**
 
 `TOUCH_X` e `TOUCH_Y` tinham uma categoria própria no BETA que oferecia **só o MULT**, e o

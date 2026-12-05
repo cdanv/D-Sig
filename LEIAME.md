@@ -1413,6 +1413,65 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.33 — o GAMA analógico obedece ao BETA (05/12/2026)
+
+**O script e o app mudaram.** Continuam sem passar pelo Zen Studio nem pelo aparelho.
+
+Pedido do Daniel: *"ao colocar o R2 ou L2 nos GAMAs o BETA não se ajusta como deveria"*, e
+a regra que o justifica: *"ALFA e GAMA são absolutamente a mesma coisa. Só deixam de ser a
+mesma coisa quando estão atuando juntas."*
+
+Medido antes de mexer, o mesmo `L2` com o mesmo BETA escrito nos dois campos:
+
+| campo escrito | como ALFA em L2 | como GAMA em L2 |
+|---|---|---|
+| MULT x0.5, L2 em 20 / 50 / 100 | 10 / 25 / 50 (ganho) | 50 / 50 / 50 (amplitude) |
+| THR_IN 50, L2 em 5 | não responde | **liga** (e liga com L2 = 1) |
+| janela 20 a 60, L2 em 80 | sai da zona, cai | fica ligado |
+
+A causa: o gatilho não enxerga a força, só o zero/não-zero. E o `THR_IN` estava **gravado**
+no registro e nunca consultado.
+
+#### O que mudou no motor
+
+Três pontos de passagem, e só eles: `G_Ler`, `G_Press` e `Gat_Zona_Abrir`.
+
+- `Gat_Zona_Abrir(num)` roda no **alto** do `Run_Instance_v3`, antes de qualquer retorno
+  antecipado. No alto de propósito: se a máscara fosse escrita no fim, um retorno pelo
+  `Ent_Trava` deixaria a borda velha de pé e o gatilho dispararia na volta seguinte.
+- `G_Ler` devolve 0 fora da zona — o gatilho não vê nível nenhum.
+- `G_Press` usa a **borda da zona** em vez da borda física. Não dá para usar `event_press`:
+  ele dispara em "valor != 0", e o que interessa é "entrou na zona".
+- Só vale **sem ALFA**. Havendo ALFA o `Gat_Zona` sai FALSE e nada muda — o que o banco já
+  media antes desta versão.
+
+**Custo: nove inteiros, nenhum por MOD.** Duas das nove são máscaras por MOD (bit `num-1`),
+e são **duas** porque a borda depende do limiar daquele MOD e porque um MOD pode ter
+gatilhos nos dois analógicos — o MOD_07 do GPs e Rally e o MOD_11 do GTA VI fazem isso
+hoje. Com a saída de `Pipe_Raw` e `Pipe_Thr`, o saldo é de sete.
+
+#### A regra da zona passou a existir uma vez
+
+`Zona_Thr(v, lo, hi)` — os três ramos (sem teto, janela, janela invertida) saíram de dentro
+do `Zona_Ativa_Fonte` para uma função com parâmetros, que a fonte e os gatilhos chamam. Com
+dois usos, duas cópias divergiriam; com uma função, não há o que divergir.
+
+#### O que mudou na tela
+
+O app ganhou `catBeta(m)`, que olha **o MOD** e não só a fonte: sem ALFA e com GAMA
+analógico, a categoria é `gatilho-sem-alfa` e o painel mostra `MULT`, `SINAL`, `THR_IN` e
+`THR_OUT`. O menu do aparelho ganhou a categoria `CAT_GAT_SA` com as mesmas quatro linhas,
+e o remapa de campo vive em um lugar só (`Bt_Campo`), porque a ordem da tela (MULT, SINAL,
+THR_IN, THR_OUT) não é a ordem dos campos no registro (MULT, THR_IN, THR_OUT, DIR).
+
+#### O que NÃO mudou, e por quê
+
+O `MULT` continua sendo **amplitude** no caso sem ALFA, não ganho. Os 6 MODs da biblioteca
+afetados são todos `STATIC` com `MULT x1.0`: transformar o MULT em ganho faria a resposta
+seguir a força e um STATIC deixaria de ser estático. É também o que o próprio modelo do
+Daniel diz do caso sem fonte — *"a multiplicação e a direção é o próprio DELTA que assume
+para si"*.
+
 ### 1.0.32 — os eixos do touchpad são eixos (04/12/2026)
 
 **O script e o app mudaram.** Continuam sem passar pelo Zen Studio nem pelo aparelho.

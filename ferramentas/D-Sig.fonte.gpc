@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.32";
+const string DS_VERSAO    = "D-Sig 1.0.33";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -617,6 +617,10 @@ define CAT_BOTAO   = 3;   // sem condicional nenhum
 // como CAT_BOTAO em todo lugar (Get_Fonte_Categoria nao muda); quem a usa e o Beta_Cat,
 // que decide se a tela do BETA existe e quais campos ela tem.
 define CAT_NENHUMA = 4;   // BETA sem ALFA: MULT e SINAL
+// 1.0.33: sem ALFA, mas com um GAMA em L2/R2 — o gatilho E a fonte, entao o BETA e o de um
+// gatilho MAIS o SINAL: MULT(0), SINAL(1), THR_IN(2), THR_OUT(3). Nao e CAT_GATILHO porque
+// ali o MULT e ganho e nao ha SINAL; nao e CAT_NENHUMA porque ali nao ha limiar.
+define CAT_GAT_SA  = 5;   // BETA sem ALFA com gatilho analogico
 // --- Condicionais de fonte (v3) — bits do SPVAR_B ---
 // v3z8 RELAYOUT DAS CONDICIONAIS — para abrir o unico bit livre do sistema.
 // Os tres SPVARs por instancia estavam 32/32 ocupados, e as 64 SPVARs da EEPROM todas
@@ -933,6 +937,28 @@ int Gc_Dcp               = 0;   // Print_Gama_Cfg_Row: o campo da linha em desen
 // proprio destino se encerraria sozinho. A regra e pela CONFIGURACAO (nao por quem
 // escreveu de fato), porque o acumulador guarda o maior valor e nao o autor.
 define SHIFT_VE          = 4;
+// 1.0.33: A ZONA DO BETA APLICADA AOS GATILHOS ANALOGICOS (L2 e R2).
+// Decisao do Daniel: ALFA e GAMA sao a mesma coisa — uma fonte —, e so deixam de ser a
+// mesma coisa quando atuam juntas. Logo um GAMA em L2/R2 tem de obedecer ao THR_IN e ao
+// THR_OUT do MOD, como um ALFA em L2/R2 sempre obedeceu. Antes nao obedecia: o gatilho usa
+// event_press, que no GPC e "valor != 0 e antes era zero", e um toque de 1% ligava o MOD.
+// SO VALE SEM ALFA. Havendo ALFA, o BETA e do ALFA e o gatilho apenas finaliza
+// (Gatilho_Alterna_G devolve 0) — era o que o banco ja media antes desta versao.
+// CUSTO: nove inteiros, nenhum por MOD. As duas mascaras sao por MOD (bit num-1) porque a
+// BORDA da zona depende do limiar DAQUELE MOD: dois MODs no mesmo L2 com limiares
+// diferentes entram na zona em instantes diferentes. Sao duas, e nao uma, porque um MOD
+// pode ter gatilhos nos DOIS analogicos — o MOD_07 do GPs e Rally e o MOD_11 do GTA VI
+// fazem isso hoje.
+int Gat_Zona             = FALSE;   // este MOD aplica a zona aos gatilhos analogicos?
+int Gat_Lo               = 0;       // THR_IN  * 5
+int Gat_Hi               = 0;       // THR_OUT * 5
+int Gat_L2_Now           = FALSE;   // o L2 esta na zona DESTE MOD nesta volta?
+int Gat_R2_Now           = FALSE;
+int Gat_L2_Ant           = FALSE;   // e estava na volta anterior? (para a borda)
+int Gat_R2_Ant           = FALSE;
+int Gat_Zn_L2            = 0;       // mascara por MOD: estava na zona na volta anterior
+int Gat_Zn_R2            = 0;
+int Zn_Abs               = 0;       // o modulo em avaliacao dentro do Zona_Thr
 int Ve_On                = FALSE;   // o gatilho em avaliacao enxerga o DELTA?
 int Msk_Ve               = 0;       // estatica: MODs com algum gatilho que enxerga o DELTA.
                                     // E o que poupa os outros MODs de consultar o Fin a cada volta.
@@ -949,8 +975,10 @@ int Ct_07=0; int Ct_08=0; int Ct_09=0; int Ct_10=0; int Ct_11=0; int Ct_12=0; in
    // retorno de Cycle_Mod (máscara modo)
 // === Fase 3 — pipeline ===
 int Pipe_Val             = 0;   // valor processado do eixo (-100..100)
-int Pipe_Raw             = 0;   // valor bruto lido do eixo físico
-int Pipe_Thr            = 0;   // threshold em unidades de eixo
+// 1.0.33: Pipe_Raw e Pipe_Thr SAIRAM. Eles existiam so para guardar o THR_IN e o THR_OUT
+// enquanto o Zona_Ativa_Fonte comparava — e a comparacao virou a funcao Zona_Thr, que usa
+// parametros. Duas variaveis de 1.024 de volta, e dois nomes a menos para confundir com o
+// Pipe_Val, que e o unico dos tres que ainda tem dono.
 // v7g: acumuladores por destino (0-17). O comentario dizia 0-13 desde antes da v3zc,
 // quando os quatro D-pads entraram como destinos 14-17. Guardam o valor de MAIOR
 // intensidade do ciclo
@@ -2002,6 +2030,7 @@ function Mnu_Beta() {
     // 1.0.32: o ramo do CAT_TOUCH saiu com a categoria — o touch agora e EIXO e cai no else.
     if(Bt_Cat == CAT_GATILHO)        Bt_Max = 2;
     else if(Bt_Cat == CAT_NENHUMA)   Bt_Max = 1;
+    else if(Bt_Cat == CAT_GAT_SA)    Bt_Max = 3;   // 1.0.33: MULT, SINAL, THR_IN, THR_OUT
     else                             Bt_Max = 3;     // CAT_EIXO
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
         Commit_Wz_Cond(WzSlot);
@@ -2018,7 +2047,15 @@ function Mnu_Beta() {
     // o campo sob o cursor: sem ALFA a 2a linha e o DIR (campo 3), mostrado como SINAL
     Bt_Campo = Wz_SubCursor;
     if(Bt_Cat == CAT_NENHUMA && Wz_SubCursor == 1) Bt_Campo = 3;
-    if(Bt_Cat == CAT_NENHUMA && Bt_Campo == 3 && (event_press(PS5_LEFT) || event_press(PS5_RIGHT))) {
+    // 1.0.33: sem ALFA com gatilho analogico a ordem da TELA e MULT, SINAL, THR_IN,
+    // THR_OUT — e a ordem dos CAMPOS continua 0=MULT 1=THR_IN 2=THR_OUT 3=DIR. O remapa
+    // vive aqui, num lugar so, em vez de a tela e o editor terem cada um a sua ideia.
+    if(Bt_Cat == CAT_GAT_SA) {
+        if(Wz_SubCursor == 1) Bt_Campo = 3;
+        else if(Wz_SubCursor == 2) Bt_Campo = 1;
+        else if(Wz_SubCursor == 3) Bt_Campo = 2;
+    }
+    if((Bt_Cat == CAT_NENHUMA || Bt_Cat == CAT_GAT_SA) && Bt_Campo == 3 && (event_press(PS5_LEFT) || event_press(PS5_RIGHT))) {
         // sem ALFA o SINAL so tem dois valores: NEG (0) e positivo (1, o ABS de sempre)
         if(Wz_Cond_Dir == F1_DIR_NEGATIVO) Wz_Cond_Dir = F1_DIR_ABSOLUTO;
         else                               Wz_Cond_Dir = F1_DIR_NEGATIVO;
@@ -2759,6 +2796,28 @@ function Ler_Fonte(num) {
 //   Antes caíam aqui pelo threshold e saíam sem o DIR — o único campo que lhes faltava.
 // ATENÇÃO Work_: Ler_Fonte toca só Work_N internamente — Work_C (categoria) e Work_A
 // (valor bruto) sobrevivem à chamada sem colisão. Confirmado pelo checador de Work_.
+// 1.0.33: A REGRA DA ZONA, EM UM LUGAR SO. Antes ela existia apenas dentro do
+// Zona_Ativa_Fonte; agora os gatilhos analogicos usam a MESMA funcao, e por isso nao ha
+// como as duas divergirem. Compara o MODULO: e por isso que ">= 50" deixa passar -50.
+// Usa Zn_Abs, variavel propria, para nao pisar no Work_ de quem chama — a funcao e chamada
+// de dentro do G_Ler, que roda no meio dos gatilhos.
+//   hi == 0        -> sem teto: ativa de lo para cima
+//   lo <= hi       -> janela: ativa DENTRO da faixa
+//   lo >  hi       -> janela INVERTIDA: ativa FORA da faixa (decisao de projeto, nao
+//                     acidente — e o terceiro ramo, e o banco o mede)
+function Zona_Thr(v, lo, hi) {
+    Zn_Abs = abs(v);
+    if(hi == 0) {
+        if(Zn_Abs < lo) return 0;
+        return 1;
+    }
+    if(lo <= hi) {
+        if(Zn_Abs < lo || Zn_Abs > hi) return 0;
+        return 1;
+    }
+    if(Zn_Abs > hi && Zn_Abs < lo) return 0;
+    return 1;
+}
 function Zona_Ativa_Fonte(num) {
     Work_D = Get_Fonte_Tipo(num);
     Work_C = Get_Fonte_Categoria(Work_D);
@@ -2766,16 +2825,7 @@ function Zona_Ativa_Fonte(num) {
         return Ler_Fonte(num) != 0;
     }
     Work_A = Ler_Fonte(num);
-    Pipe_Thr = Get_Cond_ThrIn(num) * 5;
-    Pipe_Raw = Get_Cond_ThrOut(num) * 5;
-    Work_N = abs(Work_A);
-    if(Pipe_Raw == 0) {
-        if(Work_N < Pipe_Thr) return 0;
-    } else if(Pipe_Thr <= Pipe_Raw) {
-        if(Work_N < Pipe_Thr || Work_N > Pipe_Raw) return 0;
-    } else {
-        if(Work_N > Pipe_Raw && Work_N < Pipe_Thr) return 0;
-    }
+    if(!Zona_Thr(Work_A, Get_Cond_ThrIn(num) * 5, Get_Cond_ThrOut(num) * 5)) return 0;
     if(Work_C == CAT_EIXO) {
         if(Get_Cond_Dir(num) == F1_DIR_POSITIVO && Work_A <= 0) return 0;
         if(Get_Cond_Dir(num) == F1_DIR_NEGATIVO && Work_A >= 0) return 0;
@@ -3312,12 +3362,38 @@ function Ve_Liga(num, g, b) {
 // Os tres verbos dos gatilhos, que escolhem entre o fisico e o combinado pelo Ve_On.
 function G_Ler(b) {
     if(Ve_On && ((Dv_Agora >> b) & 1)) return 100;
+    // 1.0.33: a zona do BETA, so no L2/R2 e so sem ALFA. Fora da zona o gatilho nao ve
+    // nada — nem nivel, nem borda, nem tempo de aperto.
+    if(Gat_Zona && b == BTN_BIT_L2) { if(!Gat_L2_Now) return 0; }
+    if(Gat_Zona && b == BTN_BIT_R2) { if(!Gat_R2_Now) return 0; }
     return Ler_Btn_Fisico(b);
 }
 function G_Press(b) {
+    // 1.0.33: a BORDA DA ZONA substitui a borda fisica nos analogicos. Nao da para usar o
+    // event_press aqui: ele dispara em "valor != 0", e o que interessa e "entrou na zona".
+    if(Gat_Zona && b == BTN_BIT_L2) return Gat_L2_Now && !Gat_L2_Ant;
+    if(Gat_Zona && b == BTN_BIT_R2) return Gat_R2_Now && !Gat_R2_Ant;
     if(!Ve_On) return Press_Btn_Fisico(b);
     if((Cb_Antes >> b) & 1) return 0;
     return G_Ler(b) != 0;
+}
+// 1.0.33: calcula a zona dos dois gatilhos analogicos DESTE MOD e fecha a borda, numa
+// chamada so, no alto do Run_Instance_v3. No alto de proposito: o Run_Instance_v3 tem
+// retornos antecipados (Ent_Trava, perfil nao marcado), e se a mascara fosse escrita no
+// fim, um retorno deixaria a borda velha de pe e o gatilho dispararia na volta seguinte.
+function Gat_Zona_Abrir(num) {
+    Gat_Zona = (Get_Fonte_Tipo(num) == FONTE_NENHUMA);
+    if(!Gat_Zona) return;
+    Gat_Lo = Get_Cond_ThrIn(num) * 5;
+    Gat_Hi = Get_Cond_ThrOut(num) * 5;
+    Gat_L2_Ant = ((Gat_Zn_L2 >> (num - 1)) & 1);
+    Gat_R2_Ant = ((Gat_Zn_R2 >> (num - 1)) & 1);
+    Gat_L2_Now = Zona_Thr(Ler_Btn_Fisico(BTN_BIT_L2), Gat_Lo, Gat_Hi);
+    Gat_R2_Now = Zona_Thr(Ler_Btn_Fisico(BTN_BIT_R2), Gat_Lo, Gat_Hi);
+    if(Gat_L2_Now) Gat_Zn_L2 = Gat_Zn_L2 |   (1 << (num - 1));
+    else           Gat_Zn_L2 = Gat_Zn_L2 & (~(1 << (num - 1)));
+    if(Gat_R2_Now) Gat_Zn_R2 = Gat_Zn_R2 |   (1 << (num - 1));
+    else           Gat_Zn_R2 = Gat_Zn_R2 & (~(1 << (num - 1)));
 }
 function G_Ptime(b) {
     if(!Ve_On) return Ptime_Btn(b);
@@ -4181,6 +4257,7 @@ function Run_Instance_v3(num) {
     // CurrentMode. FONTE_ON removido (redundante com S1-S4 todos OFF — mesmo efeito).
     if(CurrentMode == 0) return;
     if(!((Work_A >> CurrentMode) & 1)) return;         // perfil atual não marcado
+    Gat_Zona_Abrir(num);                               // 1.0.33: a zona dos gatilhos L2/R2
     // v3z1: GATE DE ENTRADA DE PERFIL. O Reset_Perfil da v3z armou o anti-loop dos GATILHOS,
     // mas a FONTE ficou desprotegida — e a troca de perfil é feita com L1+L3 / R1+R3, ou
     // seja, com um botão de ombro SEGURADO. Com L1 como fonte, a fonte já entrava na zona
@@ -6336,10 +6413,25 @@ function Set_Fonte_Passivo(num, v) {
 }
 // 1.0.27: a categoria que o MENU usa para o BETA. Igual a Get_Fonte_Categoria, menos a
 // fonte "---", que ganha a sua: sem ALFA a tela do BETA existe, com MULT e SINAL.
+// 1.0.33: a categoria do BETA passou a depender tambem dos GATILHOS, nao so da fonte.
+// Espelha o catBeta() do app. Le o Wz_* porque esta funcao so serve ao menu do aparelho.
+function Wz_Gat_Analogico() {
+    if(Wz_Blok == BTN_BIT_L2 + 1 || Wz_Blok == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Duplo_Btn  == BTN_BIT_L2 + 1 || Wz_Gatilho_Duplo_Btn  == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Final_Btn  == BTN_BIT_L2 + 1 || Wz_Gatilho_Final_Btn  == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Hphold_Btn == BTN_BIT_L2 + 1 || Wz_Gatilho_Hphold_Btn == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_FA_Btn     == BTN_BIT_L2 + 1 || Wz_Gatilho_FA_Btn     == BTN_BIT_R2 + 1) return 1;
+    return 0;
+}
 function Beta_Cat(tipo) {
-    if(tipo == FONTE_NENHUMA) return CAT_NENHUMA;
+    if(tipo == FONTE_NENHUMA) {
+        if(Wz_Gat_Analogico()) return CAT_GAT_SA;
+        return CAT_NENHUMA;
+    }
     return Get_Fonte_Categoria(tipo);
 }
+// Categoria da fonte (determina quais condicionais mostrar/aplicar) — tipo é o
+// valor FONTE_*, não o número da instância.
 // Categoria da fonte (determina quais condicionais mostrar/aplicar) — tipo é o
 // valor FONTE_*, não o número da instância.
 function Get_Fonte_Categoria(tipo) {
@@ -6940,6 +7032,15 @@ function Update_OLED() {
             // 1.0.27: sem ALFA, duas linhas fixas, sem rolagem: MULT e SINAL
             Print_Cond_Row(0, ROW0_Y, Work_C);
             Print_Sinal_Row(ROW1_Y);
+        } else if(Work_C == CAT_GAT_SA) {
+            // 1.0.33: quatro campos com rolagem — MULT, SINAL, THR_IN, THR_OUT. O SINAL
+            // mora no indice 1, onde o CAT_NENHUMA tambem o poe, e os limiares deslizam
+            // para 2 e 3; por isso a impressao sai por uma funcao propria em vez de
+            // reusar o Print_Cond_Row, cujo indice 1 e o THR_IN.
+            Print_GatSA_Row(Wz_ScrTop,     ROW0_Y);
+            Print_GatSA_Row(Wz_ScrTop + 1, ROW1_Y);
+            if(Wz_ScrTop > 0) print(120, 14, 0, 1, SCR_UP[0]);
+            if(Wz_ScrTop + 2 <= 3) print(120, FOOTER_Y, 0, 1, SCR_DN[0]);
         } else {
             Print_Cond_Row(Wz_ScrTop,     ROW0_Y, Work_C);
             Print_Cond_Row(Wz_ScrTop + 1, ROW1_Y, Work_C);
@@ -7327,6 +7428,33 @@ function Print_Cond_Row(idx, y, categoria) {
     }
 }
 // 1.0.27: a segunda linha do BETA SEM ALFA. E o DIR, mostrado como SINAL: NEG ou POS.
+// 1.0.33: as quatro linhas do BETA sem ALFA com gatilho analogico.
+// 0=MULT 1=SINAL 2=THR_IN 3=THR_OUT. Reusa as mesmas const string e os mesmos Print_* das
+// outras telas: nenhum texto novo, nenhuma segunda copia de numero.
+function Print_GatSA_Row(idx, y) {
+    if(idx == 0) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_MULT_LBL[0]);
+        Print_Mult_Label(82, y, Wz_Cond_Mult);
+        return;
+    }
+    if(idx == 1) {
+        Print_Sinal_Row(y);
+        return;
+    }
+    if(idx == 2) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_TIN_LBL[0]);
+        Print_Thresh_Val(95, y, Wz_Cond_ThrIn);
+        return;
+    }
+    if(idx == 3) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_TOUT_LBL[0]);
+        if(Wz_Cond_ThrOut == 0) print(95, y, 1, 1, TAIL_OFF[0]);
+        else                    Print_Thresh_Val(95, y, Wz_Cond_ThrOut);
+    }
+}
 function Print_Sinal_Row(y) {
     if(Wz_SubCursor == 1) rect_oled(0, y - 2, 128, 18, 0, 1);
     print(3, y, 1, 1, F1_SINAL_LBL[0]);

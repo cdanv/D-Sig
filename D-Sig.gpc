@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.32";
+const string DS_VERSAO    = "D-Sig 1.0.33";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -242,6 +242,7 @@ define CAT_EIXO    = 1;
 define CAT_GATILHO = 2;
 define CAT_BOTAO   = 3;
 define CAT_NENHUMA = 4;
+define CAT_GAT_SA  = 5;
 define SHIFT_COND_PACK    = 0;
 define SHIFT_COND_THR     = 6;
 define BIT_HOLD_MODO      = 15;
@@ -374,6 +375,16 @@ int Gc_Lim               = 0;
 int Gc_Cp                = 0;
 int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
+int Gat_Zona             = FALSE;
+int Gat_Lo               = 0;
+int Gat_Hi               = 0;
+int Gat_L2_Now           = FALSE;
+int Gat_R2_Now           = FALSE;
+int Gat_L2_Ant           = FALSE;
+int Gat_R2_Ant           = FALSE;
+int Gat_Zn_L2            = 0;
+int Gat_Zn_R2            = 0;
+int Zn_Abs               = 0;
 int Ve_On                = FALSE;
 int Msk_Ve               = 0;
 int Ve_Btns              = 0;
@@ -384,8 +395,6 @@ int Ve_M                 = 0;
 int Ct_00=0; int Ct_01=0; int Ct_02=0; int Ct_03=0; int Ct_04=0; int Ct_05=0; int Ct_06=0;
 int Ct_07=0; int Ct_08=0; int Ct_09=0; int Ct_10=0; int Ct_11=0; int Ct_12=0; int Ct_13=0;
 int Pipe_Val             = 0;
-int Pipe_Raw             = 0;
-int Pipe_Thr            = 0;
 int Acc_00=0; int Acc_01=0; int Acc_02=0; int Acc_03=0; int Acc_04=0; int Acc_05=0; int Acc_06=0;
 int Acc_07=0; int Acc_08=0; int Acc_09=0; int Acc_10=0; int Acc_11=0; int Acc_12=0; int Acc_13=0;
 int Acc_14=0; int Acc_15=0; int Acc_16=0; int Acc_17=0;
@@ -962,6 +971,7 @@ function Mnu_Beta() {
     Bt_Cat = Beta_Cat(Wz_Fonte_Tipo);
     if(Bt_Cat == CAT_GATILHO)        Bt_Max = 2;
     else if(Bt_Cat == CAT_NENHUMA)   Bt_Max = 1;
+    else if(Bt_Cat == CAT_GAT_SA)    Bt_Max = 3;
     else                             Bt_Max = 3;
     if(event_press(PS5_R1) && !get_ival(PS5_OPTIONS)) {
         Commit_Wz_Cond(WzSlot);
@@ -977,7 +987,12 @@ function Mnu_Beta() {
     if(event_press(PS5_DOWN)) { Wz_SubCursor++; if(Wz_SubCursor > Bt_Max) Wz_SubCursor = 0; Ajust_Scr_Cond(); Update_OLED(); }
     Bt_Campo = Wz_SubCursor;
     if(Bt_Cat == CAT_NENHUMA && Wz_SubCursor == 1) Bt_Campo = 3;
-    if(Bt_Cat == CAT_NENHUMA && Bt_Campo == 3 && (event_press(PS5_LEFT) || event_press(PS5_RIGHT))) {
+    if(Bt_Cat == CAT_GAT_SA) {
+        if(Wz_SubCursor == 1) Bt_Campo = 3;
+        else if(Wz_SubCursor == 2) Bt_Campo = 1;
+        else if(Wz_SubCursor == 3) Bt_Campo = 2;
+    }
+    if((Bt_Cat == CAT_NENHUMA || Bt_Cat == CAT_GAT_SA) && Bt_Campo == 3 && (event_press(PS5_LEFT) || event_press(PS5_RIGHT))) {
         if(Wz_Cond_Dir == F1_DIR_NEGATIVO) Wz_Cond_Dir = F1_DIR_ABSOLUTO;
         else                               Wz_Cond_Dir = F1_DIR_NEGATIVO;
         Update_OLED();
@@ -1496,6 +1511,19 @@ function Ler_Fonte(num) {
     if(Work_N == FONTE_RY)       return get_ival(PS5_RY);
     return Ler_Btn_Fisico(Work_N - 7);
 }
+function Zona_Thr(v, lo, hi) {
+    Zn_Abs = abs(v);
+    if(hi == 0) {
+        if(Zn_Abs < lo) return 0;
+        return 1;
+    }
+    if(lo <= hi) {
+        if(Zn_Abs < lo || Zn_Abs > hi) return 0;
+        return 1;
+    }
+    if(Zn_Abs > hi && Zn_Abs < lo) return 0;
+    return 1;
+}
 function Zona_Ativa_Fonte(num) {
     Work_D = Get_Fonte_Tipo(num);
     Work_C = Get_Fonte_Categoria(Work_D);
@@ -1503,16 +1531,7 @@ function Zona_Ativa_Fonte(num) {
         return Ler_Fonte(num) != 0;
     }
     Work_A = Ler_Fonte(num);
-    Pipe_Thr = Get_Cond_ThrIn(num) * 5;
-    Pipe_Raw = Get_Cond_ThrOut(num) * 5;
-    Work_N = abs(Work_A);
-    if(Pipe_Raw == 0) {
-        if(Work_N < Pipe_Thr) return 0;
-    } else if(Pipe_Thr <= Pipe_Raw) {
-        if(Work_N < Pipe_Thr || Work_N > Pipe_Raw) return 0;
-    } else {
-        if(Work_N > Pipe_Raw && Work_N < Pipe_Thr) return 0;
-    }
+    if(!Zona_Thr(Work_A, Get_Cond_ThrIn(num) * 5, Get_Cond_ThrOut(num) * 5)) return 0;
     if(Work_C == CAT_EIXO) {
         if(Get_Cond_Dir(num) == F1_DIR_POSITIVO && Work_A <= 0) return 0;
         if(Get_Cond_Dir(num) == F1_DIR_NEGATIVO && Work_A >= 0) return 0;
@@ -1946,12 +1965,30 @@ function Ve_Liga(num, g, b) {
 }
 function G_Ler(b) {
     if(Ve_On && ((Dv_Agora >> b) & 1)) return 100;
+    if(Gat_Zona && b == BTN_BIT_L2) { if(!Gat_L2_Now) return 0; }
+    if(Gat_Zona && b == BTN_BIT_R2) { if(!Gat_R2_Now) return 0; }
     return Ler_Btn_Fisico(b);
 }
 function G_Press(b) {
+    if(Gat_Zona && b == BTN_BIT_L2) return Gat_L2_Now && !Gat_L2_Ant;
+    if(Gat_Zona && b == BTN_BIT_R2) return Gat_R2_Now && !Gat_R2_Ant;
     if(!Ve_On) return Press_Btn_Fisico(b);
     if((Cb_Antes >> b) & 1) return 0;
     return G_Ler(b) != 0;
+}
+function Gat_Zona_Abrir(num) {
+    Gat_Zona = (Get_Fonte_Tipo(num) == FONTE_NENHUMA);
+    if(!Gat_Zona) return;
+    Gat_Lo = Get_Cond_ThrIn(num) * 5;
+    Gat_Hi = Get_Cond_ThrOut(num) * 5;
+    Gat_L2_Ant = ((Gat_Zn_L2 >> (num - 1)) & 1);
+    Gat_R2_Ant = ((Gat_Zn_R2 >> (num - 1)) & 1);
+    Gat_L2_Now = Zona_Thr(Ler_Btn_Fisico(BTN_BIT_L2), Gat_Lo, Gat_Hi);
+    Gat_R2_Now = Zona_Thr(Ler_Btn_Fisico(BTN_BIT_R2), Gat_Lo, Gat_Hi);
+    if(Gat_L2_Now) Gat_Zn_L2 = Gat_Zn_L2 |   (1 << (num - 1));
+    else           Gat_Zn_L2 = Gat_Zn_L2 & (~(1 << (num - 1)));
+    if(Gat_R2_Now) Gat_Zn_R2 = Gat_Zn_R2 |   (1 << (num - 1));
+    else           Gat_Zn_R2 = Gat_Zn_R2 & (~(1 << (num - 1)));
 }
 function G_Ptime(b) {
     if(!Ve_On) return Ptime_Btn(b);
@@ -2589,6 +2626,7 @@ function Run_Instance_v3(num) {
     if(!(Work_A & 1)) return;
     if(CurrentMode == 0) return;
     if(!((Work_A >> CurrentMode) & 1)) return;
+    Gat_Zona_Abrir(num);
     if((Ent_Trava >> (num - 1)) & 1) {
         if(Get_Fonte_Passivo(num)) { Suprime_Gatilhos(num); Suprime_Fonte(num); }
         if(Ent_Livre(num)) Ent_Trava = Ent_Trava & (~(1 << (num - 1)));
@@ -4078,8 +4116,19 @@ function Set_Fonte_Passivo(num, v) {
     if(v) Work_A = Work_A | (1 << SHIFT_FONTE_PASSIVO);
     Set_Spvar_A(num, Work_A);
 }
+function Wz_Gat_Analogico() {
+    if(Wz_Blok == BTN_BIT_L2 + 1 || Wz_Blok == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Duplo_Btn  == BTN_BIT_L2 + 1 || Wz_Gatilho_Duplo_Btn  == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Final_Btn  == BTN_BIT_L2 + 1 || Wz_Gatilho_Final_Btn  == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_Hphold_Btn == BTN_BIT_L2 + 1 || Wz_Gatilho_Hphold_Btn == BTN_BIT_R2 + 1) return 1;
+    if(Wz_Gatilho_FA_Btn     == BTN_BIT_L2 + 1 || Wz_Gatilho_FA_Btn     == BTN_BIT_R2 + 1) return 1;
+    return 0;
+}
 function Beta_Cat(tipo) {
-    if(tipo == FONTE_NENHUMA) return CAT_NENHUMA;
+    if(tipo == FONTE_NENHUMA) {
+        if(Wz_Gat_Analogico()) return CAT_GAT_SA;
+        return CAT_NENHUMA;
+    }
     return Get_Fonte_Categoria(tipo);
 }
 function Get_Fonte_Categoria(tipo) {
@@ -4477,6 +4526,11 @@ function Update_OLED() {
         if(Work_C == CAT_NENHUMA) {
             Print_Cond_Row(0, ROW0_Y, Work_C);
             Print_Sinal_Row(ROW1_Y);
+        } else if(Work_C == CAT_GAT_SA) {
+            Print_GatSA_Row(Wz_ScrTop,     ROW0_Y);
+            Print_GatSA_Row(Wz_ScrTop + 1, ROW1_Y);
+            if(Wz_ScrTop > 0) print(120, 14, 0, 1, SCR_UP[0]);
+            if(Wz_ScrTop + 2 <= 3) print(120, FOOTER_Y, 0, 1, SCR_DN[0]);
         } else {
             Print_Cond_Row(Wz_ScrTop,     ROW0_Y, Work_C);
             Print_Cond_Row(Wz_ScrTop + 1, ROW1_Y, Work_C);
@@ -4742,6 +4796,30 @@ function Print_Cond_Row(idx, y, categoria) {
         if(Wz_Cond_Dir == 0) print(89, y, 1, 1, F1_DIR_NEG[0]);
         if(Wz_Cond_Dir == 1) print(89, y, 1, 1, F1_DIR_ABS[0]);
         if(Wz_Cond_Dir == 2) print(89, y, 1, 1, F1_DIR_POS[0]);
+    }
+}
+function Print_GatSA_Row(idx, y) {
+    if(idx == 0) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_MULT_LBL[0]);
+        Print_Mult_Label(82, y, Wz_Cond_Mult);
+        return;
+    }
+    if(idx == 1) {
+        Print_Sinal_Row(y);
+        return;
+    }
+    if(idx == 2) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_TIN_LBL[0]);
+        Print_Thresh_Val(95, y, Wz_Cond_ThrIn);
+        return;
+    }
+    if(idx == 3) {
+        if(idx == Wz_SubCursor) rect_oled(0, y - 2, 128, 18, 0, 1);
+        print(3, y, 1, 1, F1_TOUT_LBL[0]);
+        if(Wz_Cond_ThrOut == 0) print(95, y, 1, 1, TAIL_OFF[0]);
+        else                    Print_Thresh_Val(95, y, Wz_Cond_ThrOut);
     }
 }
 function Print_Sinal_Row(y) {
