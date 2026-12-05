@@ -107,7 +107,31 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.35.** **Um GAMA em ALTERNA voltou a ser chave.**
+**Versão 1.0.36.** **O AUTO-FIM do STATIC renova.**
+
+Uma chamada nova dentro da janela de encerramento **renova o tempo**, em vez de ser
+ignorada. Antes, um STATIC com AUTO-FIM de 500 ms caía aos 500 mesmo que você acionasse a
+fonte de novo aos 300:
+
+| | antes | agora |
+|---|---|---|
+| um toque só | cai aos 500 | cai aos 500 |
+| 2º toque aos 300 | cai aos 500 | **cai aos 800** |
+| 2º e 3º, aos 300 e 600 | cai aos 500 | **cai aos 1100** |
+
+E **sem ALFA**, com o GAMA como fonte, o 2º acionamento **renova** em vez de desligar o MOD
+no meio da janela — *"o auto encerramento do STATIC coloca a fonte ALFA ou GAMA praticamente
+só para ativar"*. O TURBO por ciclos já fazia isso desde a 1.0.21; agora os dois
+auto-finalizadores do D-Sig seguem a mesma regra.
+
+O que **não** mudou, e é a outra metade da regra: um GAMA marcado **FINALIZA** continua
+interrompendo dentro da janela, e o **BLOK** continua *suspendendo sem interromper* — ele
+congela o relógio e a janela termina depois, descontado o tempo suspenso.
+
+**Nenhum dos 140 MODs da biblioteca usa STATIC com AUTO-FIM**, então nada muda no que você
+já tem. É correção do modelo, não de sintoma.
+
+### 1.0.35 — um GAMA em ALTERNA voltou a ser chave
 
 Num MOD que tem ALFA, a opção **ALTERNA / FINALIZA** do GAMA não significava nada: os dois
 modos faziam a mesma coisa, e nenhum dos dois conseguia manter o MOD desligado. Medido
@@ -280,7 +304,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **30 verificações** que executam o script num
+Cada publicação passa por um portão de **31 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem

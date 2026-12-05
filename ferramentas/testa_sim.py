@@ -648,6 +648,10 @@ try:
                 # (TRIANGLE), so que em ALTERNA, escrevendo o SQUARE (out8). O MESMO
                 # roteiro prova as duas metades do modelo de uma vez.
                 _dmod(16, fonte=9, tipo=0, gTog=10, finTog=0, dst=[9, 0, 0, 0])
+                # item 14 (a renovacao): STATIC com AUTO-FIM de 500 ms e ALFA no R3,
+                # escrevendo o RIGHT (out13). Le o R3 fisico, que nenhuma outra
+                # verificacao aperta, e escreve um destino que nenhuma outra olha.
+                _dmod(17, fonte=12, tipo=1, autofim=4, dst=[18, 0, 0, 0])
                 _dc = os.path.join(tmp, 'direct.json')
                 json.dump(_dj, open(_dc, 'w', encoding='utf-8'))
                 _dg = os.path.join(tmp, 'direct.gpc')
@@ -837,6 +841,24 @@ try:
                     passo('um GAMA em ALTERNA e chave: desligado, o ALFA nao religa',
                           _okk, ' '.join('%d:%d' % x for x in _tk) if not _okk else
                           'a chave caiu aos %d ms e o L3 nao a levantou' % _tk[1][0])
+
+                    # --- 14. O AUTO-FIM DO STATIC RENOVA (1.0.36) ------
+                    # Modelo do Daniel sobre os auto-finalizadores dos DELTAs: "se dentro
+                    # da janela de tempo de encerramento vier outra chamada de ativacao, o
+                    # tempo se renova". O relogio mora no TrbSt_X e so acumulava: com a
+                    # trava do STATIC ja de pe, nada o zerava.
+                    # R3 aos 500 abre a janela de 500 ms (venceria aos 1000). O R3 volta
+                    # aos 800, dentro dela: renovando, vence aos 1300.
+                    #   certo        : sobe 500, cai 1300
+                    #   1.0.35 e antes: sobe 500, cai 1000 (a 2a chamada nao renovou nada)
+                    _tn = [x for x in _du('500 5 100\n520 5 0\n800 5 100\n820 5 0\n'
+                                          'END 1800\n', [13])['13']
+                           if not (x[0] == 0 and x[1] == 0)]
+                    _okn = (len(_tn) == 2 and _tn[0] == (500, 100)
+                            and 1290 <= _tn[1][0] <= 1310 and _tn[1][1] == 0)
+                    passo('uma chamada nova renova a janela do AUTO-FIM do STATIC',
+                          _okn, ' '.join('%d:%d' % x for x in _tn) if not _okn else
+                          'a janela de 500 ms, renovada aos 800, venceu aos %d' % _tn[1][0])
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

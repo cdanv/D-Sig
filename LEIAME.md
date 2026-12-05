@@ -30,7 +30,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado. É o único arquivo que se edita à mão** |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação.** Limpa, publica, embute, propaga a versão e recusa entregar algo errado |
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
-| `ferramentas/testa_sim.py` | o portão de comportamento: 30 verificações que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão de comportamento: 31 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
 | `ferramentas/medir.py` | **o banco de medição.** Não é teste e não reprova nada: diz em quantos milissegundos cada função responde. Nove baterias; `python3 medir.py` roda todas. O que ele mediu está em [`COMPORTAMENTO.md`](../COMPORTAMENTO.md) |
@@ -1412,6 +1412,82 @@ resultado da 1.0.23; boot, EEPROM e 800 mil voltas de fuzz por jogo, idem; 240
 configurações sem ALFA sorteadas batem com um modelo independente; o órfão, o
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
+
+### 1.0.36 — o AUTO-FIM do STATIC renova (05/12/2026)
+
+**Só o script mudou.** O app não mudou uma linha.
+
+Medindo o modelo do DELTA para a seção 5 do [`MANUAL.md`](MANUAL.md). O Daniel fechou o
+modelo com uma regra sobre **todos** os auto-finalizadores:
+
+> *"Ao finalizar, fazem que as fontes voltem para o estado de nova chamada e não outro
+> encerramento. Se dentro da janela de tempo de encerramento vier outra chamada de ativação,
+> o tempo se renova. Somente GAMA com finaliza ou ZETA EXCL que interrompe o processo dentro
+> da janela de tempo de encerramento."*
+
+Três afirmações. Medidas: a 1ª e a 3ª conferiam; a 2ª não, e só no STATIC.
+
+```
+STATIC AUTO-FIM 500 ms, 2o toque aos 300:  0:100 500:0   <- identico ao controle
+TURBO por ciclos, 2o toque aos 120:        reinicia a sequencia   <- ja renovava
+```
+
+**A causa.** O relógio do auto-fim mora no `TrbSt_X` e **só acumula** `get_rtime()` por
+quadro. Com a trava do STATIC já de pé, não existia evento nenhum que o zerasse — e não
+existia porque a trava é posta na *entrada* da fonte, e depois disso o `Estatc_Autofim` só
+conta.
+
+**Duas correções, uma para cada fonte.**
+
+*Com ALFA*, quem sabe que a fonte **entrou agora** é o `Religa_Fonte`: ele compara o
+`Src_Acima_Fonte` da volta passada. A renovação mora lá, de graça, e **fora** do `if` do
+`Resp_Off_Fonte` de propósito — renovar vale com a resposta de pé, que é justamente o caso
+em que há janela correndo.
+
+```c
+if(Work_E && !((Src_Acima_Fonte >> (num - 1)) & 1)
+   && Get_F1_Tipo(num) == DST_TIPO_ESTATC && Get_Estatc_Autofim(num)) Set_TrbSt_X(num, 0);
+```
+
+*Sem ALFA*, o segundo acionamento do gatilho **desligava** o MOD. O `Disparo_Unico` já
+resolvia isso para o TURBO de ciclos desde a 1.0.21 — "o DELTA se encerra sozinho, logo o
+gatilho só ativa" — e o STATIC com AUTO-FIM é a mesma situação. A generalização reaproveita
+o predicado que já existia:
+
+```c
+function Delta_Se_Encerra(num) {
+    if(Disparo_Unico(num)) return 1;
+    if(Get_Fonte_Tipo(num) != FONTE_NENHUMA) return 0;
+    if(Get_F1_Tipo(num) != DST_TIPO_ESTATC) return 0;
+    if(Get_Estatc_Autofim(num) == 0) return 0;
+    return Tem_Gatilho_Estado(num);
+}
+```
+
+O `Disparo_Unico` **não** mudou: ele continua sendo o que o ramo do ZETA ASSOC chama, com a
+semântica própria da 1.0.21. O `Toggle_Inst` é que passou a perguntar pelo predicado mais
+largo.
+
+**Custo: zero variável.**
+
+**O portão ganhou a 31ª verificação.** Rodada contra o script anterior, reprova com o traço exato:
+`500:100 1000:0` — a janela venceu no prazo original, sem renovar.
+
+**Impacto na biblioteca: 0 MOD em 140.** Nenhum usa STATIC com AUTO-FIM. É correção do
+modelo, e vale registrar que foi feita sabendo disso.
+
+**O que o BLOK revelou, de graça:** medindo a afirmação 3, o BLOK dentro da janela cai aos
+300, volta aos 320, e a janela de 1000 ms vence aos **1020**. Ele **congela o relógio** — o
+auto-fim não avança enquanto a resposta está suspensa. Ninguém projetou isso
+explicitamente; cai da decisão da `v3zm` de o BLOK suspender em vez de desmontar, e é
+coerente com a definição de BLOQ. Está medido e escrito.
+
+**Um defeito no próprio instrumento, encontrado no caminho:** o bloco do DIRECT na bateria
+`delta` **não imprimia nada** desde a 1.0.35. Ele usava ALFA + TOGGLE, e com a chave
+funcionando o MOD nasce ligado e o primeiro toque o **desliga** — a bateria media um MOD
+desligado, nas duas linhas, e a comparação entre elas dizia "idêntico" porque as duas
+estavam igualmente vazias. Reescrito. Serve de lembrete: **duas linhas que concordam podem
+estar as duas erradas.**
 
 ### 1.0.35 — a chave voltou a ser chave (05/12/2026)
 
