@@ -24,6 +24,15 @@
  *
  * uso: DSIG_OLED=1 tela                (todas as telas, MOD vazio)
  *      DSIG_OLED=1 tela <A> <B> <C>    (todas as telas, com a trinca dada no MOD 1)
+ *      tela nav                        (so a navegacao; nao precisa do DSIG_OLED)
+ *
+ * O MODO nav EXISTE PORQUE ESCOLHER A TELA MENTE SOBRE ALCANCA-LA, e isso custou um
+ * relatorio: a varredura de cima POE o MenuDin na tela e desenha, entao ela ve telas que
+ * o aparelho talvez nunca mostre. A BETA de uma fonte de BOTAO era uma dessas. O nav nao
+ * escolhe nada: poe o aparelho na ALFA, troca a fonte como o usuario troca (o campo 0,
+ * com LEFT/RIGHT), aperta o R1 que e o "avanca" dela, e RELATA ONDE CAIU. Depois faz o
+ * mesmo com o L1 da GAMA, que e o "volta". Sao os dois unicos caminhos que escrevem
+ * MenuDin = 101 no script inteiro, e e por isso que medir os dois fecha a pergunta.
  *
  * SEMPRE TODAS, E ISSO E A SEGUNDA ARMADILHA PAGA AQUI: as telas do wizard HERDAM estado
  * das anteriores. A tela BETA desenha conforme Beta_Cat(Wz_Fonte_Tipo), e quem carrega o
@@ -48,6 +57,8 @@ int Set_Spvar_A(int n,int v); int Set_Spvar_B(int n,int v); int Set_Spvar_C(int 
 int Count_Instances(void); int Inicializar_Estado(void);
 extern int MenuDin, MenuCursor, ScrollTop, WzSlot, Wz_Entrando, Wz_SubCursor;
 extern int MenuLevel, Total_Inst, CurrentMode;
+extern int Wz_Fonte_Tipo;
+int Beta_Cat(int tipo);
 
 /* as telas, na ordem em que o Menu_Din_Telas as despacha */
 static const int TELAS[] = {1, 36, 100, 101, 102, 103, 104, 105, 106, 107, 37, 38};
@@ -69,7 +80,32 @@ static void volta(void){
   for(i = 0; i < 64; i++) PV[i] = IV[i];
 }
 #define DOWN 11
-static void aperta_down(void){ IV[DOWN]=1; volta(); volta(); IV[DOWN]=0; volta(); volta(); }
+#define L1 0
+#define R1 3
+static void aperta(int b){ IV[b]=1; volta(); volta(); IV[b]=0; volta(); volta(); }
+static void aperta_down(void){ aperta(DOWN); }
+
+/* A NAVEGACAO, medida. Para cada uma das 23 fontes do campo 0 da ALFA: entra na ALFA,
+   troca a fonte, aperta o R1, e diz em que tela parou. Depois o mesmo com o L1 da GAMA.
+   Nenhum MenuDin e escolhido aqui alem do ponto de partida. */
+static void nav(void){
+  int t;
+  printf("fonte cat  R1_da_ALFA  L1_da_GAMA\n");
+  for(t = 0; t <= 22; t++){
+    int a, b;
+    MenuDin = 100; Wz_Entrando = TRUE; Wz_SubCursor = 0;
+    volta();
+    Wz_Fonte_Tipo = t;
+    aperta(R1);
+    a = MenuDin;
+    MenuDin = 102; Wz_Entrando = TRUE; Wz_SubCursor = 0;
+    volta();
+    Wz_Fonte_Tipo = t;
+    aperta(L1);
+    b = MenuDin;
+    printf("%5d %3d  %10d  %10d\n", t, Beta_Cat(t), a, b);
+  }
+}
 
 static void desenha(int qual, const char *nome){
   int k;
@@ -88,6 +124,14 @@ int main(int argc, char **argv){
   int ta = (argc > 3) ? atoi(argv[1]) : 1;
   int tb = (argc > 3) ? atoi(argv[2]) : 0;
   int tc = (argc > 3) ? atoi(argv[3]) : 0;
+  if(argc > 1 && !strcmp(argv[1], "nav")){
+    gpc_init();
+    Set_Spvar_A(1, 1); Set_Spvar_B(1, 0); Set_Spvar_C(1, 0);
+    Count_Instances(); Inicializar_Estado(); Switch_Mode(1);
+    WzSlot = 1;
+    nav();
+    return 0;
+  }
   gpc_init();
   /* dois MODs semeados, para as listas terem linha e o ZETA ter com quem se relacionar.
      Os inteiros vem do spvars() do app por outra via; aqui basta o bit SLOT_USED e um

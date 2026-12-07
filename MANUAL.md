@@ -1776,33 +1776,53 @@ com o MULT em `x1.0` e o `THR_IN` em 5:
 | **gatilho** (`L2`) | `MULT` + `THR_IN` | volta ao começo | 3, sem `DIR` |
 | **botão** (`CROSS`) | `MULT` + `THR_IN` | `THR_OUT` + **nada** | 4, e o último é vazio |
 
-As três primeiras linhas conferem com o modelo. **A quarta é o achado desta seção.**
+As três primeiras linhas conferem com o modelo. **A quarta descreve uma tela que o aparelho
+nunca mostra** — e descobrir isso é o assunto do item 4 abaixo.
 
-#### Em aberto, e os dois são da tela, não do motor
+#### Em aberto — um só, e é de desenho
 
-4. **A BETA do aparelho oferece a um ALFA de botão o que o app esconde.** O `CAT_BOTAO` está
-   definido no próprio script como *"sem condicional nenhum"* — e cai no `else` final do
-   `Mnu_Beta`, o que está rotulado `// CAT_EIXO`, e recebe `Bt_Max = 3`. Então o aparelho
-   oferece `MULT`, `THR_IN` e `THR_OUT` para uma fonte que não tem intensidade a multiplicar
-   nem zona a comparar — exatamente os três campos que o app **deixou de mostrar na 1.0.18**,
-   com uma frase explicando a ausência (§5.7, item 1, decisão sua de 05/12/2026). **São as
-   duas faces da mesma configuração discordando**, e o projeto já trata isso como defeito
-   em outro lugar: a verificação de rótulos do `testa_tabelas.py` existe porque *"usada com
-   o controle numa mão e o celular na outra, isso é defeito"*.
-5. **E o quarto campo é uma linha em branco que o cursor alcança.** Com `Bt_Max = 3`, o
-   `Wz_SubCursor` chega a 3; o `Print_Cond_Row` só desenha o índice 3 quando a categoria é
-   `CAT_EIXO`. Medido: rolando a BETA de um MOD com fonte de botão, a tela mostra
-   `THR_OUT: OFF` em `y=16` e **nada em `y=36`**. O conserto dos dois é o mesmo e é de uma
-   linha — dar ao `CAT_BOTAO` o seu próprio `Bt_Max` em vez de deixá-lo cair no `else` do
-   eixo. **Quantos campos sobram, e se o `SINAL` deve aparecer ali como aparece no app, é
-   decisão sua**, porque a forma dessa tela no app foi você que decidiu.
-6. **A tela 103 é a única das treze sem rodapé.** Todas as outras têm algo em `y=52`; a 103
+4. **A tela 103 é a única das treze sem rodapé.** Todas as outras têm algo em `y=52`; a 103
    termina em `y=39`. E ela usa `y=13/26/39` — **três** linhas, onde as outras usam duas. O
    espaço do rodapé está sendo usado pelo terceiro campo, então isto pode muito bem ser
    deliberado. Fica anotado, não proposto: é a tela mais funda do wizard, e é a única em que
    não há nada escrito dizendo como sair.
 
-#### As duas armadilhas, pagas aqui
+#### A terceira armadilha, e esta derrubou dois achados meus
+
+A primeira versão desta seção trazia dois itens em aberto que **não existem**, e vale mais
+registrá-los do que apagá-los, porque o erro é da espécie que volta.
+
+Eu havia escrito que a BETA do aparelho oferece a um ALFA de **botão** o `MULT`, o `THR_IN`
+e o `THR_OUT` que o app esconde desde a 1.0.18 — as duas faces da mesma configuração
+discordando — e que o quarto campo é uma linha em branco que o cursor alcança. As duas
+coisas estão no desenho, e a medição acima é real. **Mas a tela não é alcançável.** Os dois
+únicos lugares do script inteiro que escrevem `MenuDin = 101` são o `R1` da ALFA
+(`Mnu_Alfa`) e o `L1` da GAMA (`Mnu_Gama_Lista`), e **os dois desviam** quando
+`Beta_Cat(Wz_Fonte_Tipo)` é `CAT_BOTAO`: o `R1` salta para a 102, o `L1` volta para a 100.
+É a 1.0.27 que fez isso, e o próprio comentário do `CAT_BOTAO` já dizia que o `Beta_Cat`
+*"decide se a tela do BETA existe"*.
+
+**O que me enganou foi o meu instrumento.** O `sim/tela.c` **escolhe** a tela em vez de
+navegar até ela — de propósito, e o cabeçalho dele explica por quê: navegação por botão
+depende da ordem das telas, que é o que se quer medir. O preço é que ele vê telas que o
+aparelho nunca mostra, e nada no relatório avisa a diferença. **Escolher a tela mente sobre
+alcançá-la.**
+
+Agora os dois caminhos são medidos, e o portão guarda isso:
+
+```
+fonte cat  R1_da_ALFA  L1_da_GAMA        (tela nav, as 23 fontes do campo 0 da ALFA)
+    7   3         102         100        <- CROSS
+   22   3         102         100        <- a última fonte de botão
+```
+
+A verificação `nenhuma fonte de botão alcança a tela do BETA` entrou no `testa_sim.py` das
+duas linhas, e **não é verificação que não pode falhar**: anulando a guarda do `R1` da ALFA,
+o portão fecha nomeando as catorze fontes que passam a cair na 101. A guarda vive em **dois
+lugares** — é exatamente o tipo de coisa que uma edição futura quebra num e não no outro.
+
+#### As duas armadilhas da medição
+
 
 Ficam registradas no `sim/tela.c` e no `mede_oled.py` porque as duas produziam relatório
 plausível e errado:
