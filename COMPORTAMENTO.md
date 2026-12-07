@@ -434,86 +434,129 @@ começa), não a remoção das posições — e nos dois DELTAs em que elas são
 na verdade um conceito, é o de suprimir botões, eixos ou gatilhos. Às vezes percebo que
 tem um botão, eixo ou gatilho que deveria estar subindo e não sobe."**
 
+### Os cinco estágios, com a correção do Daniel
+
+| | o que é |
+|---|---|
+| **ALFA** | **o que eu escuto** — e se, ao escutar, eu **consumo** o sinal (ATIVO/PASSIVO) |
+| **BETA** | **sob que condições** aquilo conta |
+| **GAMA** | **o que me liga e me desliga** |
+| **DELTA** | **o que eu emito** — a resposta final |
+| **ZETA** | **a minha relação com os outros MODs** |
+
+*Correção do Daniel, 07/12/2026:* **"na ausência do ALFA, o GAMA também é 'o que eu
+escuto', com também 'sob que condições aquilo conta'."** A tabela acima é limpa demais.
+Sem ALFA, o GAMA acumula os três papéis — é a fonte (§4.5 do `MANUAL.md`), obedece ao
+`THR_IN`/`THR_OUT` quando está num gatilho analógico (conserto da 1.0.11), e continua
+sendo o interruptor. É a frase dele de sempre: *ALFA e GAMA são a mesma coisa, e só deixam
+de ser quando atuam juntas.*
+
 ### A distinção que falta
 
 O motor responde a duas perguntas diferentes e a tela as trata como uma só:
 
-1. **"este sinal físico chega ao jogo?"** — é supressão.
-2. **"esta resposta sai?"** — é execução.
+1. **"este sinal físico chega ao jogo?"** — é supressão. É **consumo**, estágio ALFA.
+2. **"esta resposta sai?"** — é execução, estágio DELTA.
 
 Hoje só existe **um** supressor em todo o motor: o bit `PASSIVO` do campo MODO do ALFA
-(`SHIFT_FONTE_PASSIVO`, bit 10). Ele não é um campo de supressão; é um modo da **fonte**.
-E por morar ali, herda quatro propriedades que ninguém pediu.
+(`SHIFT_FONTE_PASSIVO`, bit 10). Ele não é um campo de supressão; é um modo da fonte — e
+por morar ali, não tem condições próprias.
 
 ### O que foi medido
 
-Sete cenas no banco, linha RAM 1.0.20 (as duas linhas são provadamente o mesmo motor —
-`hash` de fuzz idêntico). Reproduzir: o roteiro está no fim deste item.
+Quinze cenas, `ferramentas/mede_supressao.py`, linha RAM 1.0.20 (as duas linhas são
+provadamente o mesmo motor). Esta bateria observa a **entrada física**, não um destino —
+é a única forma de ver supressão, porque supressão não produz saída: ela tira.
 
 | cena | o que chega ao jogo |
 |---|---|
-| CROSS como ALFA, **PASSIVO**, MOD ligado | **nada** |
-| o mesmo, **MOD desligado** por um gatilho | **nada** — continua suprimido |
-| o mesmo, MOD só em **D2**, aparelho em **D1** | `out6=100` — passa |
-| CROSS como ALFA, **ATIVO** | `out6=100` — passa |
-| o **botão do gatilho** (CIRCLE) de um MOD PASSIVO | **nada** — suprimido junto |
-| o mesmo em ATIVO | `out7=100` — passa |
-| **LY** como ALFA, PASSIVO, **THR_IN 50**, entrada 20 e 80 | **nada** nos dois |
+| CROSS como ALFA **PASSIVO**, MOD ligado | nada |
+| o mesmo, **MOD desligado** pelo gatilho | **nada** |
+| o mesmo, MOD só em **D2**, aparelho em **D1** | passa |
+| CROSS **ATIVO** | passa |
+| o **botão do gatilho** de um MOD PASSIVO | **nada** |
+| o mesmo em ATIVO | passa |
+| **LY** PASSIVO, `THR_IN 50`, entradas 20 **e** 80 | **nada nas duas** |
+| MOD PASSIVO **bloqueado por ZETA BLOQ** | **nada** |
+| MOD PASSIVO **desligado por ZETA EXCL** | **nada** |
+| MOD PASSIVO com **DELAY de 1200 ms** | **nada, desde o primeiro quadro** |
+| `TOUCH_X` PASSIVO → o eixo X | nada |
+| `TOUCH_X` PASSIVO → o **botão** TOUCH | **passa** |
+| botão TOUCH PASSIVO → o **eixo X** | **passa** |
+| botão TOUCH PASSIVO → o botão | nada |
 
-### As quatro propriedades herdadas, e o sintoma que cada uma produz
+**Conclusão de uma linha: de tudo que o MOD tem, só o DOMÍNIO alcança a supressão.**
+Não o GAMA, não o BETA, não o ZETA, não o DELAY. É por isso que ela parece agir sozinha —
+e é exatamente o que o Daniel pediu para elaborar: *"a supressão precisava obedecer
+condições como THR_IN, THR_OUT, ZETAs"*.
 
-1. **Só se suprime o que é fonte.** Para calar um botão é preciso gastar um MOD inteiro e
-   declará-lo ALFA. Não existe "suprimir X" como ato próprio.
-2. **A supressão não acompanha o estado do MOD.** `Suprime_Fonte(num)` roda **antes** do
-   `if(!Inst_Esta_Ativa(num)) return;` no `Run_Instance_v3`. Desligar o MOD pelo gatilho
-   **não devolve o botão.** O único interruptor da supressão é o **domínio** — e isso não
-   está escrito em lugar nenhum da tela.
-3. **A supressão não respeita a zona.** O `THR_IN` filtra a *resposta*, não a supressão.
-   Um `LY` PASSIVO com `THR_IN 50` mata o eixo inteiro, inclusive abaixo de 50. Quem
-   configurou o limiar esperando "só suprime quando passar de 50" não tem como descobrir.
-4. **Arrasta os botões dos gatilhos.** `Suprime_Gatilhos(num)` também roda antes do teste
-   de instância ativa. Um MOD PASSIVO come os próprios botões de GAMA, ligado ou desligado.
+**O touchpad é a pista boa**, e foi observação dele. Ali a supressão já é **granular por
+acidente**: `TOUCH_X`, `TOUCH_Y` e o botão `TOUCH` são três entradas independentes, e o
+PASSIVO só come a que você nomeou. Nos outros controles isso não aparece porque cada fonte
+é uma entrada só. O touchpad mostra, sem custo nenhum, como seria uma supressão com lista.
 
-**É daí que vem o sintoma do Daniel.** Um botão que "deveria estar subindo e não sobe"
-quase sempre é um MOD PASSIVO em outro lugar da biblioteca, possivelmente desligado,
-possivelmente num domínio que ele esqueceu, comendo aquele botão. E não há nada na tela
-que mostre isso: a supressão é invisível do lado de quem a sofre.
+### A engenharia: supressão tem FORMA, não só liga/desliga
 
-### Onde a supressão pertence — e onde ela NÃO pertence
+Tornar a supressão condicional não é uniformemente bom, e é aqui que a engenharia tem de
+ser feita antes do código. Um botão é binário; um eixo é contínuo. A mesma regra produz
+resultados opostos nos dois.
 
-**Primeira versão desta proposta estava errada**, e quem a derrubou foi o Daniel, em
-07/12/2026: *"mas o DELTA é sempre a resposta final. Confesso que essa parte sempre me
-deixa confuso."*
+**Três formas possíveis**, e elas não competem — servem a casos diferentes:
 
-Eu tinha proposto um quarto tipo de DELTA, **SUPRIMIR**. O argumento era mecânico e
-verdadeiro: no motor, `set_val(X, 0)` numa entrada física e `set_val(X, v)` num destino
-são a **mesma operação**, no mesmo barramento, no mesmo quadro. Olhei para o mecanismo e
-esqueci do significado.
+| forma | o que o jogo vê | para quem serve |
+|---|---|---|
+| **CORTE** (hoje) | nada, nunca | botão que não deve existir naquele domínio |
+| **JANELA** | passa fora da zona, some dentro | gatilho que o jogo só deve ver até certa profundidade |
+| **TETO** | passa, **limitado ao limiar** | eixo — satura em vez de cair |
 
-Dois erros, e o segundo é pior:
+**A JANELA produz degrau.** Com `LY` e `THR_IN 50`, o jogo vê o eixo subir até 49 e
+**cair a zero**. Para um botão isso é natural; para um eixo é quase sempre ruim, porque o
+jogo interpola e lê aquilo como um movimento brusco.
 
-1. **Supressão não é emissão.** O DELTA é o que o MOD *põe*; a supressão é o que ele
-   *tira*. Para quem configura são opostas, mesmo que o motor não distinga.
-2. **No DELTA elas seriam exclusivas.** O MOD faria uma *ou* outra. Mas hoje um MOD
-   PASSIVO faz **as duas ao mesmo tempo**: consome a fonte **e** emite a resposta. A
-   proposta teria tirado isso sem ninguém pedir.
+**O TETO é o análogo contínuo da supressão, e não tem degrau.** E é o espelho exato da
+técnica que o Daniel já usa do outro lado: o `MULT x1.9` satura a **saída** cedo (o `LY`
+em 53 já entrega `R2 = 100`); o TETO satura a **passagem**. Mesma matemática, lados
+opostos. É a forma que faltava no vocabulário.
 
-**O lugar certo é o ALFA.** O `PASSIVO` já significa *"eu consumo a minha fonte"* — isso
-descreve **escuta**, não resposta. O conceito que falta é a generalização: **escuta
-exclusiva**, *"eu consumo esta lista de entradas"*. Mesmo estágio, mesma frase, só mais
-larga. Na tela, logo abaixo do MODO.
+**Recomendação:** a forma **não** deve ser um campo que a pessoa escolhe na mão. Ela deve
+sair da **categoria da fonte**, como o BETA já faz — CORTE para botão, e a escolha entre
+JANELA e TETO só aparecendo para eixo e gatilho analógico, que é onde ela significa algo.
 
-### Duas ambições, com o custo de cada uma
+### Que condições devem alcançar a supressão
 
-**(i) O PASSIVO se explica e se enxerga.** Custo: **zero motor, zero bit, zero variável.**
-A tela passa a dizer, em todo MOD PASSIVO, as três verdades medidas acima — vale no
-domínio inteiro, ligado ou desligado, e ignora o `THR_IN`. E a auditoria da biblioteca
-passa a listar, **por entrada**, quem a está suprimindo. Isto resolve inteiro o problema de
-diagnóstico ("o botão que deveria subir e não sobe") e **não muda nada gravado**.
+| condição | alcança hoje | deve alcançar | por quê |
+|---|---|---|---|
+| **domínio** | **sim** | sim | é o escopo natural, e já funciona |
+| **GAMA** (liga/desliga) | não | **sim** | é o que se espera de um interruptor |
+| **ZETA BLOQ** | não | **sim** | bloquear tem de desmontar tudo, consumo inclusive |
+| **ZETA EXCL** | não | **sim** | desligar é desligar |
+| **THR_IN / THR_OUT** | não | **sim**, via forma | é a própria definição de JANELA e de TETO |
+| **DELAY** | não | **sim** | "espere 300 ms antes de calar" é pedido legítimo |
+| **ZETA ASSOC** | não | **não** | ASSOC é herança de acionamento para a **resposta**. Supressão herdada seria um MOD calando uma entrada que ele não declarou — ação à distância, invisível na tela. É o único "não" desta tabela, e é deliberado. |
 
-**(ii) Escuta exclusiva.** Uma máscara de supressão por MOD, `Sup_nn`, **fora dos três
-SPVARs** — exatamente onde já vivem o `Fin_nn`, o `Zeta_Um` e o `Zeta_Blk` —, emitida pelo
-app no `Config_Inicial`. Custo medido:
+### O risco que precisa estar resolvido ANTES de construir: a borda que não existe
+
+Se a supressão deixa de ser permanente, ela em algum momento **se levanta** — e aí o sinal
+cru volta. Se a pessoa estava **com o botão apertado** naquele instante, o jogo passa a ver
+o botão já pressionado, **sem nunca ter visto a borda de subida**. Jogo que arma no
+`event_press` não vê nada: para ele, nada aconteceu. Com eixo é pior — o jogo vê saltar de
+0 para 80 num quadro.
+
+**Este projeto já resolveu esse problema uma vez**, na troca de perfil: o `Ent_Trava` /
+`Ent_Livre` do `Run_Instance_v3` segura a instância até **tudo passar por repouso** —
+fonte fora da zona e nenhum botão de gatilho pressionado. O comentário do próprio código
+diz por quê: com `L1` como fonte, a instância entrava já dentro da zona e o STATIC travava
+sozinho.
+
+**A mesma regra tem de valer aqui:** quando a supressão se levanta com a entrada ainda
+acionada, ela **continua valendo até aquela entrada voltar ao repouso**. Não é detalhe de
+implementação; é parte da definição do recurso, e sem isso a supressão condicional entrega
+comportamento fantasma que ninguém consegue depurar.
+
+### O custo
+
+Uma máscara de supressão por MOD, `Sup_nn`, **fora dos três SPVARs** — exatamente onde já
+vivem o `Fin_nn`, o `Zeta_Um` e o `Zeta_Blk` —, emitida pelo app no `Config_Inicial`:
 
 | recurso | hoje | com a máscara | teto |
 |---|---:|---:|---:|
@@ -522,31 +565,48 @@ app no `Config_Inicial`. Custo medido:
 | bits do registro de 96 | — | **nenhum** | — |
 | árvores de despacho | 28 | **30** | — |
 
-Memória de variável tem folga. **O caro são as duas árvores de despacho**: tamanho de
-código é o recurso que dói neste projeto — foi ele que fez o teto parar em 30 MODs e não
-em 31. Esse é o preço real a pesar.
-
-Em compensação, (ii) resolve sozinha a surpresa nº 2: sendo campo novo, a supressão pode
-**acompanhar o estado do MOD** desde o primeiro dia, sem quebrar nada — porque ninguém tem
-nada gravado nela.
+Memória tem folga. **O caro são as duas árvores de despacho**: tamanho de código é o
+recurso que dói neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31. A
+forma (CORTE/JANELA/TETO) sai da categoria da fonte e **não** custa campo nem bit.
 
 ### O que NÃO fazer
 
+- **Pôr a supressão no DELTA.** Primeira versão desta proposta, derrubada pelo Daniel:
+  *"mas o DELTA é sempre a resposta final"*. Ele está certo. No motor, `set_val(X, 0)` numa
+  entrada e `set_val(X, v)` num destino são a mesma operação — eu olhei para o mecanismo e
+  esqueci do significado. E seria pior que impreciso: no DELTA, suprimir e responder
+  ficariam **exclusivos**, quando hoje um MOD PASSIVO faz **as duas coisas ao mesmo tempo**.
 - **Mover o `Suprime_Fonte` para depois do teste de instância ativa.** Uma linha, custo
-  zero, e **muda o comportamento de MODs gravados**: quem usa PASSIVO hoje conta com a
-  supressão permanente. Seria consertar um mal-entendido quebrando quem já se entendeu com
-  ele. **1 MOD em 140** na biblioteca do Daniel usa PASSIVO (Mad Max MOD 08, "Ajuste
-  vertical da mira", `LY`, citado no próprio código).
+  zero, e **muda MODs gravados**: quem usa PASSIVO hoje conta com a supressão permanente.
+  **1 MOD em 140** na biblioteca do Daniel o usa (Mad Max MOD 08, `LY` PASSIVO).
 - **Um bit novo no registro de 96.** Não há. "Nao ha bit livre" continua valendo.
-- **Um quarto `DST_TIPO`.** O valor 3 está de fato livre — o "COMBO" foi absorvido pelo
-  TURBO e não existe no app —, mas pelas razões acima ele **não é o lugar** da supressão.
-  Fica anotado como vaga livre para quando houver um DELTA de verdade a acrescentar.
+- **O quarto `DST_TIPO`.** O valor 3 está de fato livre — o "COMBO" foi absorvido pelo
+  TURBO e tem zero ocorrências no `index.html` —, mas pelo motivo acima não é o lugar da
+  supressão. Fica anotado como vaga para um DELTA de verdade.
+
+### Os três passos, em ordem de risco
+
+**Passo 1 — a supressão se explica e se enxerga.** Zero motor, zero bit, zero variável. A
+tela diz, em todo MOD PASSIVO, as verdades medidas: vale no domínio inteiro, ligado ou
+desligado, ignora o `THR_IN`, e leva junto os botões dos gatilhos. E a auditoria passa a
+listar, **por entrada, quem a está suprimindo** — que é o que responde à pergunta de
+origem, *por que este botão não sobe*. **Não muda nada gravado.**
+
+**Passo 2 — o `PASSIVO` ganha condições.** A supressão da fonte declarada passa a obedecer
+GAMA, ZETA e DELAY, com a regra do repouso. Continua sendo uma entrada só, a do ALFA. Isto
+**muda comportamento gravado** e precisa de decisão explícita: ou vale só para MODs novos
+(um bit de compatibilidade, que não existe), ou vale para todos e o 1 MOD em 140 é
+revisado à mão. **Recomendo revisar o 1 MOD à mão** — é mais honesto que carregar duas
+semânticas para sempre.
+
+**Passo 3 — escuta exclusiva.** A máscara `Sup_nn`, a lista de entradas, as três formas.
+É o recurso completo, e é o que custa as duas árvores.
 
 ### O que falta decidir
 
-O passo **(i)** eu recomendo fazer já: é barato, não arrisca nada, e é o que responde à
-pergunta que o Daniel realmente fez — *por que este botão não sobe*. O passo **(ii)** é
-decisão dele, e o que pesa não é a memória, é o tamanho do código.
+O **passo 1** eu recomendo fazer já. O **passo 2** depende de uma decisão sua sobre o MOD
+do Mad Max. O **passo 3** depende de quanto tamanho de código o projeto ainda quer gastar
+— e essa é a única pergunta aqui que não é de comportamento, é de orçamento.
 
 ### Para reproduzir
 

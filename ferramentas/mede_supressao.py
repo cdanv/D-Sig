@@ -1,41 +1,81 @@
-# mede_supressao.py — as sete cenas do item 6 do COMPORTAMENTO.md (a supressao).
-# Observa a ENTRADA FISICA em vez de um destino: e isso que mede supressao, nao resposta.
+# mede_supressao.py — as cenas do item 6 do COMPORTAMENTO.md: A SUPRESSAO.
+#
+# O QUE ESTE BANCO MEDE, e que nenhum outro mede: a ENTRADA FISICA, nao um destino.
+# Todas as outras baterias perguntam "a resposta saiu?". Esta pergunta "o sinal cru chegou
+# ao jogo?" — que e a unica forma de ver supressao, porque supressao nao produz saida
+# nenhuma: ela TIRA. Por isso o 'watch' aqui aponta para o indice da propria entrada.
+#
+# ARMADILHA DESTA BATERIA, paga uma vez: um MOD auxiliar cujo DESTINO coincida com a
+# entrada observada mente o resultado inteiro. A cena 8 nasceu assim — o MOD_02 escrevia o
+# proprio CROSS que a cena observava, e ela dizia que o BLOQ devolvia o botao. Nao devolve.
+#
 # uso: python3 ferramentas/mede_supressao.py
-import sys
-import os
+import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import medir as M
+
 M.EXE = M.constroi()
-CI = M.ib('CIRCLE')
-P = {'CROSS':6,'CIRCLE':7,'SQUARE':8,'LY':19,'LX':18}
+P = {'CROSS':6, 'CIRCLE':7, 'SQUARE':8, 'TOUCH':14, 'LY':19, 'FX':24}
+CI, SQ = M.ib('CIRCLE'), M.ib('SQUARE')
 
-def ver(t, mod, ordens, watch):
-    ev = M.roda(M.cena_de(M.trincas({"m":mod})["m"], ordens, watch=watch))[0]
-    lim = [x for x in ev if not (x[0]==0 and x[2]==0)]
-    print(t); print('    ', ' '.join('%d:out%d=%d'%x for x in lim) or '(NADA chega ao jogo)')
+def ver(t, mods, ordens, watch, zeta=()):
+    mods = mods if isinstance(mods, list) else [mods]
+    cs = M.trincas({str(i): m for i, m in enumerate(mods)})
+    cs = [cs[str(i)] for i in range(len(mods))]
+    ev = M.roda(M.cena_de(cs, ordens, watch=watch, zeta=zeta))[0]
+    lim = [x for x in ev if not (x[0] == 0 and x[2] == 0)]
+    print(t)
+    print('     ', ' '.join('%d:out%d=%d' % x for x in lim) or '(NADA chega ao jogo)')
 
-tocar = lambda b: ['I %d 100'%P[b], 'S 100', 'I %d 0'%P[b], 'S 50']
+toca   = lambda b: ['I %d 100' % P[b], 'S 100', 'I %d 0' % P[b], 'S 50']
+CROSSP = {'d1':1, 'fonte':M.if_('CROSS'), 'passivo':1, 'dst':[0,0,0,0]}
+AUX    = {'d1':1, 'gTog':SQ, 'dst':[10,0,0,0]}      # TRIANGLE: nao colide com nada observado
 
-print('=== BOTAO como ALFA ===')
-ver('1) CROSS PASSIVO, MOD ligado (nasce ligado)',
-    {'d1':1,'fonte':M.if_('CROSS'),'passivo':1,'dst':[0,0,0,0]}, tocar('CROSS'), [P['CROSS']])
-ver('2) CROSS PASSIVO, MOD DESLIGADO antes por um gatilho no CIRCLE',
-    {'d1':1,'fonte':M.if_('CROSS'),'passivo':1,'gTog':CI,'dst':[0,0,0,0]},
-    M.toque(P['CIRCLE'],50,50)+tocar('CROSS'), [P['CROSS']])
-ver('3) CROSS PASSIVO, mas o MOD so vale em D2 (aparelho em D1)',
-    {'d1':0,'d2':1,'fonte':M.if_('CROSS'),'passivo':1,'dst':[0,0,0,0]}, tocar('CROSS'), [P['CROSS']])
+print('=== o BOTAO como ALFA ===')
+ver('1) CROSS PASSIVO, MOD ligado (nasce ligado pela regra v3zc)',
+    CROSSP, toca('CROSS'), [P['CROSS']])
+ver('2) o mesmo, MOD DESLIGADO antes por um gatilho no CIRCLE',
+    dict(CROSSP, gTog=CI), M.toque(P['CIRCLE'],50,50) + toca('CROSS'), [P['CROSS']])
+ver('3) o mesmo, MOD so em D2, com o aparelho em D1',
+    dict(CROSSP, d1=0, d2=1), toca('CROSS'), [P['CROSS']])
 ver('4) CROSS ATIVO (comparacao)',
-    {'d1':1,'fonte':M.if_('CROSS'),'passivo':0,'dst':[0,0,0,0]}, tocar('CROSS'), [P['CROSS']])
+    dict(CROSSP, passivo=0), toca('CROSS'), [P['CROSS']])
 
 print('=== o BOTAO DO GATILHO de um MOD PASSIVO ===')
 ver('5) ALFA CROSS PASSIVO + gatilho no CIRCLE: o CIRCLE chega ao jogo?',
-    {'d1':1,'fonte':M.if_('CROSS'),'passivo':1,'gTog':CI,'dst':[0,0,0,0]},
-    tocar('CIRCLE'), [P['CIRCLE']])
+    dict(CROSSP, gTog=CI), toca('CIRCLE'), [P['CIRCLE']])
 ver('6) o mesmo em ATIVO (comparacao)',
-    {'d1':1,'fonte':M.if_('CROSS'),'passivo':0,'gTog':CI,'dst':[0,0,0,0]},
-    tocar('CIRCLE'), [P['CIRCLE']])
+    dict(CROSSP, passivo=0, gTog=CI), toca('CIRCLE'), [P['CIRCLE']])
 
-print('=== EIXO como ALFA ===')
-ver('7) LY PASSIVO, THR_IN 50: o LY passa ABAIXO do limiar?',
-    {'d1':1,'fonte':M.if_('LY'),'passivo':1,'tin':10,'dst':[0,0,0,0]},
+print('=== o EIXO, e a zona ===')
+ver('7) LY PASSIVO com THR_IN 50, entrada em 20 e depois em 80',
+    {'d1':1, 'fonte':M.if_('LY'), 'passivo':1, 'tin':10, 'dst':[0,0,0,0]},
     ['I %d 20'%P['LY'],'S 60','I %d 80'%P['LY'],'S 60','I %d 0'%P['LY'],'S 40'], [P['LY']])
+
+print('=== o ZETA alcanca a supressao? ===')
+ver('8) MOD_01 CROSS PASSIVO, BLOQUEADO pelo MOD_02 (ligado por SQUARE antes)',
+    [CROSSP, AUX], M.toque(P['SQUARE'],50,80) + toca('CROSS'), [P['CROSS']],
+    zeta=[(1, 0, 0, 0b10)])
+ver('9) o mesmo sem acionar o MOD_02 (controle)',
+    [CROSSP, AUX], toca('CROSS'), [P['CROSS']], zeta=[(1, 0, 0, 0b10)])
+ver('10) MOD_01 CROSS PASSIVO, DESLIGADO por EXCL do MOD_02',
+    [CROSSP, AUX], M.toque(P['SQUARE'],50,80) + toca('CROSS'), [P['CROSS']],
+    zeta=[(1, 0b10, 0, 0)])
+
+print('=== o DELAY alcanca a supressao? ===')
+ver('11) CROSS PASSIVO com DELAY de 1200 ms, tocando logo no inicio',
+    dict(CROSSP, delay=3), toca('CROSS'), [P['CROSS']])
+
+print('=== o TOUCHPAD: tres entradas, nao uma ===')
+ver('12) TOUCH_X PASSIVO: o eixo X some?',
+    {'d1':1,'fonte':M.if_('TOUCH_X'),'passivo':1,'dst':[0,0,0,0]},
+    ['I %d 60'%P['FX'],'S 80','I %d 0'%P['FX'],'S 40'], [P['FX']])
+ver('13) TOUCH_X PASSIVO: e o BOTAO do touch?',
+    {'d1':1,'fonte':M.if_('TOUCH_X'),'passivo':1,'dst':[0,0,0,0]},
+    toca('TOUCH'), [P['TOUCH']])
+ver('14) o BOTAO TOUCH PASSIVO: e o eixo X?',
+    {'d1':1,'fonte':M.if_('TOUCH'),'passivo':1,'dst':[0,0,0,0]},
+    ['I %d 60'%P['FX'],'S 80','I %d 0'%P['FX'],'S 40'], [P['FX']])
+ver('15) o BOTAO TOUCH PASSIVO: o proprio botao',
+    {'d1':1,'fonte':M.if_('TOUCH'),'passivo':1,'dst':[0,0,0,0]},
+    toca('TOUCH'), [P['TOUCH']])
