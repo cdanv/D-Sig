@@ -1504,3 +1504,172 @@ supressão porque ela já aconteceu quando o ZETA é consultado. Não é esqueci
 Nada. As três relações conferem com o modelo do Daniel, e as duas correções desta seção —
 a máscara ser da vítima e o BLOQ ser a resposta e não o botão — eram da **descrição**, não
 do motor.
+
+---
+
+## 7. Os menus e a tela
+
+Para repetir esta seção: `cd ferramentas && python3 mede_tela.py`. Vinte cenas, cada uma com
+o seu controle ao lado. Medida nas duas linhas, saída idêntica.
+
+**O que este banco mede, e nenhum outro media: o aparelho, não um MOD.** As outras baterias
+perguntam *"a resposta saiu?"*; esta pergunta *"o menu abriu?"*, *"o domínio trocou?"*, *"o
+aparelho congelou?"* — e todas se respondem pelo mesmo instrumento, porque **um aparelho
+congelado não responde**. O MOD_01 de todas as cenas é só um indicador: `LX → RX`, sem
+gatilho, sempre de pé. **Se o `RX` cai sem o `LX` cair, foi o aparelho.**
+
+O que o instrumento **não** mede: o que está *escrito* no OLED. Isso fica como coluna sua.
+
+### 7.1 São dois menus, não um
+
+| | como se abre | o que é |
+|---|---|---|
+| **menu de status** | `OPTIONS` **solto**, sem o `R1` | o painel: em que domínio estou, o que está ligado |
+| **menu de configuração** (`MenuDin`) | `R1` + `OPTIONS` | o editor de MODs dentro do próprio Zen, 12 telas |
+
+O `OPTIONS` do menu de status responde no **release**, não no press, e o comentário do
+código diz por quê: *"soltar é o único instante em que se sabe que o aperto não era parte de
+uma combinação com o `R1`"*. É o que permite aos dois menus dividirem a mesma tecla.
+
+### 7.2 Os dois congelam os MODs — e congelar não é desligar
+
+Uma linha governa isso:
+
+```c
+function Rodar_Mods() {
+    if(CurrentMode == 0 || MenuLevel > 0 || MenuDin > 0) return;
+```
+
+**Medido.** O indicador de pé desde `t=0`, abrindo o menu de status em 100 ms e fechando em
+400 ms:
+
+| cena | `RX` |
+|---|---|
+| com o `OPTIONS` | `0:80` **`170:0`** **`470:80`** `640:0` |
+| controle, mesmos tempos sem tocar no `OPTIONS` | `0:80` … `760:0` |
+| `R1 + OPTIONS` (o `MenuDin`, que fica aberto) | `0:80` **`120:0`** — e não volta |
+
+**O estado fica de pé e volta de onde parou.** O menu não desarma nada: uma rajada TURBO
+pausada retoma, um eixo travado pelo STATIC continua travado. É a diferença entre o menu e o
+`Switch_Mode`, que chama `Reset_Perfil` e limpa tudo.
+
+### 7.3 Com o menu de configuração aberto, o controle é a navegação
+
+O `Menu_Din_Bloqueia` zera **catorze botões** para que eles sejam a navegação e não cheguem
+ao jogo. Medido: com o `MenuDin` aberto o `CROSS` não chega; sem ele, chega (`260:out6=100`).
+
+**E aqui está o que a lista NÃO inclui, medido uma a uma:**
+
+| | chega ao jogo com o `MenuDin` aberto? | |
+|---|---|---|
+| os 14 botões da lista | **não** | é a navegação |
+| os quatro **eixos** (`LX LY RX RY`) | **sim** (`260:out18=80`) | **não estão na lista** |
+| o `SHARE` | **sim** (`260:out15=100`) | de propósito: a tela CONFIRMAR o usa para gravar |
+| o `OPTIONS` | **não** | mas não é o `Menu_Din_Bloqueia` que o cala — é o `set_val(PS5_OPTIONS, 0)` na primeira linha do `Mnu_Lista()` |
+
+Os eixos passando é o único dos quatro que **não** está escrito em lugar nenhum. Em jogo,
+isso quer dizer que **editar um MOD com o analógico encostado ainda mexe a câmera.** Veja a
+§7.7.
+
+**O despacho das 12 telas** é uma cadeia de `if(MenuDin == N) { Mnu_X(); return; }`, e o
+`return` não é enfeite: ele preserva o `else` da cadeia antiga. Sem ele, uma tela que muda o
+`MenuDin` — e quase todas mudam — faria a tela **nova** rodar na mesma volta, com o estado a
+meio caminho.
+
+**A memória de cursor** é em duas metades, e a ordem importa: o `Menu_Din_Cursor_Salva`
+guarda a posição da tela atual **antes** do despacho, e o `Menu_Din_Cursor_Troca` restaura a
+da tela nova **depois** — porque as telas zeram o `Wz_SubCursor` na transição e aqui ele é
+sobrescrito pelo que ficou guardado.
+
+**Os holds:** `CIRCLE` segurado 200 ms fecha o menu, mas **só na Lista** — dentro de uma
+configuração o `CIRCLE` volta um nível, e quem faz isso é o `event_release` de cada tela. O
+`Flag_Circle_Hold` cai quando o `CIRCLE` é **solto**, não quando o `MenuDin` zera, e é isso
+que impede o mesmo hold de fechar o menu de status logo em seguida. `SQUARE` segurado
+1000 ms zera a página; na tela de DOMÍNIOS (36) "a página" é o MOD inteiro.
+
+### 7.4 O domínio: quatro comandos, e pedir o aceso desliga
+
+| domínio | comando |
+|---|---|
+| **D1** | `L1` + **duplo** `L3` |
+| **D2** | `R1` + **duplo** `R3` |
+| **D3** | `L1` + `L3` **segurado** (`TIME_HOLD` = 500 ms) |
+| **D4** | `R1` + `R3` **segurado** |
+
+**Pedir o domínio que já está ligado desliga.** É o que garante um domínio por vez sem uma
+tecla de "sair" — `if(CurrentMode == m) CurrentMode = 0;`.
+
+Medido, partindo do D1 aceso:
+
+| cena | `RX` |
+|---|---|
+| `L1` + **duplo** `L3` | `0:80` **`200:0`** — o D1 apagou no segundo clique |
+| `L1` + **um** clique só | `0:80` … `600:0` — a janela fechou, nada trocou |
+| `L1` + `L3` **600 ms** | `0:80` **`620:0`** — caiu no D3, e o indicador é só do D1 |
+| `L1` + `L3` **300 ms** | `0:80` … `740:0` — não chegou ao `TIME_HOLD` |
+
+A janela do duplo clique é a mesma lista configurável dos MODs (`Dc_Janela_Ms`, 200 ms no
+índice 0), e o desconto do tempo vem **antes** do teste do aperto de propósito: depois, cada
+clique ganharia uma volta de folga.
+
+**Sem domínio nenhum, nenhum menu abre.** Medido: desligando o D1 e tentando
+`R1 + OPTIONS`, o `CROSS` seguinte **chega ao jogo** (`540:out6=100`) — prova que o `MenuDin`
+não abriu. Quem mantém isso é o `Menu_Disponivel`, no fim da volta de propósito: já
+aconteceu tudo o que podia trocar o domínio, então esta é a resposta certa para a volta
+seguinte.
+
+### 7.5 Voltar ao domínio não devolve o MOD: ele exige repouso
+
+O `Switch_Mode` chama o `Reset_Perfil`, que faz `Ent_Trava = 0x7FFFFFFF` — *"nenhuma
+instância opera até passar por repouso"*. Então não basta o domínio voltar:
+
+| cena | `RX` |
+|---|---|
+| `LX` de pé; desliga o D1; **religa** — o `LX` nunca caiu | `0:80` `200:0` — **e não volta** |
+| o mesmo, **soltando o `LX`** antes de religar | `0:80` `200:0` **`720:80`** `1020:0` |
+
+Isto é proteção, não defeito: é o que impede o acionamento do domínio velho de virar
+acionamento no domínio novo. Vale a pena saber porque em jogo parece que o MOD "não voltou"
+— ele voltou, e está esperando você soltar.
+
+### 7.6 A tela, e os dois utilitários do domínio
+
+**O OLED não é redesenhado a cada volta**, e não poderia ser: escrever nele é caro e a volta
+do Zen é de 10 ms. São quatro motivos para desenhar — o redesenho agendado por
+`Tela_Trocando` venceu, o `PS` está pressionado (*"você quer ver em que domínio está"*), o
+`OLED_Timer` acabou (apaga sozinho, para não marcar o painel), ou o `CurrentMode` mudou.
+
+Dois utilitários vivem **dentro** do domínio, junto com os MODs:
+
+- **O anulamento do touchpad.** Com o dedo apoiado o jogo entende toque e desvia a câmera; o
+  `Util_Touchpad` anula o touchpad inteiro — o toque e as duas coordenadas. **Nasce
+  desligado**, e isso está medido: num aparelho recém-ligado o dedo apoiado **chega ao
+  jogo** (`0:out22=100 0:out24=60`). `L2` + duplo `DOWN`, com o menu de status aberto,
+  alterna; depois de alternar e fechar o menu, **nada chega** (medido).
+- **O `SHARE` por toque.** O `SHARE` abre a tela de captura e tira você do jogo; trocado por
+  um toque curto no touchpad, que é o gesto que o jogo espera.
+
+**E há um efeito colateral aqui que vale saber**, porque é a armadilha em que esta própria
+bateria caiu: o `Util_Touchpad` vive **dentro** do `Rodar_Mods`, que o `MenuLevel` barra.
+Então **abrir o menu de status devolve o touchpad ao jogo** enquanto ele estiver aberto:
+
+| cena | o dedo chega ao jogo? |
+|---|---|
+| touchpad anulado, menu fechado | **não** |
+| touchpad anulado, **menu de status aberto** | **sim** (`860:out22=100`) |
+
+### 7.7 Em aberto
+
+1. **Os quatro eixos não são bloqueados pelo menu de configuração.** Os 14 botões são; os
+   analógicos passam. Editando um MOD com o polegar encostado no analógico, a câmera do jogo
+   mexe. Custo de incluí-los: quatro `set_val` no `Menu_Din_Bloqueia`, zero variável, zero
+   bit. **Decisão sua** — pode muito bem ser intencional, porque o editor não usa os eixos
+   para navegar e zerá-los é mexer em algo que o jogo talvez precise (olhar em volta
+   enquanto configura).
+2. **O menu de status devolve o touchpad** (§7.6). Mesmo gênero: consertar é tirar o
+   `Util_Touchpad` de dentro do `Rodar_Mods`, mas aí ele passaria a valer com o `MenuDin`
+   aberto também, e aí os eixos do item 1 voltam à conversa. Os dois itens são o **mesmo**
+   item visto de dois lados: *o que, do aparelho, continua valendo enquanto um menu está
+   aberto?* Hoje a resposta é "nada", e é uma resposta coerente — só não está escrita.
+3. **O que o OLED diz** é a única parte desta seção que eu não consigo medir. As 12 telas,
+   os rótulos, a ordem dos campos e o que cada tela mostra ficam para a sua coluna.
