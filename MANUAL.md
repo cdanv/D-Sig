@@ -1332,3 +1332,175 @@ medido.
    o modelo, mas a tela deixa configurar os outros quatro sem avisar que o destino vai
    espelhar zero. É o mesmo gênero de silêncio dos itens anteriores: configurável, válido,
    inerte.
+
+---
+
+## 6. ZETA (a relação com os outros MODs)
+
+Para repetir esta seção: `cd ferramentas && python3 medir.py zeta`, e as cenas novas desta
+seção estão em `ferramentas/mede_zeta.py`. Medida nas duas linhas, saída idêntica.
+
+### 6.1 O que é
+
+**O ZETA é o único estágio que não fala do próprio MOD.** O DOMÍNIO diz onde ele vale, o
+ALFA o que ele escuta, o BETA sob que condições, o GAMA o que o liga, o DELTA o que ele
+entrega — e o ZETA diz **o que ele faz com os outros 29**.
+
+São três relações, e um MOD pode ter as três ao mesmo tempo, cada uma com a sua lista:
+
+| | em uma linha | reversível? |
+|---|---|---|
+| **ASSOC** | adoção: um MOD sem ALFA passa a ser acionado pelo acionamento de outro | — |
+| **EXCL** | exclusão: quando o outro sobe, eu **caio** | **não** |
+| **BLOQ** | bloqueio: **enquanto** a resposta do outro estiver de pé, eu me calo | **sim** |
+
+**As três não moram nos 96 bits.** Vêm como chamadas de `Zeta_Um(orig, excl, assoc, bloq)`
+dentro do `Config_Zeta()`, que o app emite e o script reaplica a cada boot — como o
+FINALIZA (`Zeta_Fin`) e o botão BLOK (`Zeta_Blk`).
+
+### 6.2 A máscara é da vítima, não do agressor
+
+Isto não é detalhe de implementação, é o significado do campo, e é fácil de ler ao contrário.
+
+No EXCL e no BLOQ, a lista que um MOD carrega é **quem age sobre ele**:
+
+| o campo | se lê |
+|---|---|
+| `EXCL` do MOD 07 contém o MOD 03 | *"quando o 03 subir, **eu**, o 07, caio"* |
+| `BLOQ` do MOD 07 contém o MOD 03 | *"enquanto o 03 responder, **eu**, o 07, me calo"* |
+
+No código é literal: o `Computar_Excl_Instancia_v3(m)` lê `Get_F1_Excl(m)` e, achando um bit
+comum com quem acabou de subir, veta **o próprio `m`**. Medido — com a máscara só no MOD 02
+apontando para o MOD 01, e o MOD 01 já de pé, **nada acontece**, porque não há borda de
+subida do 01 para vetar o 02:
+
+| cena | `RX` (MOD 01) | `RY` (MOD 02) |
+|---|---|---|
+| `EXCL` só no MOD 02 → MOD 01 | `0:80` … `600:0` | `300:70 450:0` |
+| **igual ao controle sem ZETA nenhum** | idem | idem |
+| `EXCL` nos dois sentidos | `0:80` **`310:0`** | `300:70 450:0` |
+
+Na última, o MOD 01 cai **10 ms** (um quadro) depois de o MOD 02 subir — e é o MOD 01 quem
+cai, porque é ele que carrega a máscara apontando para o 02.
+
+### 6.3 ASSOC — a adoção
+
+**O órfão herda o acionamento, não a resposta.** Um MOD sem ALFA não tem o que escutar: ele
+só vive pelo ZETA ASSOC, e nas palavras do Daniel:
+
+> ASSOC: o MOD órfão herda o acionamento do alvo (DELTA do associado), mas subordinado
+> TOTALMENTE ao próprio BETA.
+
+Confere, e a medição precisa a parte que a frase comprime. O `Valor_Alvo_Assoc` caminha pela
+máscara do órfão, acha o primeiro MOD **com fonte de verdade** e devolve
+`Cond_Aplicar_Fonte(alvo, Ler_Fonte(alvo))` — o valor do ALFA do alvo **já passado pelo BETA
+do alvo**. O órfão então entrega esse valor pelo **seu próprio** DELTA. Quatro medidas, com
+a matriz em `LX → RX` e o órfão em `→ RY`, `LX = 80`:
+
+| cena | `RX` | `RY` | o que prova |
+|---|---|---|---|
+| os dois com MULT x1.0 | `80` | `80` | o órfão espelha o acionamento |
+| **MULT do órfão** x0.5 | `80` | **`40`** | **o BETA do órfão vale** |
+| **MULT da matriz** x0.5 | `40` | `40` | o da matriz também — ele vem embutido no valor |
+| **órfão com DELTA STATIC** | `80` | **`100`** | **a resposta é o DELTA DELE**, não o da matriz |
+| órfão com gatilho TOGGLE nunca tocado | `80` | **nada** | **o GAMA do órfão vale** |
+| matriz com `THR_IN 50` e `LX = 20` | nada | nada | a zona da **matriz** é o portão de entrada |
+
+Então a subordinação é dupla, e nesta ordem: **a matriz decide se há valor e qual é; o órfão
+decide se entrega, como e quanto.** Se o órfão tem gatilho e ele está desligado, não sai
+nada — por mais que a matriz esteja operando. É o que o Daniel quer dizer com *"subordinado
+TOTALMENTE ao próprio BETA"*, e vale também para o GAMA dele.
+
+Dois detalhes do mecanismo, lidos no `Valor_Alvo_Assoc`:
+
+- **A adoção é transitiva, até 4 níveis.** Um órfão associado a outro órfão sobe a cadeia
+  até achar quem tem fonte (`Va_Nv < 4`), e um `Va_Visto` impede o ciclo.
+- **O alvo precisa estar na zona.** Fora dela o retorno é `VA_NADA`, e aí o órfão não tem o
+  que entregar.
+
+### 6.4 EXCL — a exclusão, e ela não devolve
+
+> EXCL: a ordem de exclusão desce junto o operante.
+
+Confere, e é mais forte do que "desligar": o perdedor é **desarmado**. O
+`Computar_Excl_Instancia_v3` limpa o `Inst_Ativa`, marca o `Resp_Off_Fonte`, zera o
+`TrbSt_X` e destrava o `Estatc_Travado`. Uma rajada TURBO no meio para; um eixo travado pelo
+STATIC solta.
+
+**E a entrada fica sendo a borda de subida, não o estado.** Medido: o MOD 01 operando desde
+`t=0`, o MOD 02 subindo em 300 e caindo em 450 —
+
+| | `RX` (o excluído) |
+|---|---|
+| com `EXCL` | `0:80` **`310:0`** — e **não volta em 450** |
+| sem `EXCL` | `0:80` … `600:0` |
+
+O `RX` não retorna quando o MOD 02 cai. O veto é um bit próprio (`Excl_Veto`) que só se
+limpa quando **as condições internas do excluído o reativam** — a entrada tem de sair da
+zona e voltar. Em jogo: você perdeu o MOD, e para tê-lo de volta solta e aciona de novo.
+
+É a diferença de propósito entre as duas relações. **O EXCL é para coisas que não podem
+coexistir** — dois MODs disputando o mesmo eixo, dois modos de direção. Quem acionou por
+último fica, e o outro sai de cena inteiro.
+
+### 6.5 BLOQ — o bloqueio, e o que ele NÃO é
+
+Aqui havia uma confusão minha, que o Daniel corrigiu:
+
+> "BLOQ — veto: enquanto o botão BLOK estiver valendo, o MOD não responde" — enquanto
+> **DELTA do BLOQ** estiver ativo, o bloqueio acontece… não confunda com **BLOK do GAMA**.
+
+Ele está certo, e são dois mecanismos distintos que o nome aproxima:
+
+| | o que é | onde mora | quem o lê |
+|---|---|---|---|
+| **BLOQ** (ZETA) | *enquanto a **resposta** do outro MOD estiver de pé* | `Zeta_Um`, campo `bloq` | `Bloq_Mask`, via `Bloq_Resp_Ativa_v3` |
+| **BLOK** (GAMA) | *enquanto **este botão** estiver segurado* | `Zeta_Blk` | `BTN_FN_Bloqueia_v3`, via `Get_Blok` |
+
+O BLOQ não olha botão nenhum. O que ele consulta é o `Bloq_Snap_Resp`, o retrato de quem
+tem **resposta viva neste quadro** — e `Bloq_Resp_Ativa_v3` é exigente sobre o que conta
+como viva: instância ativa, perfil ativo, destino existente, DELAY já vencido, e, sendo
+TURBO, a rajada efetivamente rodando; sendo STATIC, o eixo efetivamente travado.
+
+**E o bloqueio devolve.** É a diferença prática com o EXCL, medida na mesma cena:
+
+| | `RX` (o bloqueado) |
+|---|---|
+| `BLOQ` do MOD 01 ← MOD 02 | `0:80` **`310:0`** **`450:80`** `600:0` |
+| sem `BLOQ` | `0:80` … `600:0` |
+
+O `RX` cai um quadro depois de o bloqueador subir e **retorna no quadro em que ele cai**,
+com a entrada ainda de pé. Nada é desarmado: o MOD segue armado, calado enquanto o outro
+fala.
+
+**O BLOQ é para prioridade; o EXCL é para alternativa.** Querendo que a mira fina cale a
+mira grossa *enquanto durar*, é BLOQ. Querendo que acionar uma **tire** a outra até novo
+acionamento, é EXCL.
+
+### 6.6 A ordem dentro do quadro
+
+O `Run_Instance_v3` consulta as três em pontos diferentes, e a ordem explica mais de um
+comportamento desta seção:
+
+```
+1. perfil atual marcado?                      -> se nao, sai
+2. Ent_Trava (a entrada presa do quadro anterior)
+3. os gatilhos (GAMA)
+4. Suprime_Gatilhos / Religa_Fonte / Suprime_Fonte   (o PASSIVO)
+5. Inst_Esta_Ativa?                            -> se nao, sai
+6. Bloq_Mask   (ZETA BLOQ)                     -> se bloqueado, sai
+7. Excl_Veto   (ZETA EXCL)                     -> se vetado, sai
+8. Assoc_Mask  (ZETA ASSOC)                    -> orfao sem matriz de pe, sai
+9. BTN_FN_Bloqueia_v3 (BLOK do GAMA)           -> se segurado, sai
+10. o DELTA
+```
+
+**A supressão do PASSIVO está no passo 4 e as três relações do ZETA nos passos 6 a 8.** É a
+razão medida do item 6 do [`COMPORTAMENTO.md`](COMPORTAMENTO.md): o ZETA não alcança a
+supressão porque ela já aconteceu quando o ZETA é consultado. Não é esquecimento, é ordem.
+
+### 6.7 Em aberto
+
+Nada. As três relações conferem com o modelo do Daniel, e as duas correções desta seção —
+a máscara ser da vítima e o BLOQ ser a resposta e não o botão — eram da **descrição**, não
+do motor.
