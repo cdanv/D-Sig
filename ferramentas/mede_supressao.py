@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import medir as M
 
 M.EXE = M.constroi()
-P = {'CROSS':6, 'CIRCLE':7, 'SQUARE':8, 'TOUCH':14, 'LY':19, 'FX':24}
+P = {'L3':2, 'CROSS':6, 'CIRCLE':7, 'SQUARE':8, 'TOUCH':14, 'LY':19, 'FX':24}
 CI, SQ = M.ib('CIRCLE'), M.ib('SQUARE')
 
 def ver(t, mods, ordens, watch, zeta=()):
@@ -79,3 +79,13 @@ ver('14) o BOTAO TOUCH PASSIVO: e o eixo X?',
 ver('15) o BOTAO TOUCH PASSIVO: o proprio botao',
     {'d1':1,'fonte':M.if_('TOUCH'),'passivo':1,'dst':[0,0,0,0]},
     toca('TOUCH'), [P['TOUCH']])
+
+print('=== SEM ALFA: o PASSIVO fala do GAMA (24 dos 30 MODs PASSIVOS da biblioteca) ===')
+# Sem ALFA o Suprime_Fonte sai na hora (FONTE_NENHUMA), mas o Suprime_Gatilhos NAO olha a
+# fonte: ele roda pelo bit PASSIVO. E e este o uso dominante do PASSIVO na biblioteca real.
+L3P = {'d1':1, 'passivo':1, 'gHold':M.ib('L3'), 'gHoldT':0, 'gHoldM':0,
+       'tipo':2, 'dst':[10,0,0,0]}                 # TURBO no TRIANGLE: nao colide
+ver('16) SEM ALFA + PASSIVO + gatilho HOLD no L3: o L3 cru chega ao jogo?',
+    L3P, M.toque(P['L3'], 150, 60), [P['L3']])
+ver('17) o mesmo em ATIVO (comparacao)',
+    dict(L3P, passivo=0), M.toque(P['L3'], 150, 60), [P['L3']])

@@ -484,6 +484,8 @@ provadamente o mesmo motor). Esta bateria observa a **entrada física**, não um
 | `TOUCH_X` PASSIVO → o **botão** TOUCH | **passa** |
 | botão TOUCH PASSIVO → o **eixo X** | **passa** |
 | botão TOUCH PASSIVO → o botão | nada |
+| **sem ALFA** + PASSIVO → o botão do gatilho `L3` | **nada** |
+| o mesmo em ATIVO | passa |
 
 **Conclusão de uma linha: de tudo que o MOD tem, só o DOMÍNIO alcança a supressão.**
 Não o GAMA, não o BETA, não o ZETA, não o DELAY. É por isso que ela parece agir sozinha —
@@ -578,35 +580,71 @@ forma (CORTE/JANELA/TETO) sai da categoria da fonte e **não** custa campo nem b
   ficariam **exclusivos**, quando hoje um MOD PASSIVO faz **as duas coisas ao mesmo tempo**.
 - **Mover o `Suprime_Fonte` para depois do teste de instância ativa.** Uma linha, custo
   zero, e **muda MODs gravados**: quem usa PASSIVO hoje conta com a supressão permanente.
-  **1 MOD em 140** na biblioteca do Daniel o usa (Mad Max MOD 08, `LY` PASSIVO).
+  **30 MODs em 140** na biblioteca do Daniel usam PASSIVO — 6 com fonte de verdade e 24
+  para calar o botão do gatilho. E, pior, nos 24 a mudança **quebraria** o MOD: ver abaixo.
 - **Um bit novo no registro de 96.** Não há. "Nao ha bit livre" continua valendo.
 - **O quarto `DST_TIPO`.** O valor 3 está de fato livre — o "COMBO" foi absorvido pelo
   TURBO e tem zero ocorrências no `index.html` —, mas pelo motivo acima não é o lugar da
   supressão. Fica anotado como vaga para um DELTA de verdade.
 
-### Os três passos, em ordem de risco
+### Quem usa PASSIVO hoje — lido na biblioteca, não estimado
+
+**Correção de 07/12/2026.** Uma versão anterior deste item dizia *"1 MOD em 140 usa
+PASSIVO"*. **São 30.** O número veio de um comentário do código que falava de um caso
+específico (o Mad Max MOD 08) e foi lido como se fosse o total. Lido na biblioteca:
+
+| | quantos | o que o PASSIVO faz ali |
+|---|---:|---|
+| PASSIVO com **fonte de verdade** | **6** | suprime a fonte — Mad Max 03 (`L1`), 08, 12, 13 (`LY`), 15 (`RX`), GPs e Rally 06 (`TOUCH`) |
+| PASSIVO **sem ALFA** (`---`) | **24** | suprime o **botão do gatilho** |
+
+O segundo é o **padrão dominante da biblioteca**, e não era óbvio: o `Suprime_Gatilhos`
+roda pelo bit PASSIVO **independente de haver fonte**. Medido (cena 16): sem ALFA, PASSIVO,
+gatilho HOLD no `L3`, DELTA TURBO — o `L3` cru não chega ao jogo; em ATIVO, chega.
+
+### Por que o passo intermediário foi DESCARTADO
+
+Havia um passo 2 nesta proposta: *"o PASSIVO ganha condições"* — a supressão da fonte
+declarada passando a obedecer GAMA, ZETA e DELAY. Ele saiu, e quem o derrubou foi a
+própria biblioteca.
+
+Naqueles 24 MODs o **gatilho é quem liga o MOD**. Se a supressão seguisse o estado: MOD
+desligado → o `L3` passa → a pessoa segura o `L3` → o MOD liga → a supressão começa. **O
+jogo já viu o `L3` apertado e agora o vê sumir: um clique espúrio a cada acionamento.**
+Não é risco, é quebra — e no padrão mais usado.
+
+É o mesmo fenômeno da *borda que não existe*, visto do outro lado: lá a supressão se
+levanta com a entrada acionada; aqui ela **desce** com a entrada acionada. As duas pontas
+precisam da mesma regra de repouso, e isso é mais uma razão para a supressão condicional
+nascer num campo novo, onde a regra pode valer desde o primeiro dia, do que ser enxertada
+num campo que 30 MODs já usam.
+
+### Os dois passos
 
 **Passo 1 — a supressão se explica e se enxerga.** Zero motor, zero bit, zero variável. A
 tela diz, em todo MOD PASSIVO, as verdades medidas: vale no domínio inteiro, ligado ou
-desligado, ignora o `THR_IN`, e leva junto os botões dos gatilhos. E a auditoria passa a
-listar, **por entrada, quem a está suprimindo** — que é o que responde à pergunta de
-origem, *por que este botão não sobe*. **Não muda nada gravado.**
+desligado, ignora o `THR_IN`, e **leva junto os botões dos gatilhos** — que é o que ela
+faz na maioria dos casos e em nenhum lugar está escrito. E a auditoria passa a listar,
+**por entrada, quem a está suprimindo**, que é o que responde à pergunta de origem.
+**Não muda nada gravado.**
 
-**Passo 2 — o `PASSIVO` ganha condições.** A supressão da fonte declarada passa a obedecer
-GAMA, ZETA e DELAY, com a regra do repouso. Continua sendo uma entrada só, a do ALFA. Isto
-**muda comportamento gravado** e precisa de decisão explícita: ou vale só para MODs novos
-(um bit de compatibilidade, que não existe), ou vale para todos e o 1 MOD em 140 é
-revisado à mão. **Recomendo revisar o 1 MOD à mão** — é mais honesto que carregar duas
-semânticas para sempre.
+**Passo 2 — escuta exclusiva.** A máscara `Sup_nn`: uma **lista** de entradas que o MOD
+consome, com condições próprias (zona, GAMA, ZETA, DELAY, com a regra do repouso nas duas
+pontas) e **forma** vinda da categoria da fonte. É o touchpad generalizado.
 
-**Passo 3 — escuta exclusiva.** A máscara `Sup_nn`, a lista de entradas, as três formas.
-É o recurso completo, e é o que custa as duas árvores.
+**E o ponto que torna isto viável: o campo é novo e opcional.** O `PASSIVO` fica
+**exatamente como é** — corte total, só o domínio —, e passa a ser o atalho documentado
+para "corte total da minha própria entrada, e dos meus gatilhos". **Nada dos 30 MODs
+muda.** Duas formas, não duas semânticas.
 
 ### O que falta decidir
 
-O **passo 1** eu recomendo fazer já. O **passo 2** depende de uma decisão sua sobre o MOD
-do Mad Max. O **passo 3** depende de quanto tamanho de código o projeto ainda quer gastar
-— e essa é a única pergunta aqui que não é de comportamento, é de orçamento.
+O **passo 1** eu recomendo fazer já: é barato, não arrisca nada, e resolve o diagnóstico.
+
+O **passo 2** depende de uma única pergunta, e ela não é de comportamento — é de
+orçamento: **as duas árvores de despacho a mais**. Tamanho de código é o recurso que dói
+neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31. Memória de variável
+tem folga (627 → ~657 de 1.024 na RAM) e o registro de 96 bits **não é tocado**.
 
 ### Para reproduzir
 
