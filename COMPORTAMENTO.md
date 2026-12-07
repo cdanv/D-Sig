@@ -293,8 +293,11 @@ aí o teto de MODs volta a ser uma pergunta aberta.
 
 ## Parte III — o plano
 
-Cinco itens, em ordem de valor. Os três primeiros são conserto; o quarto é recurso; o
-quinto saiu de medir o modelo do DELTA e é **decisão de tela**, não de motor.
+Seis itens, em ordem de valor. **Os três primeiros estão entregues** (1.0.15/16/17 e
+1.0.37/38/39); **o quarto está fechado sem objeto** — "não há tremor"; **o quinto foi
+decidido** pelo Daniel em 05/12/2026 e entregue na 1.0.18/1.0.40, ao contrário do que a
+proposta dizia. O **sexto** é novo, levantado por ele em 06/12/2026, e é o único ainda em
+aberto: a **supressão**, que hoje não existe como conceito.
 
 ### 1. `THR_IN = 0` — tirar a armadilha (regra 7 da lista de promessas: o app não pode prometer o que o aparelho não faz)
 
@@ -422,6 +425,114 @@ por causa desse caso. Então o que se pede à tela aqui é informação (onde a 
 começa), não a remoção das posições — e nos dois DELTAs em que elas são inertes, aviso.
 
 ---
+
+---
+
+## Item 6 — a SUPRESSÃO, que hoje não é um conceito
+
+*Levantado pelo Daniel em 06/12/2026:* **"preciso que você me ajude a elaborar melhor,
+na verdade um conceito, é o de suprimir botões, eixos ou gatilhos. Às vezes percebo que
+tem um botão, eixo ou gatilho que deveria estar subindo e não sobe."**
+
+### A distinção que falta
+
+O motor responde a duas perguntas diferentes e a tela as trata como uma só:
+
+1. **"este sinal físico chega ao jogo?"** — é supressão.
+2. **"esta resposta sai?"** — é execução.
+
+Hoje só existe **um** supressor em todo o motor: o bit `PASSIVO` do campo MODO do ALFA
+(`SHIFT_FONTE_PASSIVO`, bit 10). Ele não é um campo de supressão; é um modo da **fonte**.
+E por morar ali, herda quatro propriedades que ninguém pediu.
+
+### O que foi medido
+
+Sete cenas no banco, linha RAM 1.0.20 (as duas linhas são provadamente o mesmo motor —
+`hash` de fuzz idêntico). Reproduzir: o roteiro está no fim deste item.
+
+| cena | o que chega ao jogo |
+|---|---|
+| CROSS como ALFA, **PASSIVO**, MOD ligado | **nada** |
+| o mesmo, **MOD desligado** por um gatilho | **nada** — continua suprimido |
+| o mesmo, MOD só em **D2**, aparelho em **D1** | `out6=100` — passa |
+| CROSS como ALFA, **ATIVO** | `out6=100` — passa |
+| o **botão do gatilho** (CIRCLE) de um MOD PASSIVO | **nada** — suprimido junto |
+| o mesmo em ATIVO | `out7=100` — passa |
+| **LY** como ALFA, PASSIVO, **THR_IN 50**, entrada 20 e 80 | **nada** nos dois |
+
+### As quatro propriedades herdadas, e o sintoma que cada uma produz
+
+1. **Só se suprime o que é fonte.** Para calar um botão é preciso gastar um MOD inteiro e
+   declará-lo ALFA. Não existe "suprimir X" como ato próprio.
+2. **A supressão não acompanha o estado do MOD.** `Suprime_Fonte(num)` roda **antes** do
+   `if(!Inst_Esta_Ativa(num)) return;` no `Run_Instance_v3`. Desligar o MOD pelo gatilho
+   **não devolve o botão.** O único interruptor da supressão é o **domínio** — e isso não
+   está escrito em lugar nenhum da tela.
+3. **A supressão não respeita a zona.** O `THR_IN` filtra a *resposta*, não a supressão.
+   Um `LY` PASSIVO com `THR_IN 50` mata o eixo inteiro, inclusive abaixo de 50. Quem
+   configurou o limiar esperando "só suprime quando passar de 50" não tem como descobrir.
+4. **Arrasta os botões dos gatilhos.** `Suprime_Gatilhos(num)` também roda antes do teste
+   de instância ativa. Um MOD PASSIVO come os próprios botões de GAMA, ligado ou desligado.
+
+**É daí que vem o sintoma do Daniel.** Um botão que "deveria estar subindo e não sobe"
+quase sempre é um MOD PASSIVO em outro lugar da biblioteca, possivelmente desligado,
+possivelmente num domínio que ele esqueceu, comendo aquele botão. E não há nada na tela
+que mostre isso: a supressão é invisível do lado de quem a sofre.
+
+### A proposta: a supressão vira uma RESPOSTA, não um modo da fonte
+
+Um quarto tipo de DELTA, ao lado de DIRECT / STATIC / TURBO: **SUPRIMIR**. O campo
+DESTINO passa a ser a lista do que calar.
+
+Com isso a supressão ganha, de graça, tudo o que um MOD já tem: **domínio**, **gatilhos**
+(liga e desliga a supressão como se liga qualquer resposta), **ZETA** (um MOD pode
+bloquear a supressão de outro), **DELAY**, e **visibilidade** — ela passa a aparecer na
+auditoria da tela como qualquer outro destino ocupado, inclusive na detecção de colisão.
+
+**Custo no registro: zero bit.** O `DST_TIPO` tem **2 bits** (11–12) e só três valores
+definidos: `DST_TIPO_DIRECT = 0`, `DST_TIPO_ESTATC = 1`, `DST_TIPO_TURBO = 2`. O valor
+**3 está livre** — foi reservado para um "COMBO" que acabou absorvido pelo próprio TURBO
+(que reinterpreta o DESTINO como sequência) e que **não existe no app**: zero ocorrências
+em `index.html`.
+
+**O que fazer com o `PASSIVO` que já existe:** mantê-lo. Ele é usado, e mudá-lo mudaria
+MODs gravados — **1 MOD em 140 na biblioteca do Daniel** (Mad Max MOD 08, "Ajuste
+vertical da mira", `LY` PASSIVO, citado no próprio código). A proposta **acrescenta** um
+caminho explícito sem tirar o implícito.
+
+### As alternativas, e por que são piores
+
+- **Fazer a supressão seguir o estado do MOD** (mover `Suprime_Fonte` para depois do teste
+  de instância ativa): uma linha, custo zero, e **muda o comportamento de MODs gravados**.
+  Quem usa PASSIVO hoje conta com a supressão permanente. Seria consertar um mal-entendido
+  quebrando quem já se entendeu com ele.
+- **Um bit novo "suprime só quando ligado"**: não há bit livre nos 96. "Nao ha bit livre"
+  continua valendo.
+- **Nada, e só avisar na tela**: resolve a invisibilidade e não resolve o conceito. Vale
+  como passo 1 de qualquer caminho — e é barato.
+
+### O que falta decidir, e o que eu recomendo
+
+Recomendo **dois passos separados**, nesta ordem:
+
+**Passo 1, barato e sem risco:** a tela passa a dizer, em cada MOD PASSIVO, que a
+supressão **vale no domínio inteiro, ligado ou desligado, e ignora o THR_IN**. E a
+auditoria da biblioteca passa a listar, por botão/eixo, **quem o está suprimindo** — que é
+exatamente o que falta para o Daniel achar sozinho o "botão que não sobe". Custo: zero
+motor, zero bit, zero variável.
+
+**Passo 2, quando houver fôlego:** o DELTA SUPRIMIR. É mudança de motor e de tela, pede
+verificação nova no portão, e não deve entrar junto com o passo 1.
+
+### Para reproduzir
+
+```bash
+python3 ferramentas/mede_supressao.py
+```
+
+As sete cenas usam `medir.py` diretamente: `M.EXE = M.constroi()`, e cada cena é um
+`M.cena_de(M.trincas({'m': mod})['m'], ordens, watch=[entrada])`, observando a **entrada
+física** em vez de um destino — é isso que mede supressão em vez de resposta.
 
 ## O que este estudo não respondeu
 
