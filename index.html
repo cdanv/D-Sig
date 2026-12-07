@@ -6242,6 +6242,26 @@ function alertas(j,i){
     }
   }
 
+  // ETAPA 1 DA SUPRESSAO (COMPORTAMENTO.md): O ALCANCE DO CORTE, QUE EM LUGAR NENHUM
+  // ESTAVA ESCRITO. O app ja dizia O QUE o PASSIVO engole — a entrada do ALFA, os botoes
+  // do GAMA, e o quadro por dominio diz quem engole o que. O que faltava era ATE ONDE:
+  // medido no mede_supressao.py, de tudo que o MOD tem SO O DOMINIO alcanca a supressao.
+  // Ela nao segue o estado do MOD (ligado ou desligado, corta igual), nao obedece ao
+  // THR_IN nem ao THR_OUT, e nem o GAMA, nem o ZETA, nem o DELAY a levantam.
+  // A SEGUNDA FRASE E A QUE TEM DENTE: com o ALFA num eixo e o THR_IN em 50%, a tela
+  // dizia "≥50%" ao lado de uma entrada que e engolida nos 100% do curso. Quem le o campo
+  // conclui que o corte comeca na zona. Nao comeca: a zona condiciona a RESPOSTA.
+  if(m.passivo){
+    var dmp=[1,2,3,4].filter(function(n){return m['d'+n]}).map(function(n){return 'D'+n});
+    var sc='O corte do PASSIVO vale no domínio inteiro'+(dmp.length?' ('+dmp.join(', ')+')':'')+
+      ', com o MOD ligado ou desligado: só o DOMÍNIO o alcança — nem o GAMA, nem o ZETA, nem o DELAY o levantam.';
+    var cp=catFonte(m.fonte);
+    if(m.fonte&&cp!=='botao')
+      sc+=' E ele não obedece ao BETA: o ≥'+THR[m.tin]+'% condiciona a <em>resposta</em>, não o corte — o '+
+        FONTES[m.fonte]+' é engolido no curso inteiro, inclusive fora da zona.';
+    O.push(sc);
+  }
+
   // v7m: outro MOD escrevendo no MESMO destino. Nao e erro — o Acc guarda o de maior
   // intensidade —, mas explica um destino que "sobe sozinho" ou nao respeita este MOD.
   // Foi o que apareceu no D2: um RX que subia fora do THR_IN e do DELAY deste MOD.
@@ -6859,7 +6879,8 @@ function telaJogo(A){
   var eng=[1,2,3,4].map(function(n){return{n:n,l:engolidos(j,n)}}).filter(function(x){return x.l.length});
   if(eng.length){var qe=document.createElement('div');qe.className='obs';qe.id='engolidos';
     var mm2=function(a){return a.map(function(k){return String(k+1).padStart(2,'0')}).join(', ')};
-    qe.innerHTML='<b>Botões que não chegam ao jogo.</b> MODs em PASSIVO engolem a entrada do ALFA e os botões do GAMA:'+
+    qe.innerHTML='<b>Botões que não chegam ao jogo.</b> MODs em PASSIVO engolem a entrada do ALFA e os botões do GAMA. '+
+      'O corte vale no domínio inteiro, com o MOD ligado ou desligado, e não obedece ao BETA:'+
       eng.map(function(x){return '<br><b>D'+x.n+(j.dom[x.n-1]?' '+h(j.dom[x.n-1]):'')+':</b> '+
         x.l.map(function(e){return h(e.nome)+' <span style="color:var(--faint)">(MOD '+mm2(e.mods)+
           (e.escrito.length?'; chega pelo DELTA do MOD '+mm2(e.escrito):'')+')</span>'}).join(', ')}).join('');
@@ -7373,6 +7394,10 @@ function telaInfo(A){
      'espera e até 3,75s de pausa.'],
     ['ATIVO / PASSIVO sem ALFA','Com a entrada em ---, o campo continua valendo: em PASSIVO, os '+
      'botões do GAMA acionam o MOD mas não chegam ao jogo. Em ATIVO, chegam.'],
+    ['Até onde vai o PASSIVO','O corte vale no domínio inteiro e não segue o estado do MOD: ligado ou desligado, '+
+     'ele corta igual. De tudo que o MOD tem, só o DOMÍNIO o alcança — GAMA, ZETA e DELAY não o levantam, e ele '+
+     'não obedece ao BETA: um eixo com THR_IN em 50% é engolido no curso inteiro, porque a zona condiciona a '+
+     'resposta e não o corte. Trocar ou desligar o domínio devolve a entrada em 10 ms.'],
     ['Disparo único','MOD sem ALFA com TURBO de ciclos contados (um Passe, um Pulo). Acionar de novo durante a '+
      'sequência a REINICIA do primeiro passo; quem cancela é um gatilho em FINALIZA ou um ZETA EXCL. Com ZETA ASSOC, '+
      'o toque dado com o alvo parado é descartado — não fica armado — e a sequência interrompida não retoma. '+

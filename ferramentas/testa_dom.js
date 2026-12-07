@@ -136,4 +136,37 @@ const estouro = nomes.some(function(cs){
 });
 console.log(`\nalguma linha passa de 17 caracteres: ${estouro?'SIM — SAI DA TELA':'nao'}`);
 
-process.exit(tudo && okv && !g34 && okn && !estouro ? 0 : 1);
+// ---- ATE ONDE VAI O PASSIVO (etapa 1 da supressao) -----------------------------
+// O app ja dizia O QUE o PASSIVO engole. O ALCANCE do corte nao estava em lugar nenhum,
+// e e ele que o campo faz parecer errado: com o ALFA num eixo e o THR_IN em 50%, a tela
+// mostra "≥50%" ao lado de uma entrada que e engolida no curso inteiro. Quem le conclui
+// que o corte comeca na zona. Nao comeca — a zona condiciona a RESPOSTA. Medido no
+// mede_supressao.py: de tudo que o MOD tem, so o DOMINIO alcanca a supressao.
+//
+// Por que isto e portao e nao conferencia de uma vez: e frase de tela que descreve
+// comportamento MEDIDO em outro lugar, e esse e o par que se solta sem dar sinal — uma
+// edicao futura reescreve a observacao e nada reclama. A verificacao chama a propria
+// alertas() do app, com um MOD montado aqui, em vez de procurar a frase no arquivo.
+const eixoI = w.FONTES.indexOf('LY'), botI = w.FONTES.indexOf('CROSS');
+const supCasos = [
+  ['PASSIVO em eixo, THR_IN 50%', {passivo:1, fonte:eixoI, tin:10}, true,  true ],
+  ['PASSIVO em botao',            {passivo:1, fonte:botI},          true,  false],
+  ['PASSIVO sem ALFA, GAMA no L3',{passivo:1, gHold:w.BOTOES.indexOf('L3')}, true, false],
+  ['ATIVO em eixo (controle)',    {passivo:0, fonte:eixoI, tin:10}, false, false],
+];
+console.log(`\n${'caso'.padEnd(32)} ${'alcance'.padEnd(8)} ${'BETA'.padEnd(6)} ok`);
+console.log('-'.repeat(58));
+let oksup = true;
+supCasos.forEach(function(cs){
+  const jx = JSON.parse(JSON.stringify(j));
+  jx.mods[0] = Object.assign(w.modVazio(), {d1:1, dst:[1,0,0,0]}, cs[1]);
+  const O = w.alertas(jx, 0).O.join(' | ');
+  const alc = /corte do PASSIVO vale no dom\u00ednio inteiro/.test(O) &&
+              /ligado ou desligado/.test(O) && /DELAY/.test(O);
+  const bet = /n\u00e3o obedece ao BETA/.test(O) && /curso inteiro/.test(O);
+  const ok = alc === cs[2] && bet === cs[3];
+  if(!ok) oksup = false;
+  console.log(`${cs[0].padEnd(32)} ${String(alc).padEnd(8)} ${String(bet).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[2]+'/'+cs[3]+')'}`);
+});
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup ? 0 : 1);

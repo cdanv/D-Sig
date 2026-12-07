@@ -621,12 +621,25 @@ num campo que 30 MODs já usam.
 
 ### Os dois passos
 
-**Passo 1 — a supressão se explica e se enxerga.** Zero motor, zero bit, zero variável. A
-tela diz, em todo MOD PASSIVO, as verdades medidas: vale no domínio inteiro, ligado ou
-desligado, ignora o `THR_IN`, e **leva junto os botões dos gatilhos** — que é o que ela
-faz na maioria dos casos e em nenhum lugar está escrito. E a auditoria passa a listar,
-**por entrada, quem a está suprimindo**, que é o que responde à pergunta de origem.
-**Não muda nada gravado.**
+**Passo 1 — a supressão se explica e se enxerga. FEITO em 07/12/2026.** Zero motor, zero
+bit, zero variável, e nada gravado mudou. O que já existia e o que faltava:
+
+| a verdade medida | onde estava | onde está agora |
+|---|---|---|
+| leva junto **os botões dos gatilhos** | observação por MOD, desde a 1.0f | igual |
+| **por entrada, quem a está suprimindo** | o quadro *"Botões que não chegam ao jogo"*, por domínio, desde a 1.0.21 — e ele já dizia também quem **escreve** naquele botão pelo DELTA | igual |
+| outro MOD em PASSIVO na **mesma** entrada | observação por MOD, desde a v7m | igual |
+| vale no **domínio inteiro, ligado ou desligado** | **em lugar nenhum** | observação em todo MOD PASSIVO, o quadro e a ajuda |
+| **não obedece ao BETA** | **em lugar nenhum** | idem, citando o `THR_IN` configurado |
+
+**A última é a que tinha dente.** Com o ALFA num eixo e o `THR_IN` em 50%, a tela mostrava
+`≥50%` ao lado de uma entrada que é engolida no curso inteiro: quem lê o campo conclui que
+o corte começa na zona. Não começa — a zona condiciona a **resposta**.
+
+E isso virou portão, não conferência de uma vez: é frase de tela que descreve comportamento
+medido em outro lugar, e esse é o par que se solta sem dar sinal. A verificação está no
+`ferramentas/testa_dom.js`, chama a própria `alertas()` do app com quatro MODs montados ali
+— eixo com zona, botão, sem ALFA, e um ATIVO de controle — e **falha no app anterior**.
 
 **Passo 2 — escuta exclusiva.** A máscara `Sup_nn`: uma **lista** de entradas que o MOD
 consome, com condições próprias (zona, GAMA, ZETA, DELAY, com a regra do repouso nas duas
@@ -639,7 +652,7 @@ muda.** Duas formas, não duas semânticas.
 
 ### O que falta decidir
 
-O **passo 1** eu recomendo fazer já: é barato, não arrisca nada, e resolve o diagnóstico.
+O **passo 1** está feito (acima).
 
 O **passo 2** depende de uma única pergunta, e ela não é de comportamento — é de
 orçamento: **as duas árvores de despacho a mais**. Tamanho de código é o recurso que dói
