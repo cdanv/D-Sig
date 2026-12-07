@@ -1673,3 +1673,162 @@ Então **abrir o menu de status devolve o touchpad ao jogo** enquanto ele estive
    aberto?* Hoje a resposta é "nada", e é uma resposta coerente — só não está escrita.
 3. **O que o OLED diz** é a única parte desta seção que eu não consigo medir. As 12 telas,
    os rótulos, a ordem dos campos e o que cada tela mostra ficam para a sua coluna.
+
+---
+
+## 8. A persistência
+
+**Esta é a única seção em que as duas linhas divergem de propósito**, e a divergência é o
+assunto. Para repetir a parte medível: na linha antiga,
+`cd ferramentas && python3 mede_selo.py`. **A linha RAM não tem esse banco porque não tem o
+que medir** — e a medida equivalente dela é uma contagem.
+
+### 8.1 A contagem que separa as duas linhas
+
+| | `get_pvar` + `set_pvar` no script | o que isso quer dizer |
+|---|---:|---|
+| **D-Sig RAM** | **0** | o aparelho **não guarda nada**. Desligar apaga |
+| **D-Sig (antiga)** | **67** | 64 SPVARs de EEPROM: 60 para 20 MODs, 3 para a permutação, 1 para o selo |
+
+Zero não é um detalhe de implementação: **é uma regra do projeto**, e é verificada. Não é
+uma escolha de estilo — foi a troca que abriu o teto de 20 para 30 MODs, porque as 60
+SPVARs eram o gargalo.
+
+### 8.2 A linha RAM: o app é a única fonte
+
+O `init` inteiro, sem comentários, são quatro chamadas:
+
+```c
+init {
+    cls_oled(0);
+    Config_Inicial();
+    Config_Zeta();
+    Count_Instances();
+    Inicializar_Estado();
+}
+```
+
+**A configuração do app entra sempre, direto no cache em RAM.** Não há selo a comparar, não
+há migração de layout, não há permutação a validar, não há nada agendado para o `main`. No
+script avulso as duas primeiras funções são vazias de propósito, e o boot termina sem MOD
+nenhum — *é o que um molde deve fazer*.
+
+**O preço, dito sem rodeio: o que você ajustar pelo OLED vive até desligar.** Não existe
+`Save_Instance` nem `Load_All` nesta linha — não é que a gravação falhe, é que o caminho
+não existe. O menu de configuração do Zen continua inteiro e serve para **experimentar**; o
+que você quiser guardar, guarda no app.
+
+**O que se ganhou:** 10 MODs a mais; nenhuma migração de layout para nunca mais; e o fim de
+toda uma classe de defeito — o selo disputando espaço com a migração, a permutação
+inválida, o ZETA reaplicado por posição fixa sobre uma lista que o aparelho reordenou. Nada
+disso pode acontecer onde nada atravessa o boot.
+
+### 8.3 A linha antiga: o selo é o árbitro
+
+O `init` da linha antiga é o lugar onde a EEPROM e o app se encontram, e a regra está em
+quatro linhas:
+
+```c
+if(Cfg_Selo != 0 && Selo_Cfg_Gravado() != (Cfg_Selo & 0x7FFFFFFF)) {
+    Config_Inicial();
+    Perm_Identidade();     // o app é autoridade: o histórico do aparelho zera aqui
+    Boot_Agendar(Cfg_Selo, TRUE);
+}
+```
+
+**Medido, com desligamento de verdade** — três processos, a EEPROM atravessando em arquivo,
+porque chamar `gpc_init()` duas vezes no mesmo processo deixaria as globais vivas e é
+justamente a morte delas que caracteriza o desligamento:
+
+| fase | o que se fez | o histórico do aparelho |
+|---|---|---|
+| **A** | boot, ajusta o DELAY pelo menu, embaralha a permutação | `perm(1)=2 perm(2)=1` |
+| **B** | religa com o **mesmo** selo | **`perm(1)=2 perm(2)=1`** — sobreviveu |
+| **C** | religa com um selo **novo** | **`perm(1)=1 perm(2)=2`** — desfeito |
+
+**Então não é o reboot que faz o app ganhar: é a mudança do selo.** E o selo só muda quando
+a biblioteca do app muda e um script novo é gerado. Religar o Cronus cem vezes com o mesmo
+script não perde um ajuste seu.
+
+*Por que a cena observa a permutação e não o DELAY:* no molde avulso o `Config_Inicial()` é
+**vazio**, então o ramo do selo novo não tem valor de app com que sobrescrever o DELAY — uma
+cena que olhasse só para ele **não poderia falhar**. O mesmo ramo tem outro efeito, e esse
+se vê.
+
+**O selo tem 31 bits e divide a `SPVAR_64` com um bit de migração**, e essa divisão é
+cicatriz de um caminho de perda de dados real, documentado no código: os dois disputavam a
+mesma palavra, então voltar a um script sem config do app fazia a migração rodar de novo e
+zerar justamente os bits de DELAY e AFTER ajustados no OLED. Hoje o bit 0 é a migração e os
+bits 1–31 são o selo. **Um não apaga mais o outro.**
+
+**A gravação é uma instância por volta**, pelo `Boot_Persistir`, chamada no começo do
+`main`: quanto antes a configuração estiver na EEPROM, menor a janela em que um
+desligamento a perde — e perder essa janela não custa nada, porque o boot seguinte refaz o
+mesmo trabalho. E o `Grava_Spv` não escreve o que já está lá:
+
+```c
+function Grava_Spv(qual, valor) {
+    if(get_pvar(qual, -2147483648, 2147483647, 0) == valor) return;
+    set_pvar(qual, valor);
+}
+```
+
+Isso não é economia de gosto: numa EEPROM zerada o laço da migração não altera nada, e
+ainda assim **63 gravações de zero sobre zero** eram disparadas a cada boot. Era a maior
+parte de uma pane que travava até o script sem MOD nenhum.
+
+### 8.4 `Cfg_Sujo` não é persistência — e o nome engana
+
+Na linha RAM a palavra "sujo" ainda aparece, e **não tem nada a ver com gravar**:
+`Cfg_Sujo` é a marca de *"recalcular as máscaras antes do próximo pipeline"*. O
+`Recalc_Mascaras` refaz quem tem destino e quem tem gatilho de estado, e isso só é refeito
+quando a marca está de pé. Quem a levanta é o menu aberto e o `Switch_Mode`.
+
+Fica registrado aqui porque é o tipo de colisão de nome que só aparece no dia em que alguém
+procura "onde isto é gravado" e encontra esta variável.
+
+### 8.5 Onde a biblioteca realmente mora: o app
+
+Com o aparelho não guardando nada (RAM) ou guardando uma cópia subordinada ao selo
+(antiga), **a biblioteca é do app**, e ela tem quatro camadas:
+
+| camada | o quê |
+|---|---|
+| **`localStorage`** | a chave `dsig_ram` (RAM) ou `dsig` (antiga), no navegador |
+| **Exportar / importar** | o arquivo JSON — é por aqui que se passa de versão |
+| **sincronização** (1.0.19/1.0.41) | um Gist privado, para a biblioteca andar entre o celular e o notebook |
+| **o script gerado** | o `.gpc` que você cola no Zen Studio: a biblioteca virada configuração |
+
+**A colisão de domínio, que já aconteceu.** O `localStorage` é por **domínio**, não por
+pasta, e os dois apps são servidos de `cdanv.github.io` — `/D-Sig/` e `/D-Sig-RAM/`. Até a
+1.0.2 os dois usavam a chave `dsig`: não havia duas bibliotecas, havia **uma**, e o que se
+salvasse de um lado ia por cima do outro. Hoje a chave da linha RAM é `dsig_ram`, e a chave
+antiga é lida **uma vez e só para copiar** — o `dsig` nunca mais é escrito pelo app novo,
+então o D-Sig continua intacto do outro lado.
+
+**Biblioteca que não pode ser lida não é biblioteca vazia.** Até a 1.0.18 o `ler()` devolvia
+`null` para qualquer exceção, o app abria com a lista em branco, e **a primeira edição
+gravava essa lista em branco por cima do que estava guardado** — a perda vinha do conserto,
+não do defeito. Hoje o texto ilegível é copiado para `dsig_ram_ilegivel` **antes** de
+qualquer gravação, e a tela diz que isso aconteceu.
+
+**E a normalização conserta no lugar, de propósito.** Ela confere cada campo de cada MOD,
+mas **não reescreve o que está válido** — nem reordena as chaves. A razão amarra esta seção
+de volta à §8.3: **o selo é o hash do JSON dos MODs.** Reescrever um MOD válido mudaria o
+selo de todo jogo e faria o Cronus reaplicar a configuração **por cima do que foi ajustado
+no aparelho**.
+
+### 8.6 Em aberto
+
+1. **A linha RAM não avisa que o ajuste no OLED é temporário.** O menu de configuração é
+   idêntico ao da linha antiga, inclusive a tela CONFIRMAR — e lá "confirmar" grava na
+   EEPROM, aqui grava na RAM. Nada na tela diz a diferença. Custo de dizer: texto. **Vale
+   sua decisão**, e é o único item desta seção que eu recomendaria fazer.
+2. **O `LAYOUT_VER` continua em 6 na linha antiga** e não existe na RAM. Ele andou separado
+   da versão do script de propósito, e o comentário do código avisa: incrementar aqui sem
+   incrementar no app **faz os dois divergirem em silêncio**, que é o único jeito deste
+   sistema falhar sem dar sinal. Fica anotado; não há pedido.
+3. **A sincronização não distingue as linhas.** Uma chave gerada no D-Sig-RAM aceita ser
+   colada no D-Sig, e as bibliotecas têm formatos diferentes a partir da 1.0.2. Ofereci uma
+   guarda e ela ainda espera seu sim; confirmei que pode ser acrescentada depois sem quebrar
+   nada, tratando um marcador `linha` ausente como aceitável.
