@@ -1820,10 +1820,15 @@ no aparelho**.
 
 ### 8.6 Em aberto
 
-1. **A linha RAM não avisa que o ajuste no OLED é temporário.** O menu de configuração é
-   idêntico ao da linha antiga, inclusive a tela CONFIRMAR — e lá "confirmar" grava na
-   EEPROM, aqui grava na RAM. Nada na tela diz a diferença. Custo de dizer: texto. **Vale
-   sua decisão**, e é o único item desta seção que eu recomendaria fazer.
+1. ~~A linha RAM não avisa que o ajuste no OLED é temporário~~ — **feito na 1.0.21.** A
+   tela CONFIRMAR passou a dizer, nas duas linhas que cabem nos 128 px:
+   `VALE ATE DESLIGAR` / `GUARDE NO APP`. Dezessete caracteres é o teto a `x=5`, e não foi
+   estimado: o portão mede 7 px por caractere, e a primeira frase tem exatamente 17.
+   **Só na tela CONFIRMAR**, que é o único ato deliberado de "pronto, é isto" — na tela de
+   DELETAR a verdade é a mesma, mas as linhas livres colidem com o `DEL_SIM`, que é fonte
+   1, e aviso que não cabe inteiro é pior que aviso nenhum. O aviso tem portão próprio no
+   `testa_tabelas.py`, porque texto é o que se apaga sem ninguém notar. **A linha antiga
+   não recebe isto: lá o aviso seria falso, porque lá confirmar grava.**
 2. **O `LAYOUT_VER` continua em 6 na linha antiga** e não existe na RAM. Ele andou separado
    da versão do script de propósito, e o comentário do código avisa: incrementar aqui sem
    incrementar no app **faz os dois divergirem em silêncio**, que é o único jeito deste
