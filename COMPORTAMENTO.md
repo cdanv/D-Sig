@@ -479,50 +479,74 @@ quase sempre é um MOD PASSIVO em outro lugar da biblioteca, possivelmente desli
 possivelmente num domínio que ele esqueceu, comendo aquele botão. E não há nada na tela
 que mostre isso: a supressão é invisível do lado de quem a sofre.
 
-### A proposta: a supressão vira uma RESPOSTA, não um modo da fonte
+### Onde a supressão pertence — e onde ela NÃO pertence
 
-Um quarto tipo de DELTA, ao lado de DIRECT / STATIC / TURBO: **SUPRIMIR**. O campo
-DESTINO passa a ser a lista do que calar.
+**Primeira versão desta proposta estava errada**, e quem a derrubou foi o Daniel, em
+07/12/2026: *"mas o DELTA é sempre a resposta final. Confesso que essa parte sempre me
+deixa confuso."*
 
-Com isso a supressão ganha, de graça, tudo o que um MOD já tem: **domínio**, **gatilhos**
-(liga e desliga a supressão como se liga qualquer resposta), **ZETA** (um MOD pode
-bloquear a supressão de outro), **DELAY**, e **visibilidade** — ela passa a aparecer na
-auditoria da tela como qualquer outro destino ocupado, inclusive na detecção de colisão.
+Eu tinha proposto um quarto tipo de DELTA, **SUPRIMIR**. O argumento era mecânico e
+verdadeiro: no motor, `set_val(X, 0)` numa entrada física e `set_val(X, v)` num destino
+são a **mesma operação**, no mesmo barramento, no mesmo quadro. Olhei para o mecanismo e
+esqueci do significado.
 
-**Custo no registro: zero bit.** O `DST_TIPO` tem **2 bits** (11–12) e só três valores
-definidos: `DST_TIPO_DIRECT = 0`, `DST_TIPO_ESTATC = 1`, `DST_TIPO_TURBO = 2`. O valor
-**3 está livre** — foi reservado para um "COMBO" que acabou absorvido pelo próprio TURBO
-(que reinterpreta o DESTINO como sequência) e que **não existe no app**: zero ocorrências
-em `index.html`.
+Dois erros, e o segundo é pior:
 
-**O que fazer com o `PASSIVO` que já existe:** mantê-lo. Ele é usado, e mudá-lo mudaria
-MODs gravados — **1 MOD em 140 na biblioteca do Daniel** (Mad Max MOD 08, "Ajuste
-vertical da mira", `LY` PASSIVO, citado no próprio código). A proposta **acrescenta** um
-caminho explícito sem tirar o implícito.
+1. **Supressão não é emissão.** O DELTA é o que o MOD *põe*; a supressão é o que ele
+   *tira*. Para quem configura são opostas, mesmo que o motor não distinga.
+2. **No DELTA elas seriam exclusivas.** O MOD faria uma *ou* outra. Mas hoje um MOD
+   PASSIVO faz **as duas ao mesmo tempo**: consome a fonte **e** emite a resposta. A
+   proposta teria tirado isso sem ninguém pedir.
 
-### As alternativas, e por que são piores
+**O lugar certo é o ALFA.** O `PASSIVO` já significa *"eu consumo a minha fonte"* — isso
+descreve **escuta**, não resposta. O conceito que falta é a generalização: **escuta
+exclusiva**, *"eu consumo esta lista de entradas"*. Mesmo estágio, mesma frase, só mais
+larga. Na tela, logo abaixo do MODO.
 
-- **Fazer a supressão seguir o estado do MOD** (mover `Suprime_Fonte` para depois do teste
-  de instância ativa): uma linha, custo zero, e **muda o comportamento de MODs gravados**.
-  Quem usa PASSIVO hoje conta com a supressão permanente. Seria consertar um mal-entendido
-  quebrando quem já se entendeu com ele.
-- **Um bit novo "suprime só quando ligado"**: não há bit livre nos 96. "Nao ha bit livre"
-  continua valendo.
-- **Nada, e só avisar na tela**: resolve a invisibilidade e não resolve o conceito. Vale
-  como passo 1 de qualquer caminho — e é barato.
+### Duas ambições, com o custo de cada uma
 
-### O que falta decidir, e o que eu recomendo
+**(i) O PASSIVO se explica e se enxerga.** Custo: **zero motor, zero bit, zero variável.**
+A tela passa a dizer, em todo MOD PASSIVO, as três verdades medidas acima — vale no
+domínio inteiro, ligado ou desligado, e ignora o `THR_IN`. E a auditoria da biblioteca
+passa a listar, **por entrada**, quem a está suprimindo. Isto resolve inteiro o problema de
+diagnóstico ("o botão que deveria subir e não sobe") e **não muda nada gravado**.
 
-Recomendo **dois passos separados**, nesta ordem:
+**(ii) Escuta exclusiva.** Uma máscara de supressão por MOD, `Sup_nn`, **fora dos três
+SPVARs** — exatamente onde já vivem o `Fin_nn`, o `Zeta_Um` e o `Zeta_Blk` —, emitida pelo
+app no `Config_Inicial`. Custo medido:
 
-**Passo 1, barato e sem risco:** a tela passa a dizer, em cada MOD PASSIVO, que a
-supressão **vale no domínio inteiro, ligado ou desligado, e ignora o THR_IN**. E a
-auditoria da biblioteca passa a listar, por botão/eixo, **quem o está suprimindo** — que é
-exatamente o que falta para o Daniel achar sozinho o "botão que não sobe". Custo: zero
-motor, zero bit, zero variável.
+| recurso | hoje | com a máscara | teto |
+|---|---:|---:|---:|
+| slots de variável, RAM (30 MODs) | 627 | ~657 | 1.024 |
+| slots de variável, antiga (20 MODs) | 487 | ~507 | 1.024 |
+| bits do registro de 96 | — | **nenhum** | — |
+| árvores de despacho | 28 | **30** | — |
 
-**Passo 2, quando houver fôlego:** o DELTA SUPRIMIR. É mudança de motor e de tela, pede
-verificação nova no portão, e não deve entrar junto com o passo 1.
+Memória de variável tem folga. **O caro são as duas árvores de despacho**: tamanho de
+código é o recurso que dói neste projeto — foi ele que fez o teto parar em 30 MODs e não
+em 31. Esse é o preço real a pesar.
+
+Em compensação, (ii) resolve sozinha a surpresa nº 2: sendo campo novo, a supressão pode
+**acompanhar o estado do MOD** desde o primeiro dia, sem quebrar nada — porque ninguém tem
+nada gravado nela.
+
+### O que NÃO fazer
+
+- **Mover o `Suprime_Fonte` para depois do teste de instância ativa.** Uma linha, custo
+  zero, e **muda o comportamento de MODs gravados**: quem usa PASSIVO hoje conta com a
+  supressão permanente. Seria consertar um mal-entendido quebrando quem já se entendeu com
+  ele. **1 MOD em 140** na biblioteca do Daniel usa PASSIVO (Mad Max MOD 08, "Ajuste
+  vertical da mira", `LY`, citado no próprio código).
+- **Um bit novo no registro de 96.** Não há. "Nao ha bit livre" continua valendo.
+- **Um quarto `DST_TIPO`.** O valor 3 está de fato livre — o "COMBO" foi absorvido pelo
+  TURBO e não existe no app —, mas pelas razões acima ele **não é o lugar** da supressão.
+  Fica anotado como vaga livre para quando houver um DELTA de verdade a acrescentar.
+
+### O que falta decidir
+
+O passo **(i)** eu recomendo fazer já: é barato, não arrisca nada, e é o que responde à
+pergunta que o Daniel realmente fez — *por que este botão não sobe*. O passo **(ii)** é
+decisão dele, e o que pesa não é a memória, é o tamanho do código.
 
 ### Para reproduzir
 
