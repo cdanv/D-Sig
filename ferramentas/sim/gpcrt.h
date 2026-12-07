@@ -19,8 +19,37 @@ extern long NGET, NSET;
 #define get_pvar(i,a,b,c) (NGET++, PVAR[i])
 #define set_pvar(i,v) (NSET++, PVAR[i]=(v))
 extern int SCREEN, CLS, PRINTS;
-static inline int print(int a,int b,int c,int d,int e){SCREEN=1;PRINTS++;return 0;}
-#define cls_oled(x) (SCREEN=0,CLS++)
+/* O OLED, RELATADO. Antes o print so contava: os contadores diziam QUANTO se desenhou e
+ * nada sobre O QUE. E "o que cada tela mostra" era a unica coluna do MANUAL.md que ficava
+ * sem instrumento — lida no codigo, nao medida.
+ *
+ * COMO O TEXTO E RECUPERADO: no GPC toda chamada e print(x, y, fonte, fundo, NOME[0]), e o
+ * gpc2c transpila "const string" para "const char *". Entao o 5o argumento e um char, e a
+ * string se perdia. Com o print virando MACRO, &(e) devolve &NOME[0] — o ponteiro da
+ * string. E isso nao e um truque: &NOME[i] e exatamente a semantica do GPC, que imprime a
+ * partir do indice dado. Conferido: as 311 chamadas do script usam a forma NOME[0].
+ *
+ * POR QUE ATRAS DE UMA VARIAVEL DE AMBIENTE: ha nove instrumentos compartilhando este
+ * cabecalho, e nenhum deles deve mudar de saida por causa disto. Sem DSIG_OLED no
+ * ambiente, o comportamento e byte a byte o de antes. O estado e um static DENTRO da
+ * funcao, entao nao ha simbolo novo para os instrumentos definirem. */
+static inline int oled_ligado(void) {
+    static int m = -1;
+    if(m < 0) m = getenv("DSIG_OLED") ? 1 : 0;
+    return m;
+}
+static inline int oled_print(int x,int y,int f,int d,const char *s){
+    SCREEN=1; PRINTS++;
+    if(oled_ligado()) printf("@T %d %d %d %s\n", x, y, f, s ? s : "");
+    return 0;
+}
+static inline int oled_cls(void){
+    SCREEN=0; CLS++;
+    if(oled_ligado()) printf("@CLS\n");
+    return 0;
+}
+#define print(a,b,c,d,e) oled_print((a),(b),(c),(d),&(e))
+#define cls_oled(x) oled_cls()
 #define rect_oled(a,b,c,d,e,f) 0
 #define line_oled(a,b,c,d,e,f) 0
 #define pixel_oled(a,b,c) 0

@@ -1707,9 +1707,118 @@ porque lá a supressão é de tudo.
    anulamento do touchpad é utilitário de MOD, e o painel congela os MODs. A pergunta que
    eu tinha deixado em aberto — *o que, do aparelho, continua valendo enquanto um menu está
    aberto?* — tem resposta, e são duas: no painel, **tudo**; no editor, **nada**.
-3. **O que o OLED diz** é a única parte desta seção que eu não consigo medir. As 12 telas,
-   os rótulos, a ordem dos campos e o que cada tela mostra ficam para a sua coluna. É o
-   único item que sobra na §7.
+3. ~~O que o OLED diz é a única parte desta seção que eu não consigo medir~~ — **passou a
+   ser medido**, e a §7.8 é o resultado. O `print` do runtime relata o que escreve, e as
+   quinze telas saem pelo próprio `Update_OLED`. Sobraram três itens novos, abaixo.
+
+
+### 7.8 O que cada tela mostra — medido, não lido
+
+Esta era a única coluna do manual sem instrumento. As outras baterias perguntam *"a resposta
+saiu?"* ou *"o sinal chegou ao jogo?"*; nenhuma delas vê o visor, e o conteúdo das telas
+ficava **lido no código** — que é a coluna do meio, não a terceira.
+
+**Como passou a ser medido.** O `print` do runtime só contava: `PRINTS` dizia *quanto* se
+desenhou e nada sobre *o quê*. No GPC toda chamada é `print(x, y, fonte, fundo, NOME[0])`, e
+o `gpc2c` transpila `const string` para `const char *` — então o 5º argumento chegava como
+um `char` e a string se perdia. Com o `print` virando **macro**, `&(e)` devolve `&NOME[0]`:
+o ponteiro da string. **E isso não é truque — `&NOME[i]` é exatamente a semântica do `print`
+do GPC**, que imprime a partir do índice dado. Conferido: as **311** chamadas do script usam
+a forma `NOME[0]`. Fica atrás da variável de ambiente `DSIG_OLED`, então os outros nove
+instrumentos não mudam de saída — os hashes do fuzz seguem inalterados.
+
+Para repetir: `cd ferramentas && python3 mede_oled.py` (as telas) e
+`python3 mede_oled.py beta` (a tela que mais muda). Saída idêntica nas duas linhas.
+
+#### O esqueleto, comum a quase todas
+
+| | |
+|---|---|
+| `y=2` | o nome da tela à esquerda, e o MOD em edição em `x=78` |
+| `y=11` | uma régua de 1 px, que não aparece no relatório porque é `rect_oled` |
+| `y=16` e `y=36` | as duas linhas de conteúdo — é uma janela de duas linhas sobre listas maiores |
+| `y=14` / `y=52` em `x=120` | as setas `^` e `v`, que só aparecem quando há o que rolar |
+| `y=52` | o rodapé de ajuda |
+
+Os rodapés são três, e cada um diz o que aquela tela faz com `L1`/`R1`: `LT/RT X_OK O_SAI`
+nas telas de campo, `X_CONFIG LR_PAG` nas duas que são listas de sub-itens (102 e 107), e
+`L2+UPDW MOVE` na lista de MODs, onde `L2` + `UP`/`DOWN` reordena.
+
+#### As telas
+
+| tela | o que mostra |
+|---|---|
+| **sem domínio** | o nome do jogo em duas linhas (`y=37` e `y=49`). No molde avulso sai `-TITULO-`, que é o que o app substitui |
+| **com domínio** | os quatro números `1 2 3 4` em `y=7`, o nome do domínio em fonte 1 no meio, e `D-Sig` embaixo |
+| **menu de status** | `Status_Menu` em fonte 1 e, embaixo, **a versão do build que está rodando** — `D-Sig RAM 1.0.22` |
+| **1 — lista de MODs** | `MOD_01`, `MOD_02`… duas por vez, com o `[+]` no fim |
+| **36 — PL_HAB** | `D1:` e `D2:` com `ON`/`OFF`, rolando para `D3` e `D4` |
+| **100 — ALFA** | a fonte, `MODO:` (`ATIVO`/`PASSIVO`) e `DELAY:` — **três linhas em `y=17/27/39`** |
+| **101 — BETA** | muda com a categoria da fonte; ver abaixo |
+| **102 — GAMA (lista)** | os cinco gatilhos pelo nome: `2CLK`, `TOGGLE`, … |
+| **103 — GAMA (config)** | o gatilho no título, o botão, `MODO:` e `VE:` — **três linhas em `y=13/26/39`** |
+| **104 — DELTA (tipo)** | uma palavra só, em fonte 1 e centrada: `DIRECT`, `STATIC` ou `TURBO` |
+| **105 — DELTA (destinos)** | `D1:` e `D2:` com o destino de cada |
+| **106 — ZETA (seleção)** | a relação no título (`MOD_EXCL:`) e os MODs com `[ ]` ou `[X]` |
+| **107 — ZETA (lista)** | as três relações: `MOD_EXCL:`, `MOD_ASSOC:`, `MOD_BLOQ:` |
+| **37 — CONFIRMAR** | `[RAM]`, o aviso da 1.0.21 e o rodapé |
+| **38 — DELETAR?** | `[RAM]`, `X_SIM O_NAO` em fonte 1, e `REFS AJUSTADAS` no rodapé |
+
+#### A BETA é a tela que esconde, e ela esconde por categoria
+
+O desenho chama `Beta_Cat(Wz_Fonte_Tipo)` e monta a lista de campos a partir dela. Medido,
+com o MULT em `x1.0` e o `THR_IN` em 5:
+
+| fonte do ALFA | a janela mostra | rolando até o fim | campos |
+|---|---|---|---|
+| **sem ALFA** | `MULT` + `SINAL` | — (**sem seta**) | 2, fixos |
+| **eixo** (`LY`) | `MULT` + `THR_IN` | `THR_OUT` + `DIR: ABS` | 4 |
+| **gatilho** (`L2`) | `MULT` + `THR_IN` | volta ao começo | 3, sem `DIR` |
+| **botão** (`CROSS`) | `MULT` + `THR_IN` | `THR_OUT` + **nada** | 4, e o último é vazio |
+
+As três primeiras linhas conferem com o modelo. **A quarta é o achado desta seção.**
+
+#### Em aberto, e os dois são da tela, não do motor
+
+4. **A BETA do aparelho oferece a um ALFA de botão o que o app esconde.** O `CAT_BOTAO` está
+   definido no próprio script como *"sem condicional nenhum"* — e cai no `else` final do
+   `Mnu_Beta`, o que está rotulado `// CAT_EIXO`, e recebe `Bt_Max = 3`. Então o aparelho
+   oferece `MULT`, `THR_IN` e `THR_OUT` para uma fonte que não tem intensidade a multiplicar
+   nem zona a comparar — exatamente os três campos que o app **deixou de mostrar na 1.0.18**,
+   com uma frase explicando a ausência (§5.7, item 1, decisão sua de 05/12/2026). **São as
+   duas faces da mesma configuração discordando**, e o projeto já trata isso como defeito
+   em outro lugar: a verificação de rótulos do `testa_tabelas.py` existe porque *"usada com
+   o controle numa mão e o celular na outra, isso é defeito"*.
+5. **E o quarto campo é uma linha em branco que o cursor alcança.** Com `Bt_Max = 3`, o
+   `Wz_SubCursor` chega a 3; o `Print_Cond_Row` só desenha o índice 3 quando a categoria é
+   `CAT_EIXO`. Medido: rolando a BETA de um MOD com fonte de botão, a tela mostra
+   `THR_OUT: OFF` em `y=16` e **nada em `y=36`**. O conserto dos dois é o mesmo e é de uma
+   linha — dar ao `CAT_BOTAO` o seu próprio `Bt_Max` em vez de deixá-lo cair no `else` do
+   eixo. **Quantos campos sobram, e se o `SINAL` deve aparecer ali como aparece no app, é
+   decisão sua**, porque a forma dessa tela no app foi você que decidiu.
+6. **A tela 103 é a única das treze sem rodapé.** Todas as outras têm algo em `y=52`; a 103
+   termina em `y=39`. E ela usa `y=13/26/39` — **três** linhas, onde as outras usam duas. O
+   espaço do rodapé está sendo usado pelo terceiro campo, então isto pode muito bem ser
+   deliberado. Fica anotado, não proposto: é a tela mais funda do wizard, e é a única em que
+   não há nada escrito dizendo como sair.
+
+#### As duas armadilhas, pagas aqui
+
+Ficam registradas no `sim/tela.c` e no `mede_oled.py` porque as duas produziam relatório
+plausível e errado:
+
+- **Escolher a tela salta a função `Mnu_*` dela**, e várias calculam a cada volta o estado
+  de que o desenho depende. O instrumento roda três voltas de `gpc_main()` antes de desenhar.
+- **As telas do wizard herdam estado das anteriores.** A BETA desenha conforme o
+  `Wz_Fonte_Tipo`, e quem o carrega é a **pré-carga da tela 100**. Pular direto para a 101
+  deixava o campo em zero, a categoria saía `CAT_NENHUMA`, e as quatro categorias davam a
+  **mesma** tela — o que parecia dizer que o aparelho ignora a categoria. **Ele não ignora.**
+  A cadeia é sempre percorrida inteira, e quem filtra uma tela é o driver, depois.
+
+E uma terceira, no relatório e não na medição: entre o cabeçalho de uma seção e o da
+seguinte vêm também as voltas da próxima tela. Cortando no **último** `@CLS`, cada seção
+mostrava a tela **seguinte** — um relatório inteiro deslocado em um, e deslocamento assim
+não dá sinal, porque toda tela tem título plausível.
 
 ---
 
