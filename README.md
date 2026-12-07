@@ -107,7 +107,24 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.42.** **O app se oferece para atualizar sozinho, mesmo sem ser fechado.**
+**Versão 1.0.43.** **Com o menu de configuração aberto, nada mais chega ao jogo.**
+
+São dois menus no Cronus, e eles sempre tiveram propósitos diferentes:
+
+| | o que faz |
+|---|---|
+| **OPTIONS** sozinho — o painel | **congela os MODs**, e o controle fica **normal** |
+| **R1 + OPTIONS** — o editor | **suprime tudo**: nada chega ao jogo |
+
+O primeiro já era assim. O segundo **só suprimia os catorze botões** de navegação — e os
+dois analógicos, o touchpad, o SHARE e o PS continuavam chegando ao jogo. Na prática:
+editar um MOD com o polegar encostado no analógico **mexia a câmera**, e o dedo apoiado no
+touchpad voltava a desviá-la.
+
+Agora o editor suprime as 25 entradas, e **o SHARE 1 s continua gravando** — aquele gesto
+lê a entrada, não a saída.
+
+### 1.0.42 — o app se oferece para atualizar sozinho, mesmo sem ser fechado
 
 O aviso de versão nova já existia, mas só aparecia **na carga** — e um app instalado fica
 aberto dias, num tablet semanas. Quem não fechava o app nunca via versão nova. Agora ele

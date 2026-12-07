@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.42";
+const string DS_VERSAO    = "D-Sig 1.0.43";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -847,6 +847,11 @@ function Menu_Din_Bloqueia() {
     set_val(PS5_R1, 0); set_val(PS5_R2, 0); set_val(PS5_R3, 0);
     set_val(PS5_UP, 0); set_val(PS5_DOWN,  0);
     set_val(PS5_LEFT, 0); set_val(PS5_RIGHT, 0);
+    set_val(PS5_LX, 0); set_val(PS5_LY, 0);
+    set_val(PS5_RX, 0); set_val(PS5_RY, 0);
+    set_val(PS5_FINGER1,  0); set_val(PS5_FINGER2,  0);
+    set_val(PS5_FINGER1X, 0); set_val(PS5_FINGER1Y, 0);
+    set_val(PS5_TOUCH, 0); set_val(PS5_SHARE, 0); set_val(PS5_PS, 0);
 }
 function Menu_Din_Zera() {
     if(MenuDin == 0 || !get_ival(PS5_SQUARE)) {

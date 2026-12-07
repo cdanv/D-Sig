@@ -312,6 +312,37 @@ else:
               else 'divergem: ' + '; '.join(f'idx {i}: app {x}, script {y}' for i, x, y in _d[:5])))
 
 print()
+print('--- 1.0.43: o menu de configuracao suprime TUDO, nao 14 das 24 entradas ---')
+# A REGRA DOS DOIS MENUS, do Daniel: o de STATUS congela os MODs e deixa o controle
+# normal; o de CONFIGURACAO suprime TUDO. O segundo zerava so os catorze botoes de
+# navegacao, e os eixos, o touchpad, o TOUCH, o SHARE e o PS chegavam ao jogo.
+# POR QUE ISTO TEM PORTAO: sao onze linhas identicas de set_val numa funcao de vinte e
+# cinco. Apagar uma passa por acidente de edicao, e o efeito e invisivel em teste de MOD
+# nenhum — a supressao nao produz saida, ela TIRA.
+_TUDO = ['TRIANGLE', 'CIRCLE', 'SQUARE', 'CROSS', 'L1', 'L2', 'L3', 'R1', 'R2', 'R3',
+         'UP', 'DOWN', 'LEFT', 'RIGHT',
+         'LX', 'LY', 'RX', 'RY',
+         'FINGER1', 'FINGER2', 'FINGER1X', 'FINGER1Y',
+         'TOUCH', 'SHARE', 'PS']
+_mb = re.search(r'function Menu_Din_Bloqueia\(\)\s*\{(.*?)\n\}', g, re.S)
+_blo = []
+if not _mb:
+    _blo.append('nao achei a funcao Menu_Din_Bloqueia')
+else:
+    corpo = _mb.group(1)
+    faltam = [n for n in _TUDO if ('set_val(PS5_%s,' % n) not in corpo]
+    if faltam:
+        _blo.append('nao suprime: ' + ', '.join(faltam))
+    # e o menu de STATUS tem de continuar NAO suprimindo nada: a regra e dos DOIS
+    if re.search(r'function Menu_Nivel\(\)\s*\{(.*?)\n\}', g, re.S) and \
+       re.search(r'set_val\(PS5_\w+,\s*0\)',
+                 re.search(r'function Menu_Nivel\(\)\s*\{(.*?)\n\}', g, re.S).group(1)):
+        _blo.append('o menu de STATUS passou a suprimir entrada: a regra e que ele so '
+                    'congela os MODs')
+diz('o menu de configuracao suprime as %d entradas, e o de status nenhuma' % len(_TUDO),
+    not _blo, 'as %d zeradas no Menu_Din_Bloqueia' % len(_TUDO) if not _blo
+    else '; '.join(_blo))
+
 print('--- 1.0.37: o THR_IN nunca e oferecido em 0, nem no app nem no aparelho ---')
 # Com limiar zero a zona da fonte fica ativa desde o boot, o Religa_Fonte so religa as
 # respostas na BORDA de entrada na zona, e sem borda elas nunca voltam: o MOD cala. O app

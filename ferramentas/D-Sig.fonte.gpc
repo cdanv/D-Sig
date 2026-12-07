@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.42";
+const string DS_VERSAO    = "D-Sig 1.0.43";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -1856,10 +1856,32 @@ function Menu_Din_Abre() {
     Update_OLED();
 }
 
-// Com o menu aberto, os botoes nao chegam ao jogo — eles sao a navegacao. O
-// OPTIONS fica de fora de proposito: e ele que abre o menu de status, e o de status
-// continua respondendo.
-// Nao inclui o SHARE: quem o bloqueia e a tela CONFIRMAR, que o usa para gravar.
+// A REGRA DOS DOIS MENUS, dita pelo Daniel em 07/12/2026 e agora cumprida:
+//
+//   menu de STATUS (OPTIONS sozinho)  congela os MODs, e o controle fica NORMAL
+//   menu de CONFIGURACAO (R1+OPTIONS) suprime TUDO: nada chega ao jogo
+//
+// O primeiro ja era assim, e esta medido: com o menu de status aberto as 24 entradas
+// chegam ao jogo, nenhuma e bloqueada, e o MOD congela.
+//
+// 1.0.43: O SEGUNDO SO SUPRIMIA 14 DAS 24. Esta funcao zerava os catorze BOTOES de
+// navegacao, e ficavam de fora, sem nenhuma razao escrita em lugar nenhum: os quatro
+// EIXOS (editar com o polegar encostado mexia a camera do jogo), o TOUCHPAD inteiro, o
+// TOUCH, o SHARE e o PS.
+//
+// O SHARE ENTRA, E AQUI ISSO MERECE UMA LINHA, porque nesta linha o SHARE 1s GRAVA na
+// EEPROM e parece que zera-lo quebraria o gesto. Nao quebra: o Mnu_Confirmar detecta o
+// gesto por get_ival e get_ptime, que leem a ENTRADA, e o set_val mexe na SAIDA. O
+// comentario de la ja dizia isso ("detectado via get_ival (nao falha com set_val)"), e o
+// proprio Mnu_Confirmar ja zerava o SHARE pela mesma razao. Agora valem as doze telas, e
+// nao so a de confirmar.
+//
+// O OPTIONS NAO entra aqui, e isto nao e esquecimento: as doze telas o zeram, cada uma na
+// sua primeira linha.
+//
+// ZERAR UM EIXO E O REPOUSO DELE, nao um valor falso: centro. Entao nao ha borda inventada
+// para o jogo nem para o Religa_Fonte — e os MODs estao congelados de todo modo, porque o
+// Rodar_Mods sai no MenuDin > 0.
 function Menu_Din_Bloqueia() {
     if(MenuDin == 0) return;
     set_val(PS5_TRIANGLE, 0); set_val(PS5_CIRCLE,  0);
@@ -1868,6 +1890,16 @@ function Menu_Din_Bloqueia() {
     set_val(PS5_R1, 0); set_val(PS5_R2, 0); set_val(PS5_R3, 0);
     set_val(PS5_UP, 0); set_val(PS5_DOWN,  0);
     set_val(PS5_LEFT, 0); set_val(PS5_RIGHT, 0);
+    // 1.0.43: os quatro eixos
+    set_val(PS5_LX, 0); set_val(PS5_LY, 0);
+    set_val(PS5_RX, 0); set_val(PS5_RY, 0);
+    // 1.0.43: o touchpad — as MESMAS quatro entradas do Util_Touchpad, para o projeto ter
+    // uma definicao so de "o touchpad inteiro"
+    set_val(PS5_FINGER1,  0); set_val(PS5_FINGER2,  0);
+    set_val(PS5_FINGER1X, 0); set_val(PS5_FINGER1Y, 0);
+    // 1.0.43: e os tres que sobravam. O SHARE aqui NAO tira o SHARE 1s de gravar: ver o
+    // cabecalho desta funcao.
+    set_val(PS5_TOUCH, 0); set_val(PS5_SHARE, 0); set_val(PS5_PS, 0);
 }
 
 // SQUARE segurado zera a PAGINA atual. Na tela de DOMINIOS (36) "a pagina" e o MOD

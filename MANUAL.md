@@ -1509,8 +1509,8 @@ do motor.
 
 ## 7. Os menus e a tela
 
-Para repetir esta seção: `cd ferramentas && python3 mede_tela.py`. Vinte cenas, cada uma com
-o seu controle ao lado. Medida nas duas linhas, saída idêntica.
+Para repetir esta seção: `cd ferramentas && python3 mede_tela.py`. Vinte e três cenas, cada
+uma com o seu controle ao lado. Medida nas duas linhas, saída idêntica.
 
 **O que este banco mede, e nenhum outro media: o aparelho, não um MOD.** As outras baterias
 perguntam *"a resposta saiu?"*; esta pergunta *"o menu abriu?"*, *"o domínio trocou?"*, *"o
@@ -1520,12 +1520,24 @@ gatilho, sempre de pé. **Se o `RX` cai sem o `LX` cair, foi o aparelho.**
 
 O que o instrumento **não** mede: o que está *escrito* no OLED. Isso fica como coluna sua.
 
-### 7.1 São dois menus, não um
+### 7.1 São dois menus, não um — e a regra é diferente em cada
 
-| | como se abre | o que é |
-|---|---|---|
-| **menu de status** | `OPTIONS` **solto**, sem o `R1` | o painel: em que domínio estou, o que está ligado |
-| **menu de configuração** (`MenuDin`) | `R1` + `OPTIONS` | o editor de MODs dentro do próprio Zen, 12 telas |
+| | como se abre | o que é | o que faz com o controle |
+|---|---|---|---|
+| **menu de status** | `OPTIONS` **solto**, sem o `R1` | o painel | **congela os MODs, e o controle fica normal** |
+| **menu de configuração** (`MenuDin`) | `R1` + `OPTIONS` | o editor de MODs, 12 telas | **suprime tudo** |
+
+**Essa é a regra, nas palavras do Daniel:** *"no primeiro menu de opções, só bloqueia os
+MODs; no menu de configuração tudo é suprimido"*. Medida entrada por entrada, as 24 do
+controle de uma vez (cenas T21 e T22):
+
+| | chega ao jogo | bloqueado | o MOD |
+|---|---:|---:|---|
+| **menu de status** | **24** | 0 | **congelado** |
+| **menu de configuração** | **0** | **24** | congelado |
+
+O painel existe justamente para isso: o aparelho para de intervir e o jogo responde como
+responderia sem o Zen. **Até a 1.0.22/1.0.43 o editor suprimia só 14 das 24** — ver a §7.3.
 
 O `OPTIONS` do menu de status responde no **release**, não no press, e o comentário do
 código diz por quê: *"soltar é o único instante em que se sabe que o aperto não era parte de
@@ -1558,18 +1570,38 @@ pausada retoma, um eixo travado pelo STATIC continua travado. É a diferença en
 O `Menu_Din_Bloqueia` zera **catorze botões** para que eles sejam a navegação e não cheguem
 ao jogo. Medido: com o `MenuDin` aberto o `CROSS` não chega; sem ele, chega (`260:out6=100`).
 
-**E aqui está o que a lista NÃO inclui, medido uma a uma:**
+**Até a 1.0.22/1.0.43 a lista tinha catorze nomes, e dez entradas ficavam de fora.** A
+varredura das 24 dizia isto:
 
-| | chega ao jogo com o `MenuDin` aberto? | |
+| | chegava ao jogo | por quê |
 |---|---|---|
-| os 14 botões da lista | **não** | é a navegação |
-| os quatro **eixos** (`LX LY RX RY`) | **sim** (`260:out18=80`) | **não estão na lista** |
-| o `SHARE` | **sim** (`260:out15=100`) | de propósito: a tela CONFIRMAR o usa para gravar |
-| o `OPTIONS` | **não** | mas não é o `Menu_Din_Bloqueia` que o cala — é o `set_val(PS5_OPTIONS, 0)` na primeira linha do `Mnu_Lista()` |
+| os 14 botões da lista | não | é a navegação |
+| os quatro **eixos** (`LX LY RX RY`) | **sim** | nenhuma razão escrita em lugar nenhum |
+| o **touchpad inteiro** (`FINGER1` + as duas coordenadas) e o `TOUCH` | **sim** | idem |
+| o `SHARE` | **sim** | tinha razão, e ela **morreu**: era a tela CONFIRMAR que o usava para gravar na EEPROM, e na linha RAM o `SHARE 1 s` saiu com a EEPROM |
+| o `PS` | **sim** | não era calado em função nenhuma |
 
-Os eixos passando é o único dos quatro que **não** está escrito em lugar nenhum. Em jogo,
-isso quer dizer que **editar um MOD com o analógico encostado ainda mexe a câmera.** Veja a
-§7.7.
+Em jogo isso queria dizer que **editar um MOD com o polegar encostado no analógico mexia a
+câmera**, e que o dedo apoiado no touchpad voltava a desviá-la. **Hoje a lista tem 25 nomes
+e a varredura dá zero.**
+
+**Duas coisas que a varredura ensinou, e as duas eram erro de leitura:**
+
+- **O `OPTIONS` é calado pelas doze telas, cada uma por si** — `set_val(PS5_OPTIONS, 0)` na
+  primeira linha de cada `Mnu_*`. Uma versão anterior desta seção creditava o `Mnu_Lista()`
+  sozinho. Ele não entrou no bloqueio em bloco de propósito: deixá-lo por tela mantém
+  visível que o `OPTIONS` é tratado tela a tela.
+- **O `R1` nunca passou.** A primeira varredura o deu como "chega", e era o `R1` do
+  **combo de abertura** vivendo os ~20 ms antes de o `OPTIONS` fechar a combinação — ele é
+  botão normal até o combo disparar. As cenas cortam por tempo por causa disso.
+
+**E o `SHARE` entra sem quebrar o `SHARE 1 s` que grava na linha antiga**, o que parece
+contradição: o `Mnu_Confirmar` detecta o gesto por `get_ival` e `get_ptime`, que leem a
+**entrada**; o `set_val` mexe na **saída**. No runtime é literal — `get_ival(b)` é `IV[b]`,
+`get_ptime(b)` é `PT[b]`, `set_val(b,v)` é `OV[b]=v`.
+
+**Zerar um eixo é o repouso dele, não um valor falso: centro.** Não há borda inventada nem
+para o jogo nem para o `Religa_Fonte`.
 
 **O despacho das 12 telas** é uma cadeia de `if(MenuDin == N) { Mnu_X(); return; }`, e o
 `return` não é enfeite: ele preserva o `else` da cadeia antiga. Sem ele, uma tela que muda o
@@ -1658,21 +1690,26 @@ Então **abrir o menu de status devolve o touchpad ao jogo** enquanto ele estive
 | touchpad anulado, menu fechado | **não** |
 | touchpad anulado, **menu de status aberto** | **sim** (`860:out22=100`) |
 
+**E isto, que parecia defeito, é a regra da §7.1 funcionando.** O anulamento do touchpad é
+um utilitário de MOD, e o menu de status **congela os MODs** — então ele congela junto, e o
+controle volta a ser o controle. Era o item 2 do "em aberto" desta seção; a regra do Daniel
+o resolveu sem uma linha de código. No menu de **configuração** o touchpad não passa mais,
+porque lá a supressão é de tudo.
+
 ### 7.7 Em aberto
 
-1. **Os quatro eixos não são bloqueados pelo menu de configuração.** Os 14 botões são; os
-   analógicos passam. Editando um MOD com o polegar encostado no analógico, a câmera do jogo
-   mexe. Custo de incluí-los: quatro `set_val` no `Menu_Din_Bloqueia`, zero variável, zero
-   bit. **Decisão sua** — pode muito bem ser intencional, porque o editor não usa os eixos
-   para navegar e zerá-los é mexer em algo que o jogo talvez precise (olhar em volta
-   enquanto configura).
-2. **O menu de status devolve o touchpad** (§7.6). Mesmo gênero: consertar é tirar o
-   `Util_Touchpad` de dentro do `Rodar_Mods`, mas aí ele passaria a valer com o `MenuDin`
-   aberto também, e aí os eixos do item 1 voltam à conversa. Os dois itens são o **mesmo**
-   item visto de dois lados: *o que, do aparelho, continua valendo enquanto um menu está
-   aberto?* Hoje a resposta é "nada", e é uma resposta coerente — só não está escrita.
+1. ~~Os quatro eixos não são bloqueados pelo menu de configuração~~ — **feito na
+   1.0.22/1.0.43**, e junto com eles o touchpad inteiro, o `TOUCH`, o `SHARE` e o `PS`. A
+   lista passou de 14 para 25 nomes e a varredura das 24 entradas dá **zero chegando**
+   (§7.3). Quem fechou o item foi a regra, não a medição: *"no menu de configuração tudo é
+   suprimido"*.
+2. ~~O menu de status devolve o touchpad~~ — **não era defeito, era a regra** (§7.6). O
+   anulamento do touchpad é utilitário de MOD, e o painel congela os MODs. A pergunta que
+   eu tinha deixado em aberto — *o que, do aparelho, continua valendo enquanto um menu está
+   aberto?* — tem resposta, e são duas: no painel, **tudo**; no editor, **nada**.
 3. **O que o OLED diz** é a única parte desta seção que eu não consigo medir. As 12 telas,
-   os rótulos, a ordem dos campos e o que cada tela mostra ficam para a sua coluna.
+   os rótulos, a ordem dos campos e o que cada tela mostra ficam para a sua coluna. É o
+   único item que sobra na §7.
 
 ---
 

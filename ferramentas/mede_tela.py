@@ -122,3 +122,37 @@ ver('T19) touchpad anulado, menu FECHADO (o controle de T14)',
 ver('T20) o mesmo, mas com o menu de status ABERTO na hora do dedo',
     [IND], LIGA_TP + ap('OPTIONS') + ['S 100','I 22 100','I 24 60','S 150',
                                       'I 22 0','I 24 0','S 60'], [22, 24])
+
+print('=== 1.0.22: A REGRA DOS DOIS MENUS, entrada por entrada ===')
+# A regra do Daniel: o menu de STATUS congela os MODs e deixa o controle NORMAL; o de
+# CONFIGURACAO suprime TUDO. Estas duas cenas conferem as 24 entradas do controle de uma
+# vez, e nao um botao de amostra.
+#
+# ARMADILHA, paga aqui: o R1 do COMBO DE ABERTURA chega ao jogo nos ~20ms antes de o
+# OPTIONS fechar a combinacao — ele e botao normal ate o combo disparar. Uma primeira
+# versao desta varredura contou isso e relatou "o R1 passa com o menu aberto", que e
+# falso. Por isso o corte de tempo abaixo.
+TODAS = {0:'L1',1:'L2',2:'L3',3:'R1',4:'R2',5:'R3',6:'CROSS',7:'CIRCLE',8:'SQUARE',
+         9:'TRIANGLE',10:'UP',11:'DOWN',12:'LEFT',13:'RIGHT',14:'TOUCH',15:'SHARE',
+         17:'PS',18:'LX',19:'LY',20:'RX',21:'RY',22:'FINGER1',24:'FINGER1X',25:'FINGER1Y'}
+
+def inventario(titulo, abre, desde):
+    alvos = list(TODAS)
+    ordens = list(abre)
+    for k in alvos:
+        ordens += ['I %d 100' % k, 'S 80', 'I %d 0' % k, 'S 40']
+    cs = M.trincas({'0': IND}); cs = [cs['0']]
+    ev = M.roda(M.cena_de(cs, ordens, watch=alvos))[0]
+    chegou = sorted({b for t, b, v in ev if v and t >= desde})
+    passa = [TODAS[k] for k in alvos if k in chegou]
+    bloq  = [TODAS[k] for k in alvos if k not in chegou]
+    print(titulo)
+    print('      CHEGA (%2d): %s' % (len(passa), ' '.join(passa) or '(nenhuma)'))
+    print('      BLOQ  (%2d): %s' % (len(bloq),  ' '.join(bloq)  or '(nenhuma)'))
+
+inventario('T21) menu de STATUS: o controle fica NORMAL',
+           ['I 16 100', 'S 60', 'I 16 0', 'S 200'], 260)
+inventario('T22) menu de CONFIGURACAO: TUDO e suprimido',
+           par('R1', 'OPTIONS') + ['S 200'], 100)
+ver('T23) e o MOD, no menu de status, esta congelado?',
+    [IND], ['I 16 100','S 60','I 16 0','S 200','I 18 80','S 150','I 18 0','S 60'], [RX])
