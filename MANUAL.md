@@ -1779,13 +1779,13 @@ com o MULT em `x1.0` e o `THR_IN` em 5:
 As três primeiras linhas conferem com o modelo. **A quarta descreve uma tela que o aparelho
 nunca mostra** — e descobrir isso é o assunto do item 4 abaixo.
 
-#### Em aberto — um só, e é de desenho
+#### Nada em aberto
 
-4. **A tela 103 é a única das treze sem rodapé.** Todas as outras têm algo em `y=52`; a 103
-   termina em `y=39`. E ela usa `y=13/26/39` — **três** linhas, onde as outras usam duas. O
-   espaço do rodapé está sendo usado pelo terceiro campo, então isto pode muito bem ser
-   deliberado. Fica anotado, não proposto: é a tela mais funda do wizard, e é a única em que
-   não há nada escrito dizendo como sair.
+A tela 103 é a única das treze sem rodapé: todas as outras têm algo em `y=52`, e ela termina
+em `y=39`, porque usa `y=13/26/39` — **três** linhas, onde as outras usam duas. O espaço do
+rodapé está com o terceiro campo. **Decisão do Daniel, 07/12/2026: fica como está.** Então
+isto não é pendência, é o desenho daquela tela: a mais funda do wizard, e a única que não
+escreve como sair dela.
 
 #### A terceira armadilha, e esta derrubou dois achados meus
 
