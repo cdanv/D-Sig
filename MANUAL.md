@@ -1452,7 +1452,14 @@ gatilho de estado, o `Inst_Ativa` passa a pertencer a ele e o ALFA deixa de reli
 Na prática: **TURBO com ciclos + ALFA + gatilho de estado dá uma rajada por acionamento do
 GATILHO, não da fonte.** Querendo uma rajada por acionamento do ALFA, o MOD não pode ter
 gatilho de estado — ou o gatilho tem de estar marcado FINALIZA, que é o caminho que devolve
-o religar ao ALFA.
+o religar ao ALFA. A saída também está medida: com o `TOGGLE` marcado FINALIZA, as
+duas subidas do `L2` voltam a dar duas rajadas.
+
+**A auditoria passou a avisar dessa combinação na 1.0.46**, como observação e não como
+alerta, porque não é defeito — é surpresa. O aviso diz quem rearma, que segurar ou repetir o
+ALFA não repete, e as duas saídas. A verificação dele está no `testa_dom.js`, com um controle
+por cláusula da condição: ciclos em ATIVO, sem ALFA, gatilho em FINALIZA, sem gatilho nenhum
+e DELTA DIRECT — cada um derruba o aviso, e o conjunto falha contra o app da 1.0.45.
 
 **E o congelamento do relógio vale para o ZETA BLOQ também.** A A3 acima já media isso para
 o BLOK em `BLOQUEIO`, com 20 ms de suspensão adiando a janela de 1000 para 1020 — margem
@@ -1492,10 +1499,15 @@ suspensão: **pausa e retoma.** Os dois caminhos que suspendem congelam, e é co
 5. **O DIRECT com fonte GAMA entrega um comando útil em três dos cinco gestos**, e os
    outros dois são inertes — medido em 08/12/2026 (§5.5). Entregam o TOGGLE, o HOLD APÓS e
    o 2CLK, que disparam com o botão ainda apertado; não entregam o HOLD ATÉ e o AFTER, que
-   disparam na soltura ou depois dela, quando o botão que o DIRECT espelha já é zero. A
-   tela deixa configurar os dois sem avisar que o destino vai espelhar zero. É o mesmo
-   gênero de silêncio dos itens anteriores: configurável, válido, inerte — e é o caso mais
-   grave da família, porque o MOD não responde **nunca**, não só menos.
+   disparam na soltura ou depois dela, quando o botão que o DIRECT espelha já é zero.
+   **A auditoria do app já avisa disso desde a 1.0.18**, e nos dois níveis: alerta vermelho
+   quando *todos* os gatilhos em ALTERNA são dos dois inertes (o MOD não responde nunca), e
+   observação quando só parte deles é. O que continua aberto não é o aviso: é a **tela**, que
+   deixa escolher o gesto inerte sem dizer nada no momento da escolha — quem lê a auditoria
+   descobre, quem não lê, não. É o mesmo gênero de silêncio dos itens anteriores:
+   configurável, válido, inerte — e é o caso mais grave da família, porque o MOD não responde
+   **nunca**, não só menos. A conta errada que este manual trazia até a 1.0.45 (*"um dos
+   cinco"*) escondia justamente isso.
 
 ---
 

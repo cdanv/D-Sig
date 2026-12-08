@@ -213,4 +213,31 @@ const bBlok = temFantasma({gBlok:bR1, veBlok:1}, {d1:1, dst:[dR1,0,0,0], bloq:[2
 if(!bBlok) okfan = false;
 console.log(`${'a vitima e um BLOK com FISC+DLT'.padEnd(42)} ${String(bBlok).padEnd(6)} ${bBlok?'sim':'NAO (esperado true)'}`);
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan ? 0 : 1);
+// 1.0.46: QUEM REARMA A RAJADA. TURBO com CICLOS contados mais ALFA mais gatilho de
+// estado: a rajada encerra sozinha e o ALFA NAO a chama de novo, porque o Inst_Ativa
+// passou a pertencer ao gatilho (regra da 1.0.13). Medido nas cenas D5/D6/D6b do
+// mede_zeta.py. Cada controle abaixo derruba UMA clausula da condicao, para que a
+// verificacao nao possa passar por acidente.
+const fL2 = w.FONTES.indexOf('L2'), bSQ = w.BOTOES.indexOf('SQUARE');
+const rajCasos = [
+  ['ciclos + ALFA + gatilho de estado', {tipo:2, ciclos:1, fonte:fL2, gTog:bSQ},            true ],
+  ['controle: ciclos ATIVO (nao conta)', {tipo:2, ciclos:0, fonte:fL2, gTog:bSQ},           false],
+  ['controle: sem ALFA',                 {tipo:2, ciclos:1,            gTog:bSQ},           false],
+  ['controle: gatilho em FINALIZA',      {tipo:2, ciclos:1, fonte:fL2, gTog:bSQ, finTog:1}, false],
+  ['controle: sem gatilho nenhum',       {tipo:2, ciclos:1, fonte:fL2},                     false],
+  ['controle: o DELTA e DIRECT',         {tipo:0, ciclos:1, fonte:fL2, gTog:bSQ},           false],
+];
+console.log(`\n${'quem rearma a rajada'.padEnd(42)} ${'avisa'.padEnd(6)} ok`);
+console.log('-'.repeat(58));
+let okraj = true;
+rajCasos.forEach(function(cs){
+  const jx = JSON.parse(JSON.stringify(j));
+  jx.mods[0] = Object.assign(w.modVazio(), {d1:1, dst:[1,0,0,0]}, cs[1]);
+  for(let k = 1; k < jx.mods.length; k++) jx.mods[k] = w.modVazio();
+  const av = /quem rearma é o gatilho/.test(w.alertas(jx, 0).O.join(' | '));
+  const ok = av === cs[2];
+  if(!ok) okraj = false;
+  console.log(`${cs[0].padEnd(42)} ${String(av).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[2]+')'}`);
+});
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj ? 0 : 1);
