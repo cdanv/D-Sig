@@ -128,7 +128,8 @@ Duas coisas que parecem exceção e não são, ambas medidas com controle ao lad
 disparam na soltura ou depois, e o DIRECT sem ALFA espelha justamente o botão que já voltou
 a zero. O MOD liga e se encerra no mesmo quadro. Os outros três — TOGGLE, HOLD APÓS, 2CLK —
 entregam, porque disparam com o botão ainda apertado. É o custo de o DIRECT pedir **presença**
-onde o STATIC e o TURBO pedem só o **instante**.
+onde o STATIC e o TURBO pedem só o **instante**. Desde a 1.0.47 a auditoria **e** a tela
+dizem isso, pela mesma função, no momento da escolha.
 
 ### 4. As condições da fonte (BETA)
 

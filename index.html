@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.46">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.46">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.47">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.47">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.46" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.47" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.46";
+const string DS_VERSAO    = "D-Sig 1.0.47";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -5819,6 +5819,21 @@ function catBeta(m){
   return'nenhuma'}
 // v7a: espelha a regra do script — um gatilho em FINALIZA nao liga, entao nao conta
 // como "gatilho de estado". E o que permite o MOD ser adotado pelo ZETA ASSOC.
+// 1.0.47: A MESMA CONTA PARA A AUDITORIA E PARA A TELA. Num DELTA DIRECT sem ALFA o
+// destino acompanha o botao do gatilho, e os gatilhos que disparam DEPOIS da soltura nao
+// tem botao nenhum para acompanhar: o autoencerramento desliga a instancia na mesma volta
+// e o MOD nao produz saida. Medido nas cenas D2a-D2e do mede_zeta.py: entregam o TOGGLE,
+// o HOLD em APOS e o 2CLK; nao entregam o HOLD em ATE nem o AFTER.
+// Esta funcao existe para que a auditoria e a tela nao possam DISCORDAR — era a mesma
+// conta escrita duas vezes, e conta repetida e conta que diverge na proxima mudanca.
+// Os rotulos ficam sem acento de proposito: sao os que o campo e o OLED mostram.
+function gamaSoltura(m){
+  var s=[];
+  if(m.gHold&&!m.finHold&&m.gHoldM)s.push('HOLD em ATE');
+  if(m.gAfter&&!m.finAfter)s.push('AFTER');
+  return {soltura:s, apertado:!!((m.g2clk&&!m.fin2clk)||(m.gTog&&!m.finTog)||
+                                 (m.gHold&&!m.finHold&&!m.gHoldM))};
+}
 function temGatilhoEstado(m){
   if(m.g2clk&&!m.fin2clk)return 1;
   if(m.gTog&&!m.finTog)return 1;
@@ -6134,10 +6149,7 @@ function alertas(j,i){
   // autoencerramento o desliga na mesma volta. Medido no simulador: 0 ms de saida. O
   // script sempre fez isso (esta no comentario do Run_Instance_v3); faltava a tela dizer.
   if(cat==='nenhuma'&&m.tipo===0&&temDestino(m)&&temGatilhoEstado(m)){
-    var apertado=(m.g2clk&&!m.fin2clk)||(m.gTog&&!m.finTog)||(m.gHold&&!m.finHold&&!m.gHoldM);
-    var soltura=[];
-    if(m.gHold&&!m.finHold&&m.gHoldM)soltura.push('HOLD em ATE');
-    if(m.gAfter&&!m.finAfter)soltura.push('AFTER');
+    var gs=gamaSoltura(m), apertado=gs.apertado, soltura=gs.soltura;
     if(soltura.length&&!apertado)A.push('DELTA DIRECT sem ALFA acompanha o botão do gatilho, e '+
       soltura.join(' e ')+' só dispara'+(soltura.length>1?'m':'')+' depois de o botão ser SOLTO: '+
       'não sobra botão apertado para acompanhar e o MOD nunca produz saída. Use STATIC ou TURBO, '+
@@ -6832,7 +6844,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.46" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.47" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7210,6 +7222,27 @@ function telaMod(A){
     m.gBlok&&fld('· modo',sel(m.finBlok?1:0,BLOKMODO,function(v){
       if(v)m.finBlok=1;else delete m.finBlok;up()})),
     m.gBlok&&veFld('veBlok')]));
+  // 1.0.47: AVISAR NO MOMENTO DA ESCOLHA, e nao so na auditoria. O aviso da auditoria
+  // existe desde a 1.0.18, mas quem nao abre a auditoria escolhia o gesto inerte sem a
+  // tela dizer nada — era o item 5 do 5.7 do MANUAL, e o Daniel pediu a frase aqui.
+  // A conta e a MESMA do aviso (gamaSoltura), de proposito: duas contas divergem.
+  // So aparece quando ha gatilho inerte configurado, nunca em branco — aviso que acende
+  // sempre e ruido, e ruido numa ferramenta de acessibilidade custa mais que silencio.
+  if(cat==='nenhuma'&&m.tipo===0){
+    var gsT=gamaSoltura(m);
+    if(gsT.soltura.length){
+      var pg=document.createElement('p');pg.className='hint';
+      var umT=gsT.soltura.length===1;
+      pg.textContent='Com DELTA DIRECT sem ALFA o destino acompanha o botão do gatilho, e '+
+        gsT.soltura.join(' e ')+(umT?' dispara':' disparam')+' depois de o botão ser SOLTO. '+
+        (gsT.apertado
+          ? (umT?'Esse gatilho não produz':'Esses gatilhos não produzem')+
+            ' saída neste MOD; só os outros deste MOD produzem.'
+          : 'Não sobra botão apertado para acompanhar, e este MOD não produz saída nenhuma. '+
+            'Use 2CLK, TOGGLE ou HOLD em APOS, ou mude o DELTA para STATIC ou TURBO.');
+      sg.appendChild(pg);
+    }
+  }
   A.appendChild(sg);
 
   var sd=document.createElement('section');sd.innerHTML='<h2>DELTA</h2>';
@@ -7409,7 +7442,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.46" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.47" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

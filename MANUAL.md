@@ -1277,7 +1277,7 @@ apertado no instante em que disparam. O TURBO e o STATIC precisam só do **insta
 liga — e aí qualquer gesto serve. Não é que o GAMA seja melhor no TURBO; é que o DIRECT pede
 da fonte algo que dois dos cinco gestos não têm para dar.
 
-**Quais três, medido** (cena `D2a`-`D2e` do `mede_zeta.py`; DIRECT **sem ALFA**, destino
+**Quais três, medido** (cenas `D2a`-`D2e` do `mede_zeta.py`; DIRECT **sem ALFA**, destino
 `L1`, um aperto de 100 a 400 e, no 2CLK, dois cliques):
 
 | gesto | quando dispara | o `L1` |
@@ -1496,18 +1496,21 @@ suspensão: **pausa e retoma.** Os dois caminhos que suspendem congelam, e é co
    dois, sem que a tela separe os casos.
 4. **As 4 posições livres do AUTO-FIM** (12 de 16 usadas). Ficam anotadas; não há pedido
    para elas.
-5. **O DIRECT com fonte GAMA entrega um comando útil em três dos cinco gestos**, e os
-   outros dois são inertes — medido em 08/12/2026 (§5.5). Entregam o TOGGLE, o HOLD APÓS e
-   o 2CLK, que disparam com o botão ainda apertado; não entregam o HOLD ATÉ e o AFTER, que
-   disparam na soltura ou depois dela, quando o botão que o DIRECT espelha já é zero.
-   **A auditoria do app já avisa disso desde a 1.0.18**, e nos dois níveis: alerta vermelho
-   quando *todos* os gatilhos em ALTERNA são dos dois inertes (o MOD não responde nunca), e
-   observação quando só parte deles é. O que continua aberto não é o aviso: é a **tela**, que
-   deixa escolher o gesto inerte sem dizer nada no momento da escolha — quem lê a auditoria
-   descobre, quem não lê, não. É o mesmo gênero de silêncio dos itens anteriores:
-   configurável, válido, inerte — e é o caso mais grave da família, porque o MOD não responde
-   **nunca**, não só menos. A conta errada que este manual trazia até a 1.0.45 (*"um dos
-   cinco"*) escondia justamente isso.
+5. ~~O DIRECT com fonte GAMA entrega um comando útil em um dos cinco gestos~~ —
+   **a conta estava errada e o silêncio foi fechado na 1.0.47.** São **três dos cinco**,
+   medido em 08/12/2026 (§5.5): entregam o TOGGLE, o HOLD APÓS e o 2CLK, que disparam com o
+   botão ainda apertado; não entregam o HOLD ATÉ e o AFTER, que disparam na soltura ou
+   depois dela, quando o botão que o DIRECT espelha já é zero. A conta errada escondia o
+   problema real — não são quatro gestos que entregam pouco, são **dois** que não entregam
+   nada, nunca.
+   A auditoria avisava desde a 1.0.18, nos dois níveis: alerta vermelho quando *todos* os
+   gatilhos em ALTERNA são dos dois inertes, observação quando só parte deles é. O que
+   faltava era a **tela**, que deixava escolher o gesto inerte sem dizer nada no momento da
+   escolha — quem lia a auditoria descobria, quem não lia, não. Desde a 1.0.47 a seção GAMA
+   traz a frase, com as mesmas duas redações da auditoria, e só quando há gatilho inerte
+   configurado. As duas leem a **mesma função** (`gamaSoltura`), porque conta repetida é
+   conta que diverge na próxima mudança; o `testa_dom.js` compara as duas em oito casos e
+   falha se divergirem.
 
 ---
 

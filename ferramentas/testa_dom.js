@@ -240,4 +240,56 @@ rajCasos.forEach(function(cs){
   console.log(`${cs[0].padEnd(42)} ${String(av).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[2]+')'}`);
 });
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj ? 0 : 1);
+// 1.0.47: A TELA AVISA NO MOMENTO DA ESCOLHA, e diz o MESMO que a auditoria.
+// Num DIRECT sem ALFA o HOLD em ATE e o AFTER disparam depois da soltura e nao tem botao
+// para acompanhar — o MOD nao produz saida. A auditoria avisa desde a 1.0.18; a frase na
+// secao GAMA e nova. As duas leem a MESMA funcao (gamaSoltura), e esta verificacao existe
+// para provar que elas nao divergem: o ultimo bloco compara as duas, caso por caso.
+const bSQ2 = w.BOTOES.indexOf('SQUARE'), bTR = w.BOTOES.indexOf('TRIANGLE'), fL2b = w.FONTES.indexOf('L2');
+const telaCasos = [
+  ['so HOLD em ATE: muda nenhuma',        {gHold:bTR, gHoldM:1},                     'nenhuma'],
+  ['so AFTER: muda nenhuma',              {gAfter:bTR, gAfterT:0},                   'nenhuma'],
+  ['os dois inertes juntos',              {gHold:bTR, gHoldM:1, gAfter:bSQ2, gAfterT:0}, 'nenhuma'],
+  ['TOGGLE + AFTER: so o AFTER e inerte', {gTog:bSQ2, gAfter:bTR, gAfterT:0},        'outros' ],
+  ['controle: so TOGGLE',                 {gTog:bSQ2},                               ''       ],
+  ['controle: AFTER marcado FINALIZA',    {gAfter:bTR, gAfterT:0, finAfter:1},       ''       ],
+  ['controle: o mesmo COM ALFA',          {gHold:bTR, gHoldM:1, fonte:fL2b},         ''       ],
+  ['controle: o DELTA e STATIC',          {gHold:bTR, gHoldM:1, tipo:1},             ''       ],
+];
+console.log(`\n${'a tela avisa do gatilho inerte'.padEnd(42)} ${'diz'.padEnd(8)} ok`);
+console.log('-'.repeat(60));
+let oktela = true;
+function telaGama(mod){
+  w.D.jogos[0].mods[0] = Object.assign(w.modVazio(), {d1:1, tipo:0, dst:[1,0,0,0]}, mod);
+  w.tela = 'mod'; w.md = 0; w.render();
+  const sec = Array.from(w.document.querySelectorAll('section'))
+    .find(s => s.querySelector('h2') && s.querySelector('h2').textContent.trim() === 'GAMA');
+  if(!sec) { console.log('  (a secao GAMA nao foi encontrada na tela)'); oktela = false; return ''; }
+  const h = sec.querySelector('p.hint');
+  return h ? h.textContent : '';
+}
+telaCasos.forEach(function(cs){
+  const txt = telaGama(cs[1]);
+  let diz = '';
+  if(/não produz saída nenhuma/.test(txt)) diz = 'nenhuma';
+  else if(/só os outros deste MOD produzem/.test(txt)) diz = 'outros';
+  else if(txt) diz = '?';
+  const ok = diz === cs[2];
+  if(!ok) oktela = false;
+  console.log(`${cs[0].padEnd(42)} ${(diz||'-').padEnd(8)} ${ok?'sim':'NAO (esperado '+(cs[2]||'nada')+')'}`);
+});
+// O par que fecha a porta: para um MOD com nome, destino e gatilho de estado, a TELA e a
+// AUDITORIA tem de concordar. Divergencia aqui e exatamente o que a gamaSoltura evita.
+let okpar = true;
+telaCasos.forEach(function(cs){
+  const txt = telaGama(cs[1]);
+  const jx = JSON.parse(JSON.stringify(w.D.jogos[0]));
+  const au = w.alertas(jx, 0);
+  const naAud = /acompanha o botão do gatilho|com o botão já solto/.test(
+    au.A.concat(au.O).join(' | '));
+  if(!!txt !== naAud) { okpar = false;
+    console.log(`  DIVERGEM em "${cs[0]}": tela=${!!txt} auditoria=${naAud}`); }
+});
+console.log(`${'tela e auditoria concordam nos 8 casos'.padEnd(42)} ${String(okpar).padEnd(8)} ${okpar?'sim':'NAO'}`);
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar ? 0 : 1);

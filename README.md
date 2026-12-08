@@ -107,7 +107,7 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.46.** **O app avisa do gesto fantasma.**
+**Versão 1.0.47.** **O app avisa do gesto fantasma.**
 
 Suspender um MOD **derruba o destino dele, e devolvê-lo o levanta**. Se esse destino é um
 botão, e outro MOD lê esse botão com **FISC+DLT**, chega lá uma soltura e depois um
