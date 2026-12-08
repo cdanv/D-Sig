@@ -1542,7 +1542,51 @@ fala.
 mira grossa *enquanto durar*, é BLOQ. Querendo que acionar uma **tire** a outra até novo
 acionamento, é EXCL.
 
-### 6.6 A ordem dentro do quadro
+### 6.6 A borda que o BLOQ fabrica — e quem a lê como soltura
+
+Isto veio de uma investigação em jogo: no GTA VI, o acelerador travado estava sendo
+**encerrado ao frear**, e nada na configuração dizia que devia. A causa não estava no BLOQ
+nem no gatilho; estava na **combinação** dos dois, e é um achado sobre terceiros.
+
+O §6.5 mede que o BLOQ derruba a resposta do bloqueado e a devolve. O que não estava medido
+é a consequência disso **para quem não participa da relação**: se o destino do bloqueado é
+um **botão**, a queda dele é, para qualquer MOD que leia aquele botão com **FISC+DLT**, uma
+**soltura** — indistinguível de um dedo saindo.
+
+E o **AFTER** é a vítima natural, porque ele conta a partir da soltura (§4.4): ele não
+precisa que ninguém aperte o botão, só que o botão **caia**.
+
+Medido (`mede_zeta.py`, cenas C1 a C3). Quatro MODs: um STATIC que trava o `R1`, um
+bloqueador no `LY`, e dois alvos sem ALFA ligados pelo mesmo `CIRCLE`, com AFTER no `R1` em
+FINALIZA de 50 ms — um **com** FISC+DLT e o outro **sem**. **Ninguém toca no `R1` em
+instante nenhum da cena.**
+
+| | o `R1` (o destino travado) | o alvo **com** FISC+DLT | o alvo **sem** |
+|---|---|---|---|
+| **C1** com BLOQ | `0:100` **`310:0`** `450:100` | **`370:0` — morreu** | de pé |
+| **C2** sem BLOQ | `0:100` (não cai) | de pé | de pé |
+| **C3** com BLOQ, nenhum dos dois com FISC+DLT | `0:100` `310:0` `450:100` | — | de pé |
+
+Lê-se assim: o `R1` cai aos **310** porque o bloqueador subiu aos 300, e **60 ms depois** o
+alvo que enxerga o DELTA está desligado — os 50 ms do AFTER mais a volta de atraso do VE.
+A **C2** mostra que a cena pode falhar: sem o BLOQ o `R1` não cai e ninguém morre. A **C3**
+isola a causa: o `R1` cai igual e **ninguém morre**, porque ninguém está lendo a borda.
+
+**Por que a cena usa DELTA STATIC e não DIRECT.** Num DIRECT a queda do destino se confunde
+com a fonte saindo da zona, e quem olha a cena atribui tudo ao ALFA. No STATIC a entrada não
+muda, o MOD segue ligado, e o destino cai mesmo assim: não há outra explicação possível.
+O `mede_zeta.py` media o BLOQ só em DIRECT, e é por isso que este achado ficou cinco
+versões invisível.
+
+**Nada aqui é defeito do motor.** O BLOQ faz o que deve (suspende a resposta), o FISC+DLT
+faz o que deve (conta o que o DELTA escreve), e o AFTER faz o que deve (conta da soltura).
+A soma é que surpreende, e o que faltava era estar escrito. A regra prática:
+
+> Um MOD cujo GAMA lê um botão com **FISC+DLT** está lendo, também, **toda suspensão** de
+> quem escreve naquele botão. Querendo ler só o dedo, use `FISC`. Querendo ler só a subida
+> e não a queda, não use AFTER — ele é o único dos cinco que responde à soltura.
+
+### 6.7 A ordem dentro do quadro
 
 O `Run_Instance_v3` consulta as três em pontos diferentes, e a ordem explica mais de um
 comportamento desta seção:
@@ -1564,11 +1608,12 @@ comportamento desta seção:
 razão medida do item 6 do [`COMPORTAMENTO.md`](COMPORTAMENTO.md): o ZETA não alcança a
 supressão porque ela já aconteceu quando o ZETA é consultado. Não é esquecimento, é ordem.
 
-### 6.7 Em aberto
+### 6.8 Em aberto
 
 Nada. As três relações conferem com o modelo do Daniel, e as duas correções desta seção —
 a máscara ser da vítima e o BLOQ ser a resposta e não o botão — eram da **descrição**, não
-do motor.
+do motor. A borda do §6.6 é da mesma natureza: o motor estava certo, a documentação é que
+não contava a interação.
 
 ---
 

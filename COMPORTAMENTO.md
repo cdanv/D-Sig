@@ -163,6 +163,14 @@ Dois comportamentos que valem registro:
 - **Órfão adotado**: um MOD sem gatilho nenhum, ligado por ASSOC, acompanha o alvo. Numa
   cadeia de quatro, a subida anda **um elo por quadro** (0/10/20/30 ms) e a **queda é
   simultânea** — todos no mesmo quadro.
+- **O BLOQ fabrica uma borda de soltura no destino de quem ele suspende**, e quem lê aquele
+  botão com **FISC+DLT** a lê como soltura genuína. Medido em 08/12/2026, depois de uma
+  investigação em jogo: um STATIC que trava o `R1`, suspenso por BLOQ, derruba o `R1` aos
+  **310 ms**; um terceiro MOD com AFTER no `R1` em FINALIZA e FISC+DLT está desligado aos
+  **370** — os 50 ms do AFTER mais a volta do VE. Sem o BLOQ nada cai; sem o FISC+DLT o
+  `R1` cai igual e ninguém morre. Não é defeito de nenhuma das três peças; é a soma, e
+  estava sem registro. Cenas C1 a C3 do `mede_zeta.py`, e o raciocínio no
+  [`MANUAL.md`](MANUAL.md) §6.6.
 
 ### 7. O domínio e o menu
 

@@ -63,3 +63,39 @@ ver('B1) BLOQ do MOD_01 <- MOD_02: o RX cai em 310 e VOLTA em 450',
     [A, B], ORD, [RX, RY], zeta=[(1, 0, 0, 0b10)])
 ver('B2) controle, sem BLOQ',
     [A, B], ORD, [RX, RY])
+
+# ---------------------------------------------------------------------------------------
+# A BORDA QUE O BLOQ FABRICA. Este bloco saiu de uma investigacao em jogo (GTA VI, o
+# acelerador travado que era encerrado ao frear). O B1 acima mede que o BLOQ derruba a
+# resposta do bloqueado e a devolve. O que NINGUEM media e a consequencia disso para
+# TERCEIROS: se o destino do bloqueado e um BOTAO, a queda dele e, para quem le aquele
+# botao com FISC+DLT, uma SOLTURA — indistinguivel de um dedo saindo.
+#
+# POR QUE COM DELTA STATIC e nao DIRECT: num DIRECT a queda do destino se confunde com a
+# fonte saindo da zona, e quem olha a cena pensa que foi o ALFA. No STATIC a entrada nao
+# muda, o MOD segue ligado, e o destino cai mesmo assim. Nao ha outra explicacao possivel.
+#
+# O AFTER e a vitima natural porque ele conta a partir da SOLTURA (secao 4.4): ele nao
+# precisa que ninguem aperte o botao, so que o botao CAIA.
+EMI = {'d1':1, 'fonte':M.if_('LX'), 'tipo':1, 'dst':[M.id_('R1'),0,0,0]}   # trava o R1
+BLQ = {'d1':1, 'fonte':M.if_('LY'), 'mult':9, 'dst':[M.id_('RY'),0,0,0]}   # o bloqueador
+# Sem ALFA, ligado por TOGGLE no CIRCLE. AFTER no R1 em FINALIZA, 50 ms, VENDO O DELTA.
+ALVO = {'d1':1, 'tipo':1, 'dst':[M.id_('L1'),0,0,0], 'gTog':M.ib('CIRCLE'),
+        'gAfter':M.ib('R1'), 'gAfterT':0, 'finAfter':1, 'veAfter':1}
+CTRL = dict(ALVO, dst=[M.id_('L2'),0,0,0])      # o mesmo, SEM veAfter: le so o R1 fisico
+del CTRL['veAfter']
+# 0 LX entra e o R1 trava | 100 CIRCLE liga os dois alvos | 300 o bloqueador sobe
+# 450 o bloqueador cai. Ninguem toca no R1 em instante nenhum.
+ORD_B = ['I 18 80','S 100','I 7 100','S 40','I 7 0','S 160',
+         'I 19 70','S 150','I 19 0','S 200']
+R1B, L1B, L2B = 3, 0, 1
+
+print()
+print('=== A BORDA QUE O BLOQ FABRICA no destino do MOD suspenso ===')
+ver('C1) BLOQ no emissor: o R1 cai em 310, e o AFTER que enxerga o DELTA finaliza',
+    [EMI, BLQ, ALVO, CTRL], ORD_B, [R1B, L1B, L2B, RY], zeta=[(1, 0, 0, 0b10)])
+ver('C2) controle SEM BLOQ: o R1 nao cai, e nenhum dos dois alvos morre',
+    [EMI, BLQ, ALVO, CTRL], ORD_B, [R1B, L1B, L2B, RY])
+ver('C3) controle SEM veAfter nos dois: o R1 cai igual, e ninguem morre',
+    [EMI, BLQ, CTRL, dict(CTRL, dst=[M.id_('L1'),0,0,0])], ORD_B,
+    [R1B, L1B, L2B, RY], zeta=[(1, 0, 0, 0b10)])
