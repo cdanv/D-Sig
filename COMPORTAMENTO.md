@@ -242,8 +242,9 @@ saídas, e as três relações ZETA apontando para **todos os outros**.
 **Três coisas, e a do meio é a que responde a pergunta aberta.**
 
 1. **O pior caso de 30 MODs compila limpo.** Era a premissa de toda a linha RAM e nunca
-   tinha passado pelo compilador. Sobram **5.168 bytes (7,89%)** — e com a biblioteca real,
-   cujo jogo mais cheio tem 17 MODs, sobra bem mais.
+   tinha passado pelo compilador. Sobravam ali **5.168 bytes (7,89%)** — são **4.768
+   (7,28%)** depois do BLOK bimodal da tarde, logo abaixo —, e com a biblioteca real, cujo
+   jogo mais cheio tem 17 MODs, sobra bem mais.
 2. **Um MOD não consome variável nem pilha.** Nas duas linhas, o script cheio deu
    **exatamente** o mesmo número do vazio. Não é arredondamento: 522 e 522, 637 e 637, 553
    e 553, 668 e 668. É a confirmação, pelo compilador, do que a tabela acima mediu de outro
@@ -256,6 +257,41 @@ saídas, e as três relações ZETA apontando para **todos os outros**.
 E uma correção: antes destes números eu esperava `~225/1024` de variable slots. **São 522 e
 637.** Eu contava variáveis declaradas no fonte, e o compilador conta outra coisa. O erro
 foi de mais do dobro, e é a razão de a sonda abaixo existir em vez de uma estimativa.
+
+#### O preço do BLOK bimodal — os quatro Builds de 08/12/2026, à tarde
+
+A 1.0.23/1.0.44 deu ao GAMA BLOK um MODO e um VE (§4.8 do `MANUAL.md`). São dois `const
+string`, um global, duas funções novas e um ramo a mais no menu. Medido nos mesmos quatro
+scripts, pelo mesmo compilador:
+
+| | byte size | Δ | variable slots | peak stack |
+|---|---:|---:|---:|---:|
+| antiga, 0 MOD | 55.488 — 84,69% | **+384** | 523 — 51,27% | 555 — 54,20% |
+| antiga, **20 MODs** | 56.704 — 86,55% | **+384** | **523** | **555** |
+| RAM, 0 MOD | 58.928 — 89,94% | **+384** | 638 — 62,55% | 670 — 65,43% |
+| RAM, **30 MODs** | 60.752 — 92,72% | **+400** | **638** | **670** |
+
+Zero erros e zero avisos nos quatro, de novo.
+
+**O motor custou 384 bytes, o mesmo número nas duas linhas** — e tinha de ser: o diff é
+idêntico, linha por linha. Os **+400** da linha de baixo não são 16 bytes de motor: o
+`PIOR_CASO` desta vez traz `finBlok` e `veBlok` em **todos** os MODs, então os literais do
+`Zeta_Fin` que o app emite ficaram maiores (de `255` para `1023`), e 30 MODs disso
+atravessaram uma fronteira de alinhamento de 16. Os dois `PIOR_CASO` não são, portanto,
+comparação perfeita com os de manhã: a configuração mudou junto com o script.
+
+**O que não mudou é o que importa:** o script cheio continua dando **exatamente** o mesmo
+número do vazio em slots e pilha — 523 e 523, 638 e 638 —, então o recurso novo também não
+consome variável nem pilha **por MOD**. E sobram **4.768 bytes (7,28%)** no pior caso de 30
+MODs.
+
+**E uma afirmação minha caiu.** O bloco da sonda, abaixo, conclui que *"slots e pilha andam
+sempre juntos"*. **Não andam.** Aqui os slots subiram **1** (é o `Blk_Travado`) e a pilha
+subiu **2**. O que a sonda realmente mostrou é mais estreito: *acrescentar variáveis
+globais* move os dois na mesma medida — foram +30 e +30 para 30 `Sup_nn`. Esta versão
+acrescentou um global **e** uma função com parâmetros (`Blok_Ler(num, b)`), e a pilha se
+mexeu sozinha. **A contabilidade exata do +2 não está medida**, e não vou inventá-la: o que
+está medido é que a regra geral era larga demais.
 
 ### 9. O contato involuntário — a medição que o propósito do projeto pede
 
@@ -725,14 +761,18 @@ o compilador poderia dobrar.
 
 | | byte size | variable slots | peak stack |
 |---|---:|---:|---:|
-| RAM, 30 MODs | 60.352 — 92,11% | 637 | 668 |
+| RAM, 30 MODs *(a base da manhã)* | 60.352 — 92,11% | 637 | 668 |
 | RAM, 30 MODs **+ sonda** | 61.440 — 93,77% | 667 | 698 |
 | **as duas árvores custam** | **+1.088** | **+30** | **+30** |
 
-Os `+30` são exatamente as 30 variáveis `Sup_nn`, e confirmam o padrão dos cinco Builds:
-**slots e pilha andam sempre juntos**. Nenhum dos dois é problema — 65% e 68%.
+Os `+30` são exatamente as 30 variáveis `Sup_nn`, e os dois andaram na mesma medida.
+**Cuidado com a generalização, que eu fiz aqui e estava errada:** esta medida vale para
+*acrescentar variáveis globais*, não para qualquer mudança. Os Builds da tarde do mesmo dia
+(item 8) subiram **1** slot e **2** de pilha, porque levavam também uma função nova com
+parâmetros. Nenhum dos dois é problema de qualquer forma — 65% e 68%.
 
-**Sobram 4.080 bytes depois das árvores**, e o passo 2 inteiro ainda tem três peças que
+**Sobram 3.680 bytes depois das árvores** — eram 4.080, e o BLOK bimodal da 1.0.23/1.0.44
+gastou 400 deles (item 8). O passo 2 inteiro ainda tem três peças que
 saem deles: a linha de emissão por MOD no `Config_Inicial` (~450, pelos ~15 bytes por linha
 que os Builds dão), a avaliação da máscara no pipeline, e a tela do OLED para editá-la.
 Cabe — **mas as três últimas são estimativa**, e por isso a ordem de trabalho é
