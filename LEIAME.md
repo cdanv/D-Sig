@@ -1415,6 +1415,47 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.45 — o app avisa do gesto fantasma (08/12/2026)
+
+Construido em cima do achado medido no commit anterior (MANUAL.md 6.6): **suspender** um
+MOD derruba o destino dele e devolve-lo o levanta, e quem le aquele botao com FISC+DLT
+recebe o **gesto inteiro** — soltura, e aperto quando a suspensao acaba.
+
+**Duas cenas novas no `mede_zeta.py`**, porque as C1-C3 mediam so metade:
+
+| | o que mostrou |
+|---|---|
+| **C4** | o **GAMA BLOK** em BLOQUEIO fabrica a mesma borda que o **ZETA BLOQ**, dez milissegundos antes |
+| **C5** | a **devolucao** e uma borda de APERTO: um TOGGLE com FISC+DLT ligou aos 110 e desligou aos 460, sem ninguem tocar no botao |
+
+Os dez milissegundos do C4 tem razao: o BLOQ consulta a RESPOSTA de um terceiro, que so
+fica pronta no fim da volta; o BLOK le o BOTAO, que ja esta la.
+
+**O aviso, na `alertas()`.** Acende quando o botao de um gatilho em FISC+DLT e escrito, no
+MESMO dominio, por um MOD que pode ser SUSPENSO — `bloq.length` ou `gBlok && !finBlok`.
+
+**A linha fina, que e o que a verificacao guarda:** so SUSPENDER produz o par de bordas.
+Desligar (EXCL, BLOK em FINALIZA) derruba e nao devolve. Se o aviso acendesse neles
+tambem, acenderia em quase todo MOD com FISC+DLT e pararia de ser lido — aviso que acende
+sempre e ruido, e ruido numa ferramenta de acessibilidade custa mais caro que silencio.
+
+**A verificacao do `testa_dom.js` fecha os DOIS lados**, e as duas falhas foram vistas:
+
+| sabotagem | resultado |
+|---|---|
+| o app anterior, sem o aviso | rc=1, tres casos reprovando |
+| o aviso alargado para acender tambem no EXCL e no BLOK FINALIZA | rc=1, dois casos reprovando |
+
+Oito casos ao todo: os dois que devem acender, os quatro que nao devem (FINALIZA, EXCL,
+outro dominio, outro botao), o controle com o gatilho em FISC, e a vitima sendo um BLOK
+com FISC+DLT em vez de um AFTER. Ela chama a propria `alertas()` do app com MODs montados
+ali, nao procura a frase no arquivo.
+
+**O SCRIPT NAO MUDOU, so a versao.** O `sw.js` manda, em letras maiusculas, incrementar
+SEMPRE que o index.html mudar — senao quem tem o app instalado continua gerando .gpc do
+template velho. Entao o numero subiu, o DS_VERSAO subiu com ele, e o unico byte diferente
+no .gpc e esse. Os Builds do Zen Studio da versao anterior continuam valendo.
+
 ### 1.0.44 — o GAMA BLOK ganhou MODO e VE (08/12/2026)
 
 Pedido do Daniel, 08/12/2026: *"o GAMA BLOK vai passar a ser bloqueio ou finalizador, vai

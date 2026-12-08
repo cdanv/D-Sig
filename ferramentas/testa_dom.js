@@ -169,4 +169,48 @@ supCasos.forEach(function(cs){
   console.log(`${cs[0].padEnd(32)} ${String(alc).padEnd(8)} ${String(bet).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[2]+'/'+cs[3]+')'}`);
 });
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup ? 0 : 1);
+// 1.0.44: O GESTO FANTASMA. Medido no mede_zeta.py (C1 a C5): suspender um MOD derruba o
+// destino dele e devolve-lo o levanta, e quem le aquele botao com FISC+DLT recebe uma
+// soltura seguida de um aperto, sem ninguem tocar em nada. Foi o que encerrava o
+// acelerador travado do Daniel no GTA VI, e o app nao dizia nada.
+// A LINHA FINA, que e o que esta verificacao guarda: so SUSPENDER produz o par de bordas.
+// Desligar (EXCL, BLOK em FINALIZA) derruba e nao devolve, entao nao e a mesma coisa e
+// nao pode acender o mesmo aviso — senao o aviso vira ruido e para de ser lido.
+const bR1 = w.BOTOES.indexOf('R1'), dR1 = w.DESTINOS.indexOf('R1');
+const bCI = w.BOTOES.indexOf('CIRCLE');
+const fanCasos = [
+  ['Y com ZETA BLOQ',                 {d1:1, dst:[dR1,0,0,0], bloq:[2]},              true ],
+  ['Y com GAMA BLOK em BLOQUEIO',     {d1:1, dst:[dR1,0,0,0], gBlok:bCI},             true ],
+  ['Y com GAMA BLOK em FINALIZA',     {d1:1, dst:[dR1,0,0,0], gBlok:bCI, finBlok:1},  false],
+  ['Y com ZETA EXCL (desliga, nao devolve)', {d1:1, dst:[dR1,0,0,0], excl:[2]},       false],
+  ['Y suspensivel, mas noutro dominio',{d2:1, dst:[dR1,0,0,0], bloq:[2]},             false],
+  ['Y suspensivel, mas escreve outro botao', {d1:1, dst:[2,0,0,0], bloq:[2]},         false],
+];
+console.log(`\n${'gesto fantasma'.padEnd(42)} ${'avisa'.padEnd(6)} ok`);
+console.log('-'.repeat(58));
+let okfan = true;
+function temFantasma(modX, modY){
+  const jx = JSON.parse(JSON.stringify(j));
+  jx.mods[0] = Object.assign(w.modVazio(), {d1:1, tipo:1, dst:[1,0,0,0]}, modX);
+  jx.mods[1] = Object.assign(w.modVazio(), modY);
+  for(let k = 2; k < jx.mods.length; k++) jx.mods[k] = w.modVazio();
+  return /Gesto fantasma/.test(w.alertas(jx, 0).O.join(' | '));
+}
+const X_VE = {gAfter:bR1, gAfterT:0, finAfter:1, veAfter:1};
+fanCasos.forEach(function(cs){
+  const av = temFantasma(X_VE, cs[1]);
+  const ok = av === cs[2];
+  if(!ok) okfan = false;
+  console.log(`${cs[0].padEnd(42)} ${String(av).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[2]+')'}`);
+});
+// O controle que fecha a porta dos dois lados: o MESMO par, sem o FISC+DLT no gatilho.
+const semVe = temFantasma({gAfter:bR1, gAfterT:0, finAfter:1},
+                          {d1:1, dst:[dR1,0,0,0], bloq:[2]});
+if(semVe) okfan = false;
+console.log(`${'o mesmo par, gatilho em FISC (controle)'.padEnd(42)} ${String(semVe).padEnd(6)} ${semVe?'NAO (esperado false)':'sim'}`);
+// E o BLOK que enxerga tambem conta como vitima, nao so o AFTER.
+const bBlok = temFantasma({gBlok:bR1, veBlok:1}, {d1:1, dst:[dR1,0,0,0], bloq:[2]});
+if(!bBlok) okfan = false;
+console.log(`${'a vitima e um BLOK com FISC+DLT'.padEnd(42)} ${String(bBlok).padEnd(6)} ${bBlok?'sim':'NAO (esperado true)'}`);
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan ? 0 : 1);

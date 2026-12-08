@@ -1578,13 +1578,41 @@ muda, o MOD segue ligado, e o destino cai mesmo assim: não há outra explicaç�
 O `mede_zeta.py` media o BLOQ só em DIRECT, e é por isso que este achado ficou cinco
 versões invisível.
 
+**E a volta também é uma borda.** Medir só a queda contava metade: quando a suspensão
+acaba, o destino **sobe de novo**, e isso chega ao mesmo gatilho como um **aperto**. As
+cenas C4 e C5 fecham o quadro:
+
+| | o que se mede |
+|---|---|
+| **C4** o emissor suspenso por **GAMA BLOK** em vez de ZETA BLOQ | **o mesmo**: o `R1` cai aos **300** e o alvo com FISC+DLT morre aos **360** |
+| **C5** o alvo com **TOGGLE** (que lê o aperto, não a soltura) | liga aos **110** na subida do `R1`, e **desliga aos 460** na volta dele |
+
+No C5 ninguém tocou no `R1` em instante nenhum, e o MOD foi **ligado e desligado**. Os dez
+milissegundos de diferença entre o C1 (`310`) e o C4 (`300`) também têm razão: o ZETA BLOQ
+consulta a **resposta** de um terceiro, que só fica pronta no fim da volta; o GAMA BLOK lê
+o **botão**, que já está lá.
+
+Então a suspensão não fabrica *uma* borda: fabrica o **gesto inteiro** — soltura, e aperto
+quando ela acaba. Isso alcança os cinco gatilhos, não só o AFTER:
+
+| quem reage à **soltura** | quem reage ao **aperto** |
+|---|---|
+| AFTER, HOLD `ATÉ` | 2CLK, TOGGLE, HOLD `APÓS`, BLOK |
+
 **Nada aqui é defeito do motor.** O BLOQ faz o que deve (suspende a resposta), o FISC+DLT
 faz o que deve (conta o que o DELTA escreve), e o AFTER faz o que deve (conta da soltura).
-A soma é que surpreende, e o que faltava era estar escrito. A regra prática:
+A soma é que surpreende, e o que faltava era estar escrito — e avisado. A regra prática:
 
 > Um MOD cujo GAMA lê um botão com **FISC+DLT** está lendo, também, **toda suspensão** de
-> quem escreve naquele botão. Querendo ler só o dedo, use `FISC`. Querendo ler só a subida
-> e não a queda, não use AFTER — ele é o único dos cinco que responde à soltura.
+> quem escreve naquele botão — e a suspensão chega como um gesto completo, soltura e
+> aperto. Querendo ler só o dedo, use `FISC`.
+
+**O app avisa.** Desde a 1.0.23/1.0.44 a auditoria do MOD diz *"Gesto fantasma"* quando o
+botão de um gatilho em FISC+DLT é escrito, no mesmo domínio, por um MOD que pode ser
+**suspenso** — ZETA BLOQ ou GAMA BLOK em `BLOQUEIO`. Só esses dois: o EXCL e o BLOK em
+`FINALIZA` **desligam e não devolvem**, então não produzem o par de bordas, e acender o
+mesmo aviso neles transformaria o aviso em ruído. A verificação do `testa_dom.js` guarda os
+dois lados dessa linha — ela reprova se o aviso sumir e reprova se ele alargar.
 
 ### 6.7 A ordem dentro do quadro
 

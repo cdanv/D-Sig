@@ -171,6 +171,15 @@ Dois comportamentos que valem registro:
   `R1` cai igual e ninguém morre. Não é defeito de nenhuma das três peças; é a soma, e
   estava sem registro. Cenas C1 a C3 do `mede_zeta.py`, e o raciocínio no
   [`MANUAL.md`](MANUAL.md) §6.6.
+- **E a volta é uma borda de aperto.** Medir só a queda contava metade. Quando a suspensão
+  acaba o destino sobe de novo, e um gatilho que lê o **aperto** reage: um TOGGLE com
+  FISC+DLT ligou aos **110 ms** na subida do botão e **desligou aos 460** na volta dele,
+  sem ninguém tocar em nada (cena C5). A suspensão não fabrica uma borda — fabrica o
+  **gesto inteiro**, e isso alcança os cinco gatilhos, não só o AFTER. O **GAMA BLOK** em
+  BLOQUEIO faz o mesmo que o ZETA BLOQ, dez milissegundos antes (cena C4): o BLOQ consulta
+  a *resposta* de um terceiro, que só fica pronta no fim da volta; o BLOK lê o *botão*, que
+  já está lá. **Desde a 1.0.23/1.0.44 o app avisa** — "Gesto fantasma" na auditoria do MOD,
+  e só para quem pode ser **suspenso**: desligar não devolve, e não produz o par.
 
 ### 7. O domínio e o menu
 

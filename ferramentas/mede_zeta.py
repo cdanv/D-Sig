@@ -99,3 +99,26 @@ ver('C2) controle SEM BLOQ: o R1 nao cai, e nenhum dos dois alvos morre',
 ver('C3) controle SEM veAfter nos dois: o R1 cai igual, e ninguem morre',
     [EMI, BLQ, CTRL, dict(CTRL, dst=[M.id_('L1'),0,0,0])], ORD_B,
     [R1B, L1B, L2B, RY], zeta=[(1, 0, 0, 0b10)])
+
+# A VOLTA TAMBEM E UMA BORDA, e o BLOK do GAMA faz o mesmo que o BLOQ do ZETA. As cenas
+# C1-C3 mediram a QUEDA; faltavam duas perguntas que o app precisa responder para avisar:
+#   C4  o BLOK em BLOQUEIO suspende igual, entao fabrica a mesma borda de soltura?
+#   C5  e a DEVOLUCAO? Quem le a subida — o TOGGLE — alterna de novo sem ninguem tocar?
+# ALVO_T: sem ALFA, STATIC -> L1, TOGGLE no R1 VENDO O DELTA. Nao tem como ser ligado por
+# outra coisa de proposito: tudo o que acontecer com ele veio do R1 que o outro escreve.
+EMI_K = dict(EMI, gBlok=M.ib('CIRCLE'))                     # o emissor, com BLOK no CIRCLE
+ALVO_S = dict(ALVO, gTog=M.ib('SQUARE'))                    # o alvo do C4, ligado pelo SQUARE
+CTRL_S = dict(ALVO_S, dst=[M.id_('L2'),0,0,0]); del CTRL_S['veAfter']
+# 0 LX trava o R1 | 100 SQUARE liga os alvos | 300-450 o CIRCLE segura o BLOK do emissor
+ORD_K = ['I 18 80','S 100','I 8 100','S 40','I 8 0','S 160',
+         'I 7 100','S 150','I 7 0','S 200']
+ALVO_T = {'d1':1, 'tipo':1, 'dst':[M.id_('L1'),0,0,0],
+          'gTog':M.ib('R1'), 'finTog':0, 'veTog':1}
+CTRL_T = dict(ALVO_T, dst=[M.id_('L2'),0,0,0]); del CTRL_T['veTog']
+# 100 LX trava o R1 (a SUBIDA) | 300 o bloqueador sobe (a QUEDA) | 450 ele cai (a VOLTA)
+ORD_T = ['S 100','I 18 80','S 200','I 19 70','S 150','I 19 0','S 200']
+
+ver('C4) o mesmo com BLOK do GAMA no emissor, em vez de BLOQ do ZETA',
+    [EMI_K, BLQ, ALVO_S, CTRL_S], ORD_K, [R1B, L1B, L2B, RY])
+ver('C5) a DEVOLUCAO e uma borda de APERTO: o TOGGLE que enxerga alterna duas vezes',
+    [EMI, BLQ, ALVO_T, CTRL_T], ORD_T, [R1B, L1B, L2B, RY], zeta=[(1, 0, 0, 0b10)])

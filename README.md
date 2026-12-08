@@ -107,7 +107,37 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.44.** **O GAMA BLOK agora bloqueia *ou* finaliza, e pode enxergar o DELTA.**
+**Versão 1.0.45.** **O app avisa do gesto fantasma.**
+
+Suspender um MOD **derruba o destino dele, e devolvê-lo o levanta**. Se esse destino é um
+botão, e outro MOD lê esse botão com **FISC+DLT**, chega lá uma soltura e depois um
+aperto — **um gesto inteiro que ninguém fez**.
+
+Isto não é novo e não é defeito: cada peça faz o que deve. É a soma que surpreende, e foi
+ela que encerrava um acelerador travado no meio de uma curva. Agora está medida (cenas C1 a
+C5 do banco de ZETA) e **o app avisa**:
+
+> **Gesto fantasma:** AFTER no **R1**: o MOD_09 escreve nesse botão e pode ser suspenso
+> (ZETA BLOQ). Suspender um MOD *derruba o destino dele, e devolvê-lo o levanta* — com
+> FISC+DLT isso chega aqui como uma soltura e depois um aperto, *sem ninguém tocar no
+> botão*.
+
+O aviso aparece na auditoria do MOD, e **só** quando o outro MOD pode ser **suspenso** —
+ZETA BLOQ ou GAMA BLOK em `BLOQUEIO`. O EXCL e o BLOK em `FINALIZA` **desligam e não
+devolvem**: não produzem o par de bordas, e acender o mesmo aviso neles transformaria o
+aviso em ruído.
+
+Qual metade do gesto machuca depende do gatilho:
+
+| reagem à **soltura** | reagem ao **aperto** |
+|---|---|
+| AFTER, HOLD `ATÉ` | 2CLK, TOGGLE, HOLD `APÓS`, BLOK |
+
+Querendo ler só o dedo, troque o gatilho para `FISC`.
+
+### 1.0.44 — o GAMA BLOK ganhou MODO e VE
+
+**O GAMA BLOK agora bloqueia *ou* finaliza, e pode enxergar o DELTA.**
 
 O BLOK sabia uma coisa só: enquanto você segurava o botão, a resposta do MOD ficava
 suspensa; ao soltar, ela voltava. Era útil e era pouco — e o botão do BLOK era o único
