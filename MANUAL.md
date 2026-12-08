@@ -1272,10 +1272,27 @@ o TOGGLE na borda, o 2CLK no segundo clique, o HOLD APÓS com o botão ainda ape
 ATÉ na soltura, o AFTER depois do tempo dele. O ritmo é o mesmo nos cinco.
 
 **E é aqui que a diferença estrutural entre as três saídas fica clara:** o DIRECT precisa da
-fonte **presente** para espelhar, e só o HOLD APÓS ainda está com o botão apertado. O TURBO
-e o STATIC precisam só do **instante** que os liga — e aí qualquer gesto serve. Não é que o
-GAMA seja melhor no TURBO; é que o DIRECT pede da fonte algo que quatro dos cinco gestos
-não têm para dar.
+fonte **presente** para espelhar, e só três dos cinco gestos ainda estão com o botão
+apertado no instante em que disparam. O TURBO e o STATIC precisam só do **instante** que os
+liga — e aí qualquer gesto serve. Não é que o GAMA seja melhor no TURBO; é que o DIRECT pede
+da fonte algo que dois dos cinco gestos não têm para dar.
+
+**Quais três, medido** (cena `D2a`-`D2e` do `mede_zeta.py`; DIRECT **sem ALFA**, destino
+`L1`, um aperto de 100 a 400 e, no 2CLK, dois cliques):
+
+| gesto | quando dispara | o `L1` |
+|---|---|---|
+| TOGGLE | na borda de aperto | `100:100 400:0` |
+| HOLD APÓS | com o botão ainda apertado | `180:100 400:0` |
+| 2CLK | no segundo clique | `200:100 500:0` |
+| **HOLD ATÉ** | **na soltura** | **nada** |
+| **AFTER** | **depois da soltura** | **nada** |
+
+Os dois últimos não são "entregam pouco": não entregam **nada**, nunca, em nenhuma
+configuração. Disparam quando o botão já voltou a zero, e o DIRECT sem ALFA espelha
+justamente esse botão. Até a 1.0.45 este manual dizia *"só o HOLD APÓS"* e *"um dos cinco"*
+em dois lugares — eram três, e a conta errada escondia que o problema real são os dois
+inertes, não os quatro.
 
 **T3 — a divergência.** *"Totalmente fiel a todas as variáveis do BETA."* O MULT vale (é a
 altura do pulso, medida acima). O THR_IN e o THR_OUT também — ALFA de eixo no `LY`, passo
@@ -1305,8 +1322,11 @@ auto-finalizadores, e é a que trouxe a correção da 1.0.14/1.0.36:
 > ativação, o tempo se renova. Somente GAMA com finaliza ou ZETA EXCL que interrompe o
 > processo dentro da janela de tempo de encerramento.
 
-**São dois auto-finalizadores no D-Sig**, e só dois: o **AUTO-FIM** do STATIC e os
-**CICLOS** do TURBO. O DIRECT não tem (§5.2).
+**São dois auto-finalizadores CONFIGURÁVEIS no D-Sig**, e só dois: o **AUTO-FIM** do STATIC
+e os **CICLOS** do TURBO. O DIRECT não tem campo nenhum (§5.2) — mas tem, desde a `v3zp`, um
+auto-encerramento **derivado**, que não se configura nem se desliga: sem ALFA, ele apaga o
+próprio estado quando o valor cru do gatilho chega a zero. São **três** coisas que encerram
+o DELTA sozinhas, e a A4 abaixo mede as três juntas.
 
 **A2 — a renovação.** Era onde o modelo e o código discordavam. STATIC com AUTO-FIM de
 500 ms, ALFA no `CROSS`:
@@ -1371,6 +1391,83 @@ contraexemplo**: passa a interromper como o GAMA FINALIZA, porque é o que ele f
 porta da resposta. A linha medida da tabela acima continua valendo para `BLOQUEIO`, que é o
 padrão.
 
+**A4 — a posição em que o GAMA fica, e as três auto-finalizações.** A regra, enunciada
+pelo Daniel em 08/12/2026 depois de uma pergunta que começou no DIRECT:
+
+> Por via de regra, padrão, toda auto finalização concluída pelo DELTA coloca GAMA na
+> posição de ligar novamente.
+
+**Vale, e vale por construção, não por coincidência.** Toda auto-finalização que encerra o
+MOD executa a mesma linha — `Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)))` — e esse bit *é*
+a posição da chave do GAMA. Apagar o estado e devolver o GAMA ao LIGA não são duas
+consequências: são a mesma operação. Medido com o GAMA em ALTERNA, cenas `D1`, `D3` e `D4`:
+
+| o que encerra | o gatilho de 1 a 4 toques, e o destino |
+|---|---|
+| **DIRECT sem ALFA** (`v3zp`, derivado) | quatro toques iguais, quatro pulsos: `100:100 160:0 400:100 460:0 700:100 760:0 1000:100 1060:0` |
+| **STATIC com AUTO-FIM**, sem ALFA | `100:100 600:0 1360:100 1860:0` — cai sozinho, e **um** toque religa |
+| **TURBO com CICLOS**, sem ALFA | `100:100 350:0 1360:100 1610:0` — idem |
+
+As duas vias são diferentes por dentro, e vale saber qual é qual. No STATIC e no TURBO o
+`Toggle_Inst` **se recusa a inverter** o bit e renova a janela — é a A2 acima. No DIRECT ele
+inverte normalmente; só que o estado já se apagou sozinho na soltura, então inverter
+significa **ligar**. O efeito é o mesmo; a diferença aparece quando o estado *não* se
+apagou, que é o caso inerte do HOLD ATÉ (§5.5).
+
+**A exceção é de nome, não de regra: o STATIC com ALFA.** O `Estatc_Autofim` tem dois modos,
+e só o modo 1 (sem ALFA) encerra o MOD. No modo 0, que é o STATIC **com** fonte, ele faz
+`Set_Estatc_Travado(num, 0)` e `Set_Estatc_Teto(num, 1)` e **nunca toca no `Inst_Ativa`** —
+encerra a **trava**, não o MOD. Não é auto-finalização do DELTA: é o mesmo campo da tela
+servindo a duas funções. Medido, cenas `D7` e `D8` — STATIC com ALFA no `LY`, AUTO-FIM de
+500 ms, destino `RY`:
+
+| cena | o `RY` |
+|---|---|
+| `LY` de 200 a 900 (atravessa a janela) e de novo de 1100 a 1400 | `200:100 900:0 1100:100 1400:0` |
+| controle, o mesmo com **um** toque no GAMA antes (que aí desliga de verdade) | nada |
+
+O MOD segue respondendo depois da janela. O controle é o que faz a cena poder falhar: sem
+ele, um MOD quebrado sairia igual.
+
+**O TURBO com CICLOS apaga o estado com ALFA ou sem ALFA.** Aqui a simetria com o STATIC
+não vale, e a razão está no código: o `Disparo_Unico`, que alimenta o `Delta_Se_Encerra`,
+**exige** `FONTE_NENHUMA`; mas o ramo que de fato encerra a rajada não exige nada disso —
+`if(Get_Turbo_Ciclos(num) > 0 && ...)` e pronto, sem trava de fonte. A decisão é da `v3y`,
+escrita no comentário: *"uma instancia que terminou a rajada nao pode seguir 'ligada'
+bloqueando terceiros"*.
+
+Quem rearma depois disso é a regra da 1.0.13, **"quem tem chave manda na chave"**. É o
+modelo do Daniel: *"o correto é o TURBO com ciclo encerrar a sequência e ALFA (sem GAMA)
+chamar a sequência novamente"*. Medido, cenas `D5`, `D6` e `D6b` — ciclos = 1, ALFA no `L2`:
+
+| cena | o `L1` |
+|---|---|
+| **sem GAMA**, `L2` segurado de 100 a 1500 | `100:100 350:0` — encerra a sequência, e não entra em loop |
+| **sem GAMA**, `L2` sobe aos 100 **e de novo** aos 1360 | `100:100 350:0 1360:100 1610:0` — o ALFA chama a sequência novamente |
+| **com GAMA** de estado, as mesmas duas subidas | `100:100 350:0` — a segunda subida não faz nada |
+
+Uma sequência por **subida** do ALFA: segurar não repete, soltar e apertar repete. É o que o
+modelo pede. A terceira linha não contradiz isso — é a outra metade do mesmo modelo: havendo
+gatilho de estado, o `Inst_Ativa` passa a pertencer a ele e o ALFA deixa de religar (§4.6).
+Na prática: **TURBO com ciclos + ALFA + gatilho de estado dá uma rajada por acionamento do
+GATILHO, não da fonte.** Querendo uma rajada por acionamento do ALFA, o MOD não pode ter
+gatilho de estado — ou o gatilho tem de estar marcado FINALIZA, que é o caminho que devolve
+o religar ao ALFA.
+
+**E o congelamento do relógio vale para o ZETA BLOQ também.** A A3 acima já media isso para
+o BLOK em `BLOQUEIO`, com 20 ms de suspensão adiando a janela de 1000 para 1020 — margem
+pequena o bastante para alguém duvidar. Cenas `D9` e `D10`, agora com o BLOQ do ZETA e
+margem grande: STATIC sem ALFA, AUTO-FIM de 500 ms, suspenso de 250 a 390.
+
+| cena | o destino |
+|---|---|
+| com BLOQ | `100:100 250:0 390:100 740:0` |
+| controle, sem BLOQ | `100:100 600:0` |
+
+140 ms suspenso, e a queda vai de 600 para **740**. O relógio não reinicia nem ignora a
+suspensão: **pausa e retoma.** Os dois caminhos que suspendem congelam, e é consequência da
+`v3zm`, não projeto — mas agora está medido nos dois.
+
 ### 5.7 Em aberto
 
 1. ~~O MULT do STATIC com fonte de botão~~ — **decidido em 05/12/2026: fica assim, e a tela
@@ -1392,10 +1489,13 @@ padrão.
    dois, sem que a tela separe os casos.
 4. **As 4 posições livres do AUTO-FIM** (12 de 16 usadas). Ficam anotadas; não há pedido
    para elas.
-5. **O DIRECT com fonte GAMA entrega um comando útil em um dos cinco gestos.** Confere com
-   o modelo, mas a tela deixa configurar os outros quatro sem avisar que o destino vai
-   espelhar zero. É o mesmo gênero de silêncio dos itens anteriores: configurável, válido,
-   inerte.
+5. **O DIRECT com fonte GAMA entrega um comando útil em três dos cinco gestos**, e os
+   outros dois são inertes — medido em 08/12/2026 (§5.5). Entregam o TOGGLE, o HOLD APÓS e
+   o 2CLK, que disparam com o botão ainda apertado; não entregam o HOLD ATÉ e o AFTER, que
+   disparam na soltura ou depois dela, quando o botão que o DIRECT espelha já é zero. A
+   tela deixa configurar os dois sem avisar que o destino vai espelhar zero. É o mesmo
+   gênero de silêncio dos itens anteriores: configurável, válido, inerte — e é o caso mais
+   grave da família, porque o MOD não responde **nunca**, não só menos.
 
 ---
 

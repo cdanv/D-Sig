@@ -100,6 +100,36 @@ eles — `[30, 100, 250, 1000]` com LAT 50 sai como 30/50/100/50/250/50/1000 e r
   180 ms  L1 cai           1530 ms  TRIANGLE cai
 ```
 
+**As auto-finalizações, e a chave que elas devolvem** (08/12/2026, cenas `D1`-`D10` do
+`mede_zeta.py`). Três saídas encerram o MOD sozinhas, e todas as três executam a mesma
+linha — `Inst_Ativa &= ~bit`, que *é* a posição da chave do GAMA:
+
+| encerra sozinho | configurável? | com o GAMA em ALTERNA |
+|---|---|---|
+| DIRECT sem ALFA | não, é derivado (`v3zp`) | quatro toques iguais, quatro pulsos |
+| STATIC com AUTO-FIM, sem ALFA | sim, 12 valores | cai sozinho, e **um** toque religa |
+| TURBO com CICLOS | sim, 1 a 7 | cai sozinho, e **um** toque religa |
+
+**O GAMA nunca fica preso em DESLIGA.** Não é regra escrita em três lugares: é a mesma
+linha nos três, e por isso não pode divergir entre as saídas.
+
+Duas coisas que parecem exceção e não são, ambas medidas com controle ao lado:
+
+- **STATIC com ALFA.** O AUTO-FIM dele roda no modo 0 do `Estatc_Autofim`: solta a trava,
+  marca o teto, **não toca no `Inst_Ativa`**. Encerra a trava, não o MOD — o MOD segue
+  respondendo depois da janela (`200:100 900:0 1100:100 1400:0`), e o controle com o MOD de
+  fato desligado não responde nada. É o mesmo campo da tela servindo a duas funções.
+- **TURBO com CICLOS *com* ALFA.** Esse apaga o estado igual, com ALFA ou sem: o ramo da
+  rajada esgotada não tem trava de `FONTE_NENHUMA`. Sem GAMA, o ALFA chama a sequência de
+  novo a cada **subida** — segurar 1400 ms dá uma sequência só. Com GAMA de estado, a chave
+  passa a ser dele e o ALFA não religa (regra da 1.0.13).
+
+**E dois gestos do DIRECT sem ALFA não entregam nada, nunca:** o HOLD ATÉ e o AFTER
+disparam na soltura ou depois, e o DIRECT sem ALFA espelha justamente o botão que já voltou
+a zero. O MOD liga e se encerra no mesmo quadro. Os outros três — TOGGLE, HOLD APÓS, 2CLK —
+entregam, porque disparam com o botão ainda apertado. É o custo de o DIRECT pedir **presença**
+onde o STATIC e o TURBO pedem só o **instante**.
+
 ### 4. As condições da fonte (BETA)
 
 O **MULT** é ganho inteiro e satura no limite do eixo: `x1.5` sobre 50 dá 75, sobre 75 dá
@@ -380,6 +410,20 @@ solta — foi essa pergunta que produziu o AUTO-FIM do STATIC.
 E a outra metade da mesma regra: **quem suspende tem de dizer se volta**. O menu de status
 volta de onde parou; o de configuração recomeça do zero. As duas respostas são defensáveis,
 e o que não é defensável é a pessoa não saber qual das duas vai acontecer.
+
+E a terceira: **quem se encerra sozinho devolve a chave.** As três auto-finalizações do
+DELTA apagam o estado da instância, e esse estado é a posição do GAMA — então o gesto
+seguinte é sempre um LIGA, nunca um DESLIGA que a pessoa não pediu (Parte I, §3). Isso não
+foi projetado três vezes: é uma linha só, usada nos três lugares. Quando um recurso novo
+encerrar um MOD, essa é a linha que ele tem de executar, e a pergunta de revisão é **"o
+próximo acionamento liga?"** — não "o MOD caiu?".
+
+E o contrário também é padrão: **suspender congela todo prazo em curso.** O relógio do
+AUTO-FIM pausa e retoma enquanto o MOD está suspenso, nos dois caminhos que suspendem — o
+BLOQ do ZETA (600 → 740 com 140 ms de suspensão) e o BLOK em `BLOQUEIO` (1000 → 1020 com
+20 ms). Nenhum dos dois foi projetado assim; os dois caem da decisão da `v3zm` de suspender
+em vez de desmontar. Um prazo que corresse durante a suspensão venceria sem a pessoa ter
+tido o tempo que o prazo promete.
 
 ### 7. O custo pode crescer; a resposta não
 
