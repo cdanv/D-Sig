@@ -200,8 +200,41 @@ custo cresce em **linha reta, 72,0 chamadas por MOD por quadro** — exatamente 
 scripts e em todos os pontos, o que significa que nenhum MOD olha os outros: as relações
 são máscaras de bits, não varreduras.
 
-O que esta tabela **não** diz: se o aparelho dá conta de 2.172 chamadas por quadro. O
-simulador não tem orçamento de tempo. Essa é a pergunta do Build e do `peak stack`.
+O que esta tabela **não** dizia: se o aparelho dá conta de 2.172 chamadas por quadro. O
+simulador não tem orçamento de tempo. **Isso agora foi medido no compilador de verdade.**
+
+#### Os cinco Builds do Zen Studio — 08/12/2026, FW 2.4.2
+
+Nenhum destes números saiu do simulador: são do `gpc-compiler` do Zen Studio, nos quatro
+scripts gerados pelo próprio app (`sim_gera.js`), mais uma sonda. Os dois **PIOR CASO** não
+são a biblioteca do Daniel: são MODs de carga com *tudo* ligado ao mesmo tempo — os quatro
+domínios, os cinco gatilhos do GAMA, FINALIZA e FISC+DLT em todos, DELTA TURBO de quatro
+saídas, e as três relações ZETA apontando para **todos os outros**.
+
+| | byte size | variable slots | peak stack | erros | avisos |
+|---|---:|---:|---:|---:|---:|
+| antiga, 0 MOD | 55.104 — 84,10% | 522 — 51,18% | 553 — 54,00% | 0 | 0 |
+| antiga, **20 MODs** | 56.320 — 85,96% | **522** | **553** | 0 | 0 |
+| RAM, 0 MOD | 58.544 — 89,35% | 637 — 62,45% | 668 — 65,23% | 0 | 0 |
+| RAM, **30 MODs** | **60.352 — 92,11%** | **637** | **668** | 0 | 0 |
+
+**Três coisas, e a do meio é a que responde a pergunta aberta.**
+
+1. **O pior caso de 30 MODs compila limpo.** Era a premissa de toda a linha RAM e nunca
+   tinha passado pelo compilador. Sobram **5.168 bytes (7,89%)** — e com a biblioteca real,
+   cujo jogo mais cheio tem 17 MODs, sobra bem mais.
+2. **Um MOD não consome variável nem pilha.** Nas duas linhas, o script cheio deu
+   **exatamente** o mesmo número do vazio. Não é arredondamento: 522 e 522, 637 e 637, 553
+   e 553, 668 e 668. É a confirmação, pelo compilador, do que a tabela acima mediu de outro
+   jeito — **nenhum MOD olha os outros**, as relações são máscaras de bits. E é a resposta
+   estrutural à saturação: a pilha **não cresce** com a carga.
+3. **O único recurso que um MOD gasta é tamanho de código: 60,3 bytes** na linha RAM e 60,8
+   na antiga, com tudo ligado. O teto é **65.520 bytes**, e os quatro Builds concordam nele
+   em quatro contas independentes.
+
+E uma correção: antes destes números eu esperava `~225/1024` de variable slots. **São 522 e
+637.** Eu contava variáveis declaradas no fonte, e o compilador conta outra coisa. O erro
+foi de mais do dobro, e é a razão de a sonda abaixo existir em vez de uma estimativa.
 
 ### 9. O contato involuntário — a medição que o propósito do projeto pede
 
@@ -654,10 +687,39 @@ muda.** Duas formas, não duas semânticas.
 
 O **passo 1** está feito (acima).
 
-O **passo 2** depende de uma única pergunta, e ela não é de comportamento — é de
+O **passo 2** dependia de uma única pergunta, e ela não é de comportamento — é de
 orçamento: **as duas árvores de despacho a mais**. Tamanho de código é o recurso que dói
-neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31. Memória de variável
-tem folga (627 → ~657 de 1.024 na RAM) e o registro de 96 bits **não é tocado**.
+neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31.
+
+#### O preço, medido — a sonda do Build, 08/12/2026
+
+Estimar isto seria chute, e o chute anterior sobre variable slots errou por mais do dobro
+(item 8). Então foi medido: o `RAM_PIOR_CASO_30_MODs` **mais** 30 variáveis `Sup_nn` e duas
+árvores de despacho de 30 entradas — **as `Get_Spvar_A`/`Set_Spvar_A` do próprio script,
+copiadas e renomeadas**, para que a sonda meça a forma real (busca binária) e não uma lista
+chapada que custaria outra coisa. Duas armadilhas pagas antes do Build: a sonda é
+**chamada** de dentro do `Config_Inicial`, porque função órfã vira aviso GPC3005 e o
+compilador não contaria o custo dela; e o índice é uma **variável**, não uma constante, que
+o compilador poderia dobrar.
+
+| | byte size | variable slots | peak stack |
+|---|---:|---:|---:|
+| RAM, 30 MODs | 60.352 — 92,11% | 637 | 668 |
+| RAM, 30 MODs **+ sonda** | 61.440 — 93,77% | 667 | 698 |
+| **as duas árvores custam** | **+1.088** | **+30** | **+30** |
+
+Os `+30` são exatamente as 30 variáveis `Sup_nn`, e confirmam o padrão dos cinco Builds:
+**slots e pilha andam sempre juntos**. Nenhum dos dois é problema — 65% e 68%.
+
+**Sobram 4.080 bytes depois das árvores**, e o passo 2 inteiro ainda tem três peças que
+saem deles: a linha de emissão por MOD no `Config_Inicial` (~450, pelos ~15 bytes por linha
+que os Builds dão), a avaliação da máscara no pipeline, e a tela do OLED para editá-la.
+Cabe — **mas as três últimas são estimativa**, e por isso a ordem de trabalho é
+motor → emissão → tela, **com um Build depois do motor**: se até ali tiver gasto perto de
+2.000, a tela entra; se tiver estourado a previsão, a forma da tela se decide com o número
+na mão em vez de no fim.
+
+O registro de 96 bits **não é tocado** em nenhuma hipótese.
 
 ### Para reproduzir
 
@@ -671,8 +733,11 @@ física** em vez de um destino — é isso que mede supressão em vez de respost
 
 ## O que este estudo não respondeu
 
-- **Saturação.** O simulador não tem orçamento de tempo; 2.172 chamadas por quadro podem
-  ou não caber numa volta do Cronus. Só o Build e o `peak stack` respondem.
+- **Saturação — respondida pela metade, e a metade boa.** O Build diz que o `peak stack`
+  **não cresce** com a carga: 30 MODs cheios dão o mesmo 668 do script vazio (item 8). Logo
+  não há risco de estouro de pilha por número de MODs. O que continua sem medida é o
+  **tempo**: se as 2.172 chamadas cabem nos 10 ms de uma volta. Isso nenhum Build responde
+  — só o aparelho, com um MOD de referência e cronômetro.
 - **A resposta real em milissegundos.** O banco mede em quadros de 10 ms. O único ponto de
   hardware que existe é o TURBO de 149,8/50,1 ms, e ele diz que as **tabelas de tempo** são
   fiéis — não quanto tempo o aparelho leva entre o dedo e o console.
