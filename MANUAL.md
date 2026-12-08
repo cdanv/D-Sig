@@ -581,7 +581,7 @@ na primeira medição. Duas não batiam e foram corrigidas: a 9 na 1.0.12/1.0.34
 |---|---|---|
 | 1 | só ALFA: MODO, DELAY e BETA são do ALFA | confere (§2.4, §2.6, §3) |
 | 2 | só GAMA: os mesmos três são do GAMA | confere (§4.5) |
-| 3 | ALFA dá sinal **na entrada**; GAMA **na borda** — exceto HOLD APÓS e BLOK | confere (§4.4) |
+| 3 | ALFA dá sinal **na entrada**; GAMA **na borda** — exceto HOLD APÓS e o BLOK em BLOQUEIO | confere (§4.4) |
 | 4 | juntos: o GAMA é **chave** do ALFA em ALTERNA | **corrigido na 1.0.13/1.0.35** (§4.6) |
 | 5 | juntos: MODO, DELAY e BETA só se aplicam ao ALFA | confere (§4.6) |
 | 6 | só GAMA: ele **é** a fonte | confere (§4.5) |
@@ -599,14 +599,22 @@ na primeira medição. Duas não batiam e foram corrigidas: a 9 na 1.0.12/1.0.34
 | **o modo ALTERNA/FINALIZA** | **fora do registro:** bits 0–3 da palavra `Fin_nn`, semeada por `Zeta_Fin()` |
 | **o VE** | **fora do registro:** bits 4–7 da mesma palavra (`SHIFT_VE`) |
 | **o botão do BLOK** | **fora do registro:** semeado por `Zeta_Blk()` |
+| **o MODO do BLOK** (1.0.44) | **fora do registro:** bit 9 da palavra `Fin_nn` (`SHIFT_BLK_FIN`) |
+| **o VE do BLOK** (1.0.44) | **fora do registro:** bit 8 da mesma palavra — que é `SHIFT_VE + Gatilho_Idx(4)` |
 | quem decide ALTERNA x FINALIZA | `Gatilho_Alterna_G(num, g)` |
 | quem conta se o MOD tem chave | `Tem_Gatilho_Estado(num)` |
 | quem vira a chave | `Toggle_Inst(num)` → `Inst_Ativa` |
 | quem desliga e suprime | `Resp_Off_Desligar(num)` |
 | quem religa pelo ALFA | `Religa_Fonte(num)` |
 
-Três coisas do GAMA **não vivem nas três SPVARs** — o modo, o VE e o botão do BLOK — porque
-`Zeta_Um` já usa os quatro parâmetros que o projeto se permite. Elas são reaplicadas a cada
+Nada do GAMA que seja **modo**, **VE** ou **botão do BLOK** vive nas três SPVARs, porque
+`Zeta_Um` já usa os quatro parâmetros que o projeto se permite. São cinco campos ao todo
+desde a 1.0.44, e os quatro que não são o botão do BLOK caem todos na mesma palavra
+`Fin_nn`: bits 0–3 o modo dos quatro primeiros gatilhos, 4–7 o VE deles, 8 o VE do BLOK e 9
+o modo do BLOK. O bit 8 não foi escolhido — `Gatilho_Idx(4)` vale 4, logo
+`SHIFT_VE + Gatilho_Idx(4)` vale 8, e por isso o `Ve_Liga`, o `Recalc_Um` e a linha do VE
+na tela servem o BLOK sem uma letra de diferença. O **modo** é que precisou de bit fora da
+sequência: para os outros quatro o bit 4 já é o VE do 2CLK. Elas são reaplicadas a cada
 boot pelo `Config_Zeta()`, e **um banco de medição que não as semeia mede ALTERNA onde a
 tela diz FINALIZA**. Foi o que aconteceu aqui, e as ordens `F` e `L` do banco existem por
 causa disso.
@@ -667,7 +675,8 @@ afirmação 3 do Daniel:
 | **ALFA** | **entrada** (nível) | responde **enquanto** estiver na zona; sair da zona encerra |
 | 2CLK, TOGGLE, AFTER | **borda** (o gesto) | um instante; o estado fica, o gesto não |
 | **HOLD APÓS** | **entrada** | precisa continuar apertado até o prazo; soltar antes cancela |
-| **BLOK** | **entrada** | vale **enquanto** estiver apertado, e só |
+| **BLOK** em `BLOQUEIO` | **entrada** | vale **enquanto** estiver apertado, e só |
+| **BLOK** em `FINALIZA` (1.0.44) | **borda** | desliga **uma vez por aperto**; soltar não devolve |
 
 Medido, lado a lado com o mesmo destino:
 
@@ -786,12 +795,13 @@ Com ALFA o gatilho **viu** um valor que o BETA teria barrado, porque ali o BETA 
 ```
 1. perfil / gate de entrada (Ent_Trava)
 2. Gat_Zona_Abrir                 <- a zona dos gatilhos analógicos, só sem ALFA
-3. os quatro gatilhos de estado   <- mandam no Inst_Ativa
+3. os gatilhos de estado, e o    <- mandam no Inst_Ativa
+   BLOK em FINALIZA (1.0.44)
 4. Suprime_Gatilhos (se PASSIVO)
 5. Religa_Fonte                   <- o ALFA religa quem é FINALIZA, e só ele
 6. Suprime_Fonte (se PASSIVO)
 7. Inst_Esta_Ativa                <- a chave decide aqui
-8. BLOQ / EXCL / ASSOC / BLOK
+8. BLOQ / EXCL / ASSOC / BLOK em BLOQUEIO
 9. DELAY
 10. o DELTA
 ```
@@ -828,9 +838,16 @@ mesmo MOD. Medido, TOGGLE no `CIRCLE` em ALTERNA + HOLD no `TRIANGLE` em FINALIZ
 
 Dois finalizadores diferentes derrubando o mesmo MOD, cada um com o seu gesto.
 
-### 4.8 O BLOK, que não é chave nem finalizador
+### 4.8 O BLOK, que nunca é chave e desde a 1.0.44 pode ser finalizador
 
-O BLOK é o quinto gatilho e o único que **não mexe no estado do MOD**. Ele para na porta da
+O BLOK é o quinto gatilho, e tem **dois modos**: `BLOQUEIO`, que é o padrão e é tudo o que
+ele soube fazer até a 1.0.43, e `FINALIZA`, que entrou na 1.0.44 a pedido do Daniel. Em
+nenhum dos dois ele é **chave**: o BLOK não liga nada, e por isso não entra no
+`Tem_Gatilho_Estado` — a mesma regra que já valia para um gatilho marcado FINALIZA (`v7b`).
+
+#### `BLOQUEIO` — o modo que não mexe no estado
+
+Neste modo o BLOK é o único gatilho que **não mexe no estado do MOD**. Ele para na porta da
 resposta — `BTN_FN_Bloqueia_v3`, no passo 8 da ordem acima. É **contínuo e reversível**:
 
 ```
@@ -841,8 +858,8 @@ resposta — `BTN_FN_Bloqueia_v3`, no passo 8 da ordem acima. É **contínuo e r
 ```
 
 Enquanto apertado, a resposta cai; soltando, **volta sem precisar de novo acionamento do
-ALFA**. Por isso ele não tem modo ALTERNA/FINALIZA e não entra no `Tem_Gatilho_Estado`: não
-há estado para alternar.
+ALFA**. Não há estado para alternar, e é por isso que o par deste campo não é
+ALTERNA/FINALIZA como nos outros quatro gatilhos, e sim BLOQUEIO/FINALIZA.
 
 O BLOK **suspende, não desmonta** — e isso foi uma correção (`v3zm`, achado do Daniel): antes
 ele zerava a trava do ESTATC e a máquina do TURBO, e para o ESTATC isso era destrutivo, pois
@@ -850,10 +867,37 @@ a trava só é recriada quando a fonte **entra** na zona. Com o botão já solto
 voltava, e bloquear se comportava como finalizar — contra a definição de BLOQ. Hoje o TURBO
 **congela e retoma de onde parou**.
 
+#### `FINALIZA` — o modo que desliga (1.0.44)
+
+Neste modo o BLOK **não suspende nada**: apertar desliga a instância e desliga a resposta,
+uma vez por aperto, e **soltar não devolve**. Quem faz isso é o `BTN_FN_Blok_Fin_v3`, no
+estágio dos gatilhos (passo 3), com o mesmo desenho e a mesma trava anti-loop do
+`BTN_FN_Finaliza_v3` — trava própria (`Blk_Travado`), e não a do FINALIZA, porque um MOD
+pode ter os dois em botões diferentes ao mesmo tempo.
+
+Nesse modo o `BTN_FN_Bloqueia_v3` devolve **0** de propósito: se o mesmo botão suspendesse
+*e* desligasse, o MOD ficaria desligado **e** com a resposta congelada, e o congelamento não
+teria por onde sair.
+
+Medido pela verificação *o BLOK bloqueia ou finaliza, no fisico ou no DELTA* do portão,
+com molde próprio de seis MODs:
+
+```
+cena 1, botao fisico — o SQUARE segurado de 600 a 900
+  BLOK em FINALIZA (L1)   0:0  300:100  600:0              <- caiu e FICOU
+  BLOK em BLOQUEIO (L2)   0:0  310:100  600:0  900:100     <- caiu e VOLTOU
+```
+
+**A diferença entre o BLOK em FINALIZA e um GAMA em FINALIZA** é quem pode religar no mesmo
+botão: o GAMA tem a opção ALTERNA, o BLOK não tem e não vai ter. A mesma função em dois
+lugares da tela é o que este projeto evita, e quem quer alternar já tem o gatilho que
+alterna.
+
 ### 4.9 O VE — o gatilho que enxerga o DELTA
 
-Cada um dos quatro gatilhos de estado tem, além do botão, uma opção **VE**: com ela marcada,
-o gatilho conta **o que outro MOD escreve naquele botão pelo DELTA**, e não só o dedo.
+Cada um dos **cinco** gatilhos tem, além do botão, uma opção **VE**: com ela marcada,
+o gatilho conta **o que outro MOD escreve naquele botão pelo DELTA**, e não só o dedo. Os
+quatro primeiros a ganharam na 1.0.23; o BLOK, na 1.0.44 — e nos **dois** modos dele.
 
 Medido. MOD 1: ALFA no `CIRCLE`, DIRECT → `SQUARE`. MOD 2: sem ALFA, TOGGLE no `SQUARE`,
 STATIC → `TRIANGLE`.
@@ -862,6 +906,19 @@ STATIC → `TRIANGLE`.
 |---|---|
 | sem VE | **não sobe** — é o comportamento de sempre |
 | com VE | **sobe em 10 ms** |
+
+E o mesmo, medido no BLOK (cena 2 da mesma verificação): um MOD STATIC que trava o `SQUARE`
+pelo DELTA, sem ninguém tocar no `SQUARE`.
+
+```
+  BLOK FINALIZA + FISC+DLT (L3)   0:0  300:100  610:0              <- o DELTA desligou
+  BLOK FINALIZA, so fisico (R1)   0:0  310:100                     <- o DELTA nao o alcanca
+  BLOK BLOQUEIO + FISC+DLT (R2)   0:0  320:100  610:0  1010:100    <- suspendeu e devolveu
+  o MOD que escreve o SQUARE      0:0  600:100  1000:0
+```
+
+Os **610** e não 600 são a volta de atraso de sempre: o gatilho lê o que o DELTA escreveu no
+quadro anterior.
 
 O MOD 2 nunca viu um dedo: foi acionado pelo DELTA do MOD 1. **É o que permite encadear
 MODs** — e dá um segundo DELTA a um acionamento que já existe, sem gastar botão nem gatilho.
@@ -961,7 +1018,7 @@ Do modelo dele saíram **vinte e oito afirmações**, e o fecho delas é este:
 |---|---|---|
 | A1 | ao finalizar, as fontes voltam ao estado de **nova chamada** | confere (§5.6) |
 | A2 | outra chamada dentro da janela **renova o tempo** | **corrigido na 1.0.14/1.0.36** (§5.6) |
-| A3 | só **GAMA FINALIZA** ou **ZETA EXCL** interrompem dentro da janela | confere, e o BLOK é o contraexemplo que confirma (§5.6) |
+| A3 | só **GAMA FINALIZA** ou **ZETA EXCL** interrompem dentro da janela | confere, e o BLOK em BLOQUEIO é o contraexemplo que confirma (§5.6) |
 
 ### 5.2 Onde mora
 
@@ -1298,14 +1355,21 @@ num estado de "já encerrei", fica num estado de "nunca fui chamado".
 | nada | `0:100 1000:0` |
 | GAMA TOGGLE em **FINALIZA** | `0:100 300:0` |
 | **ZETA EXCL** no alvo que sobe | `0:100 300:0` |
-| **BLOK** | `0:100 300:0 320:100 1020:0` |
+| **BLOK** em `BLOQUEIO` | `0:100 300:0 320:100 1020:0` |
 
-As duas exceções do modelo conferem, e **o BLOK é o contraexemplo que confirma a regra**:
+As duas exceções do modelo conferem, e **o BLOK em BLOQUEIO é o contraexemplo que confirma
+a regra**:
 ele cai aos 300, volta aos 320, e a janela de 1000 ms vence aos **1020** — os 20 ms que
 ficou suspenso. **Ele congela o relógio.** Não interrompe porque não deve: é a definição de
 BLOQ, contínuo e reversível, e cai da decisão da `v3zm` de o BLOK suspender em vez de
 desmontar. Ninguém projetou o congelamento explicitamente; ele é consequência, e está
 medido.
+
+Desde a 1.0.44 o BLOK tem um segundo modo, `FINALIZA`, e **nesse modo ele deixa de ser o
+contraexemplo**: passa a interromper como o GAMA FINALIZA, porque é o que ele faz — o
+`BTN_FN_Blok_Fin_v3` roda no estágio dos gatilhos e desliga a instância, em vez de parar na
+porta da resposta. A linha medida da tabela acima continua valendo para `BLOQUEIO`, que é o
+padrão.
 
 ### 5.7 Em aberto
 
@@ -1455,7 +1519,8 @@ Ele está certo, e são dois mecanismos distintos que o nome aproxima:
 | | o que é | onde mora | quem o lê |
 |---|---|---|---|
 | **BLOQ** (ZETA) | *enquanto a **resposta** do outro MOD estiver de pé* | `Zeta_Um`, campo `bloq` | `Bloq_Mask`, via `Bloq_Resp_Ativa_v3` |
-| **BLOK** (GAMA) | *enquanto **este botão** estiver segurado* | `Zeta_Blk` | `BTN_FN_Bloqueia_v3`, via `Get_Blok` |
+| **BLOK** (GAMA) em `BLOQUEIO` | *enquanto **este botão** estiver segurado* | `Zeta_Blk` | `BTN_FN_Bloqueia_v3`, via `Get_Blok` |
+| **BLOK** (GAMA) em `FINALIZA` | *apertar **este botão** desliga o MOD* | `Zeta_Blk` + bit 9 de `Fin_nn` | `BTN_FN_Blok_Fin_v3` |
 
 O BLOQ não olha botão nenhum. O que ele consulta é o `Bloq_Snap_Resp`, o retrato de quem
 tem **resposta viva neste quadro** — e `Bloq_Resp_Ativa_v3` é exigente sobre o que conta
@@ -1485,13 +1550,13 @@ comportamento desta seção:
 ```
 1. perfil atual marcado?                      -> se nao, sai
 2. Ent_Trava (a entrada presa do quadro anterior)
-3. os gatilhos (GAMA)
+3. os gatilhos (GAMA), BTN_FN_Blok_Fin_v3 inclusive (BLOK em FINALIZA)
 4. Suprime_Gatilhos / Religa_Fonte / Suprime_Fonte   (o PASSIVO)
 5. Inst_Esta_Ativa?                            -> se nao, sai
 6. Bloq_Mask   (ZETA BLOQ)                     -> se bloqueado, sai
 7. Excl_Veto   (ZETA EXCL)                     -> se vetado, sai
 8. Assoc_Mask  (ZETA ASSOC)                    -> orfao sem matriz de pe, sai
-9. BTN_FN_Bloqueia_v3 (BLOK do GAMA)           -> se segurado, sai
+9. BTN_FN_Bloqueia_v3 (BLOK em BLOQUEIO)       -> se segurado, sai
 10. o DELTA
 ```
 

@@ -231,7 +231,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.43";
+const string DS_VERSAO    = "D-Sig 1.0.44";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -395,6 +395,7 @@ const string FN_BLOQ     = "BLOK";       // v6c
 // v7: ALTERNA liga e desliga; FINALIZA so desliga.
 const string GTL_MODO_L  = "MODO:";
 const string GTL_ALT     = "ALTERNA";
+const string GTL_BLQ     = "BLOQUEIO";  // 1.0.44: o MODO:BLOQUEIO do BLOK
 const string GTL_FIN     = "FINALIZA";
 // 1.0.28: o campo que faltava na tela. A opcao existe desde a 1.0.23 (Ve_Liga, SHIFT_VE),
 // o app a escrevia no script e o motor a obedecia — mas o OLED nao a mostrava nem a
@@ -973,6 +974,17 @@ int Gc_Dcp               = 0;   // Print_Gama_Cfg_Row: o campo da linha em desen
 // proprio destino se encerraria sozinho. A regra e pela CONFIGURACAO (nao por quem
 // escreveu de fato), porque o acumulador guarda o maior valor e nao o autor.
 define SHIFT_VE          = 4;
+// 1.0.44: O BLOK TAMBEM MORA NESTA PALAVRA. Bit 8 e o VE dele, bit 9 e o modo.
+// O VE DO BLOK NAO TEM DEFINE, e nao e esquecimento: o 8 nao foi escolhido. Gatilho_Idx(4)
+// vale 4, logo SHIFT_VE + Gatilho_Idx(4) vale 8 — o BLOK e o quinto item da lista de
+// gatilhos e o bit que lhe cabia na sequencia ja estava vazio. E por isso que o Ve_Liga, o
+// Recalc_Um e a linha do VE na tela servem o BLOK sem mudar uma letra: todos tres indexam
+// por Gatilho_Idx. Um define para o 8 seria um SEGUNDO nome de um numero que o codigo ja
+// calcula, e dois nomes para a mesma coisa e como elas passam a discordar.
+// O modo, sim, mora FORA da sequencia, no bit 9: "bloqueio ou finalizador" nao e uma
+// pergunta que os outros quatro gatilhos tenham — para eles o bit 4 ja e o VE do 2CLK.
+// Bits 10..31 continuam livres.
+define SHIFT_BLK_FIN     = 9;   // 0 = BLOQUEIO (suspende), 1 = FINALIZA (desliga)
 // 1.0.33: A ZONA DO BETA APLICADA AOS GATILHOS ANALOGICOS (L2 e R2).
 // Decisao do Daniel: ALFA e GAMA sao a mesma coisa — uma fonte —, e so deixam de ser a
 // mesma coisa quando atuam juntas. Logo um GAMA em L2/R2 tem de obedecer ao THR_IN e ao
@@ -1053,6 +1065,11 @@ int Hp_Press = 0;      // v3z8: bit N-1 = o botao do BTN_HOLD da instancia N est
 // ESTATC: travamento por instância+eixo (bit n = instância n+1 com eixo travado em 100%)
 // FINALIZA anti-loop (alterna 1x por pressionar, destrava ao soltar)
 int Fz_Travado = 0;    // mascara por MOD (bit N-1 = MOD N)
+// 1.0.44: o mesmo anti-loop para o BLOK no modo FINALIZA. Mascara PROPRIA e nao o
+// Fz_Travado porque um MOD pode ter FINALIZA e BLOK-finalizador em botoes diferentes ao
+// mesmo tempo: compartilhar a trava faria o primeiro a disparar calar o segundo pelo
+// resto do aperto, e o segundo nunca mais destravaria enquanto o primeiro seguisse preso.
+int Blk_Travado = 0;   // mascara por MOD (bit N-1 = MOD N)
 
 int Resp_Off_X = 0;    // mascara por MOD (bit N-1 = MOD N) — respostas do EIXO_X individualmente suprimidas (veto por eixo)
 int Resp_Off_Y = 0;    // mascara por MOD (bit N-1 = MOD N) — respostas do EIXO_Y individualmente suprimidas
@@ -2253,7 +2270,10 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            // 1.0.44: Gatilho_Idx(4) vale 4, que e o bit do VE do 2CLK — editar o modo do
+            // BLOK por ele apagaria o VE de outro gatilho. O modo do BLOK tem bit proprio.
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -2272,7 +2292,10 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            // 1.0.44: Gatilho_Idx(4) vale 4, que e o bit do VE do 2CLK — editar o modo do
+            // BLOK por ele apagaria o VE de outro gatilho. O modo do BLOK tem bit proprio.
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -4194,12 +4217,50 @@ function Set_Blok(n, v) {
     if(n==16) Blk_16=v;   if(n==17) Blk_17=v;   if(n==18) Blk_18=v;
     if(n==19) Blk_19=v;   if(n==20) Blk_20=v;
 }
+// 1.0.44: O LEITOR DO BLOK, E POR QUE ELE NAO E O G_Ler.
+// O G_Ler decide fisico-ou-combinado pelo GLOBAL Ve_On, que o estagio dos gatilhos arma e
+// desarma a cada chamada. O BLOK nao roda so ali: o BTN_FN_Bloqueia_v3 e chamado no
+// Inst_Esta_Ativa (estagio 5, relacao de ZETA) e no portao do DELTA (estagio 9), onde o
+// Ve_On ja foi zerado de proposito — "daqui em diante todo mundo le o fisico". Escrever
+// nele aqui seria mentir para quem viesse depois no mesmo quadro.
+// Entao o BLOK le por parametro e nao por global. O preco e repetir as duas linhas do
+// G_Ler; o ganho e que a leitura do BLOK nao depende de onde no quadro ela acontece.
+function Blok_Ler(num, b) {
+    if((Msk_Ve >> (num - 1)) & 1) {
+        if(Ve_Liga(num, 4, b) && ((Dv_Agora >> b) & 1)) return 100;
+    }
+    return Ler_Btn_Fisico(b);
+}
 // Suspende a resposta enquanto o botao estiver pressionado. Nao desliga o MOD nem toca
 // em estado nenhum — congela, e ao soltar tudo volta como estava.
+// 1.0.44: no modo FINALIZA o BLOK nao suspende NADA — ele desliga, e quem faz isso e o
+// BTN_FN_Blok_Fin_v3, no estagio dos gatilhos. Esta funcao devolve 0 ali para que o
+// mesmo botao nao faca as duas coisas: suspender e desligar ao mesmo tempo deixaria o
+// MOD desligado E com a resposta congelada, e o congelamento nao teria como sair.
 function BTN_FN_Bloqueia_v3(num) {
     Work_N = Get_Blok(num);
     if(!Work_N) return 0;
-    return Ler_Btn_Fisico(Work_N - 1);
+    if((Get_Fin(num) >> SHIFT_BLK_FIN) & 1) return 0;
+    return Blok_Ler(num, Work_N - 1);
+}
+// 1.0.44: O BLOK COMO FINALIZADOR. Mesmo desenho do BTN_FN_Finaliza_v3 no ramo sem
+// ALTERNA: desliga a instancia e desliga a resposta, uma vez por pressionar.
+// Nao ha ALTERNA aqui de proposito. O pedido do Daniel foi "bloqueio ou finalizador", e
+// quem quer alternar ja tem o FINALIZA com MODO:ALTERNA — um terceiro valor neste campo
+// seria a mesma funcao em dois lugares da tela, que e exatamente o que o projeto evita.
+function BTN_FN_Blok_Fin_v3(num) {
+    Work_N = Get_Blok(num);
+    if(!Work_N) return;
+    if(!((Get_Fin(num) >> SHIFT_BLK_FIN) & 1)) return;
+    if(Blok_Ler(num, Work_N - 1)) {
+        if(!((Blk_Travado >> (num - 1)) & 1)) {
+            Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+            Resp_Off_Desligar(num);
+            Blk_Travado = Blk_Travado | (1 << (num - 1));
+        }
+    } else {
+        Blk_Travado = Blk_Travado & (~(1 << (num - 1)));
+    }
 }
 function Get_Dly(n) {
     if(n <= 11) {
@@ -4437,6 +4498,7 @@ function Run_Instance_v3(num) {
     Gatilho_DUPLO_v3(num);
     BTN_FN_Finaliza_v3(num);
     BTN_FN_FinalAfter_v3(num);
+    BTN_FN_Blok_Fin_v3(num);   // 1.0.44: BLOK com MODO:FINALIZA desliga aqui, como os outros
     Ve_On = FALSE;   // 1.0.23: daqui em diante todo mundo le o fisico
     // v3zk: a supressao dos gatilhos passou a depender do PASSIVO (ver Suprime_Gatilhos).
     // Continua vindo DEPOIS da deteccao — que usa get_ival e nao e afetada por set_val —
@@ -4771,6 +4833,7 @@ function Inicializar_Estado() {
     Hp_Travado = 0;
     Hp_Press = 0;      // v3z8
     Fz_Travado = 0;
+    Blk_Travado = 0;
     Bloq_Mask = 0;
     Excl_RespAnt = 0;
     Src_Acima_Fonte = 0;   // v3: fonte única
@@ -5542,6 +5605,7 @@ function Recalc_Um(i) {
         Ve_Marcar(i, 1, Get_Gatilho_Final_Btn(i));
         Ve_Marcar(i, 2, Get_Gatilho_Hphold_Btn(i));
         Ve_Marcar(i, 3, Get_Gatilho_FinalAfter_Btn(i));
+        Ve_Marcar(i, 4, Get_Blok(i));   // 1.0.44: o quinto, no bit 8
     }
 }
 function Recalc_Mascaras() {
@@ -5668,7 +5732,7 @@ function Ajust_Scr_4L() {
 //   AFTER          botao + tempo + ALT/FIN + VE       -> 3
 //   BLOK           botao                              -> 0
 function Gc_Ultimo(t) {
-    if(t == 4) return 0;
+    if(t == 4) return 2;   // 1.0.44: botao, MODO, VE
     if(t == 2) return 4;
     if(t == 3) return 3;
     return 2;
@@ -5679,7 +5743,10 @@ function Gc_Ultimo(t) {
 // (ramo orfao) e do B15 da v7j.
 //   0 botao   1 tempo   2 APOS/ATE   3 ALT/FIN   4 VE
 function Gc_Campo(t, p) {
-    if(t == 4) return 0;                             // BLOK: so o botao
+    // 1.0.44: o BLOK ganhou MODO e VE. Ele nao tem tempo nem APOS/ATE, entao a posicao 1
+    // vai direto para o campo 3 (ALT/FIN) e a 2 para o 4 (VE) — o mesmo salto que o AFTER
+    // faz, por um buraco diferente.
+    if(t == 4) { if(p == 0) return 0; if(p == 1) return 3; return 4; }
     if(p == 0) return 0;                             // todos comecam no botao
     if(t == 2) return p;                             // HOLD: as posicoes batem com os campos
     if(t == 3) { if(p == 1) return 1; return p + 1; }  // AFTER: nao tem APOS/ATE
@@ -7842,6 +7909,12 @@ function Print_Gama_Cfg_Row(t, p, y) {
     }
     if(Gc_Dcp == 3) {
         print(10, y, 0, 1, GTL_MODO_L[0]);
+        // 1.0.44: no BLOK o par nao e ALTERNA/FINALIZA, e BLOQUEIO/FINALIZA.
+        if(t == 4) {
+            if((Wz_Fin >> SHIFT_BLK_FIN) & 1) print(68, y, 0, 1, GTL_FIN[0]);
+            else                              print(68, y, 0, 1, GTL_BLQ[0]);
+            return;
+        }
         // v7i: em x=75 o FINALIZA (8 chars) terminava em 131 e o "A" saia da tela.
         // Todos os valores desta tela estao em x=68, alinhados entre si.
         if((Wz_Fin >> Gatilho_Idx(t)) & 1) print(68, y, 0, 1, GTL_FIN[0]);
@@ -7993,6 +8066,7 @@ function Reset_Perfil() {
     Hp_Travado = 0xFFFFF;    // 20 bits — no modo ATE isto significa "janela ja perdida"
     Hp_Press   = 0;          // v3z8: ninguem "estava pressionado" na entrada do perfil
     Fz_Travado = 0xFFFFF;
+    Blk_Travado = 0xFFFFF;
     Ent_Trava  = 0xFFFFF;    // v3z1: nenhuma instancia opera ate passar por repouso
     // As saidas com duracao param junto: nada de um toque ou de um pisca do dominio
     // velho chegando no dominio novo.

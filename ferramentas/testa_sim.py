@@ -331,10 +331,11 @@ try:
         # no script e no motor — a verificacao 23 provava o motor — e nao existia na tela
         # do aparelho. Cinco versoes com o portao verde e a opcao invisivel no Cronus.
         # Este navega ate ela e tambem prova a janela deslizante do HOLD, que passou a
-        # ter cinco campos. Ver o cabecalho do sim/gama.c.
+        # ter cinco campos, e os tres campos que o BLOK ganhou na 1.0.44. Ver o
+        # cabecalho do sim/gama.c.
         r = roda([res['gama']])
         _lg = (r.stdout or '').strip().split('\n')
-        passo('a tela do GAMA tem o campo VE, e a janela desliza no HOLD',
+        passo('a tela do GAMA tem o VE, a janela desliza, e o BLOK tem 3 campos',
               r.returncode == 0,
               ('%d conferencias' % sum(1 for _x in _lg if _x.strip().startswith('ok')))
               if r.returncode == 0 else
@@ -824,6 +825,89 @@ try:
                     passo('o AFTER so finaliza o MOD que estava ativo', not _difa,
                           '; '.join(_difa) if _difa else
                           'janela sem alvo nao abre; com alvo finaliza; alvo que cai cancela')
+
+                    # --- 10c. O BLOK BIMODAL (1.0.44) --------------------------
+                    # Pedido do Daniel: "o GAMA BLOK vai passar a ser bloqueio ou
+                    # finalizador, vai passar a contar com FISICO ou FISC+DLT". Sao duas
+                    # opcoes novas e portanto QUATRO combinacoes, e esta verificacao mede
+                    # as quatro com os dois controles do lado — porque o que precisa ser
+                    # provado nao e que a nova funciona, e que a VELHA nao mudou.
+                    # Molde proprio, de seis MODs: o molde do item 9 nao tem slot livre,
+                    # e os vinte dele ja estao medidos por outras verificacoes.
+                    #   MOD_01  FINALIZA, FISICO     o SQUARE desliga, e soltar NAO volta
+                    #   MOD_02  BLOQUEIO, FISICO     o controle: suspende e DEVOLVE
+                    #   MOD_03  o "tiro": STATIC que escreve o SQUARE sem ninguem aperta-lo
+                    #   MOD_04  FINALIZA, FISC+DLT   o DELTA do 03 desliga
+                    #   MOD_05  FINALIZA, FISICO     o controle do VE: o DELTA NAO o alcanca
+                    #   MOD_06  BLOQUEIO, FISC+DLT   o DELTA do 03 suspende, e devolve
+                    # Contra o script da 1.0.22 as duas cenas reprovam: lá o BLOK ignora os
+                    # dois bits, entao o 01 volta aos 900 como o 02, e no 04 e no 06 nao
+                    # acontece nada — o 03 escreve o SQUARE e ninguem ve.
+                    _bj = json.load(open(CFG_VAZIO, encoding='utf-8'))
+                    _bm = _bj['jogos'][0]['mods']
+                    _bj['jogos'][0]['nome'] = 'BLOK'
+
+                    def _bmod(i, **k):
+                        _bm[i].update(d1=1, **k)
+                    _bmod(0, tipo=1, gTog=7,  dst=[1, 0, 0, 0], gBlok=9, finBlok=1)
+                    _bmod(1, tipo=1, gTog=8,  dst=[2, 0, 0, 0], gBlok=9)
+                    _bmod(2, tipo=1, gTog=10, dst=[9, 0, 0, 0])
+                    _bmod(3, tipo=1, gTog=11, dst=[3, 0, 0, 0], gBlok=9,
+                          finBlok=1, veBlok=1)
+                    _bmod(4, tipo=1, gTog=12, dst=[4, 0, 0, 0], gBlok=9, finBlok=1)
+                    _bmod(5, tipo=1, gTog=13, dst=[5, 0, 0, 0], gBlok=9, veBlok=1)
+                    _bc = os.path.join(tmp, 'blok.json')
+                    json.dump(_bj, open(_bc, 'w', encoding='utf-8'))
+                    _bg = os.path.join(tmp, 'blok.gpc')
+                    _nomeb = 'o BLOK bloqueia ou finaliza, no fisico ou no DELTA'
+                    _rb = roda(['node', GERA, app_tmp, _bc, _bg], cwd=AQUI)
+                    _okb, _resb = (False, (_rb.stderr or '').strip()[-90:]) \
+                        if _rb.returncode != 0 else constroi(_bg, 'blok', tmp)
+                    if not _okb:
+                        passo(_nomeb, False, str(_resb))
+                    else:
+                        def _bt(rot, saidas):
+                            _r = roda([_resb['harness']] + [str(x) for x in saidas],
+                                      entrada=rot)
+                            _t = {str(x): [] for x in saidas}
+                            for _l in (_r.stdout or '').split('\n'):
+                                _mm = re.match(r'\s*(\d+)\s+out(\d+)=(-?\d+)', _l)
+                                if _mm:
+                                    _t[_mm.group(2)].append((int(_mm.group(1)),
+                                                             int(_mm.group(3))))
+                            return _t
+                        # cena 1, o BLOK FISICO: CROSS liga o 01 e CIRCLE liga o 02; o
+                        # SQUARE fica segurado de 600 a 900. O 01 cai e FICA; o 02 volta.
+                        _c1 = _bt('300 6 100\n310 7 100\n350 6 0\n360 7 0\n'
+                                  '600 8 100\n900 8 0\nEND 1400\n', [0, 1])
+                        # cena 2, o BLOK vendo o DELTA: UP, DOWN e LEFT ligam o 04, o 05 e
+                        # o 06; o TRIANGLE aos 600 liga o 03, que trava o SQUARE, e aos
+                        # 1000 o desliga. Ninguem aperta o SQUARE em nenhum instante.
+                        # O atraso de uma volta (610, e nao 600) e o mesmo do item 10: o
+                        # gatilho le o que o DELTA escreveu no quadro ANTERIOR.
+                        _c2 = _bt('300 10 100\n310 11 100\n320 12 100\n350 10 0\n'
+                                  '360 11 0\n370 12 0\n600 9 100\n640 9 0\n'
+                                  '1000 9 100\n1040 9 0\nEND 1500\n', [2, 3, 4, 8])
+                        _espk = [
+                            (_c1, '0', 'FINALIZA fisico (L1)',
+                             [(0, 0), (300, 100), (600, 0)]),
+                            (_c1, '1', 'BLOQUEIO fisico (L2)',
+                             [(0, 0), (310, 100), (600, 0), (900, 100)]),
+                            (_c2, '8', 'o tiro que escreve o SQUARE',
+                             [(0, 0), (600, 100), (1000, 0)]),
+                            (_c2, '2', 'FINALIZA FISC+DLT (L3)',
+                             [(0, 0), (300, 100), (610, 0)]),
+                            (_c2, '3', 'FINALIZA so fisico (R1)',
+                             [(0, 0), (310, 100)]),
+                            (_c2, '4', 'BLOQUEIO FISC+DLT (R2)',
+                             [(0, 0), (320, 100), (610, 0), (1010, 100)]),
+                        ]
+                        _difk = ['%s: %s' % (_n, ' '.join('%d:%d' % x for x in _t[_k])
+                                             or 'nada')
+                                 for _t, _k, _n, _e in _espk if _t[_k] != _e]
+                        passo(_nomeb, not _difk, '; '.join(_difk) if _difk else
+                              'FINALIZA desliga e nao volta; BLOQUEIO devolve; '
+                              'o VE vale nos dois modos e so para quem o marcou')
 
                     # --- 11. o BETA SEM ALFA (1.0.27) --------------------------
                     # Tres MODs sem ALFA ligados pelo TOGGLE no L2 (indice 1), apertado a

@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.43">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.43">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.44">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.44">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.43" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.44" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.43";
+const string DS_VERSAO    = "D-Sig 1.0.44";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -272,6 +272,7 @@ const string FN_FINAFT   = "AFTER";
 const string FN_BLOQ     = "BLOK";
 const string GTL_MODO_L  = "MODO:";
 const string GTL_ALT     = "ALTERNA";
+const string GTL_BLQ     = "BLOQUEIO";
 const string GTL_FIN     = "FINALIZA";
 const string GTL_VE_L    = "VE:";
 const string GTL_VE_FIS  = "FISICO";
@@ -524,6 +525,7 @@ int Gc_Lim               = 0;
 int Gc_Cp                = 0;
 int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
+define SHIFT_BLK_FIN     = 9;
 int Gat_Zona             = FALSE;
 int Gat_Lo               = 0;
 int Gat_Hi               = 0;
@@ -561,6 +563,7 @@ int Inst_Ativa = 0;
 int Hp_Travado = 0;
 int Hp_Press = 0;
 int Fz_Travado = 0;
+int Blk_Travado = 0;
 int Resp_Off_X = 0;
 int Resp_Off_Y = 0;
 int Src_Acima_Fonte = 0;
@@ -1233,7 +1236,8 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -1252,7 +1256,8 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -2625,10 +2630,31 @@ function Set_Blok(n, v) {
     if(n==16) Blk_16=v;   if(n==17) Blk_17=v;   if(n==18) Blk_18=v;
     if(n==19) Blk_19=v;   if(n==20) Blk_20=v;
 }
+function Blok_Ler(num, b) {
+    if((Msk_Ve >> (num - 1)) & 1) {
+        if(Ve_Liga(num, 4, b) && ((Dv_Agora >> b) & 1)) return 100;
+    }
+    return Ler_Btn_Fisico(b);
+}
 function BTN_FN_Bloqueia_v3(num) {
     Work_N = Get_Blok(num);
     if(!Work_N) return 0;
-    return Ler_Btn_Fisico(Work_N - 1);
+    if((Get_Fin(num) >> SHIFT_BLK_FIN) & 1) return 0;
+    return Blok_Ler(num, Work_N - 1);
+}
+function BTN_FN_Blok_Fin_v3(num) {
+    Work_N = Get_Blok(num);
+    if(!Work_N) return;
+    if(!((Get_Fin(num) >> SHIFT_BLK_FIN) & 1)) return;
+    if(Blok_Ler(num, Work_N - 1)) {
+        if(!((Blk_Travado >> (num - 1)) & 1)) {
+            Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+            Resp_Off_Desligar(num);
+            Blk_Travado = Blk_Travado | (1 << (num - 1));
+        }
+    } else {
+        Blk_Travado = Blk_Travado & (~(1 << (num - 1)));
+    }
 }
 function Get_Dly(n) {
     if(n <= 11) {
@@ -2807,6 +2833,7 @@ function Run_Instance_v3(num) {
     Gatilho_DUPLO_v3(num);
     BTN_FN_Finaliza_v3(num);
     BTN_FN_FinalAfter_v3(num);
+    BTN_FN_Blok_Fin_v3(num);
     Ve_On = FALSE;
     if(Get_Fonte_Passivo(num)) Suprime_Gatilhos(num);
     Religa_Fonte(num);
@@ -2983,6 +3010,7 @@ function Inicializar_Estado() {
     Hp_Travado = 0;
     Hp_Press = 0;
     Fz_Travado = 0;
+    Blk_Travado = 0;
     Bloq_Mask = 0;
     Excl_RespAnt = 0;
     Src_Acima_Fonte = 0;
@@ -3513,6 +3541,7 @@ function Recalc_Um(i) {
         Ve_Marcar(i, 1, Get_Gatilho_Final_Btn(i));
         Ve_Marcar(i, 2, Get_Gatilho_Hphold_Btn(i));
         Ve_Marcar(i, 3, Get_Gatilho_FinalAfter_Btn(i));
+        Ve_Marcar(i, 4, Get_Blok(i));
     }
 }
 function Recalc_Mascaras() {
@@ -3596,13 +3625,13 @@ function Ajust_Scr_4L() {
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
 function Gc_Ultimo(t) {
-    if(t == 4) return 0;
+    if(t == 4) return 2;
     if(t == 2) return 4;
     if(t == 3) return 3;
     return 2;
 }
 function Gc_Campo(t, p) {
-    if(t == 4) return 0;
+    if(t == 4) { if(p == 0) return 0; if(p == 1) return 3; return 4; }
     if(p == 0) return 0;
     if(t == 2) return p;
     if(t == 3) { if(p == 1) return 1; return p + 1; }
@@ -5144,6 +5173,11 @@ function Print_Gama_Cfg_Row(t, p, y) {
     }
     if(Gc_Dcp == 3) {
         print(10, y, 0, 1, GTL_MODO_L[0]);
+        if(t == 4) {
+            if((Wz_Fin >> SHIFT_BLK_FIN) & 1) print(68, y, 0, 1, GTL_FIN[0]);
+            else                              print(68, y, 0, 1, GTL_BLQ[0]);
+            return;
+        }
         if((Wz_Fin >> Gatilho_Idx(t)) & 1) print(68, y, 0, 1, GTL_FIN[0]);
         else                               print(68, y, 0, 1, GTL_ALT[0]);
         return;
@@ -5253,6 +5287,7 @@ function Reset_Perfil() {
     Hp_Travado = 0xFFFFF;
     Hp_Press   = 0;
     Fz_Travado = 0xFFFFF;
+    Blk_Travado = 0xFFFFF;
     Ent_Trava  = 0xFFFFF;
     Tap_T     = 0;
     Vib_T     = 0;
@@ -5813,16 +5848,26 @@ function finReal(m){
   if(m.gTog && m.finTog)   v|=2;
   if(m.gHold && m.finHold) v|=4;
   if(m.gAfter && m.finAfter) v|=8;
+  // 1.0.44: o BLOK virou "bloqueio ou finalizador". O bit 9 fica FORA da sequencia 0-3
+  // porque os quatro primeiros bits sao ALTERNA/FINALIZA e o do BLOK e BLOQUEIO/FINALIZA:
+  // mesmo numero, pergunta diferente. Espelha o SHIFT_BLK_FIN do script.
+  // A chave finBlok NAO esta no modVazio(), pelo mesmo motivo das chaves de VE logo
+  // abaixo — ausente vale 0, que e BLOQUEIO, o comportamento que o BLOK sempre teve.
+  if(m.gBlok && m.finBlok) v|=512;
   return v}
 // 1.0.23: O GATILHO QUE ENXERGA O DELTA. Uma opcao por gatilho (ve2clk, veTog, veHold,
-// veAfter): alem do botao fisico, o gatilho passa a contar o que OUTRO MOD escreve
-// naquele botao pelo DELTA. Vai para os bits 4-7 do mesmo numero do FINALIZA (Zeta_Fin),
+// veAfter, e desde a 1.0.44 veBlok): alem do botao fisico, o gatilho passa a contar o que
+// OUTRO MOD escreve naquele botao pelo DELTA. Vai para os bits 4-8 do FINALIZA (Zeta_Fin),
 // entao tambem vive em RAM e e reaplicada a cada boot.
 // ESTAS QUATRO CHAVES NAO ENTRAM NO modVazio() NEM SAO CRIADAS PELA NORMALIZACAO, e isso
 // e de proposito: o selo e o hash do JSON dos MODs. Uma chave nova em todo MOD mudaria o
 // selo de todo jogo, e o Cronus reaplicaria a configuracao por cima do que foi ajustado
 // no aparelho. A chave so existe no MOD em que a opcao foi marcada; ausente vale 0.
-var VE=[['g2clk','ve2clk','2CLK'],['gTog','veTog','TOGGLE'],['gHold','veHold','HOLD'],['gAfter','veAfter','AFTER']];
+// A ORDEM DESTA LISTA E O LAYOUT DOS BITS, nao uma escolha de apresentacao: o veReal
+// desloca 16<<k, e o k e a posicao aqui. 2CLK=16, TOGGLE=32, HOLD=64, AFTER=128 e
+// BLOK=256 — o 256 e o bit 8, que e o SHIFT_BLK_VE do script. Reordenar esta lista
+// reescreve a configuracao de todo mundo em silencio.
+var VE=[['g2clk','ve2clk','2CLK'],['gTog','veTog','TOGGLE'],['gHold','veHold','HOLD'],['gAfter','veAfter','AFTER'],['gBlok','veBlok','BLOK']];
 // So conta para gatilho que existe, em botao que um DELTA pode escrever (TOUCH e SHARE
 // nao sao destino de ninguem) e que NAO e destino do proprio MOD — as mesmas tres
 // condicoes do Ve_Liga do script. Devolve os bits ja na posicao (16, 32, 64, 128).
@@ -5898,7 +5943,7 @@ function resumoLista(m){
   if(m.gTog)g.push('TOG '+BOTOES[m.gTog]+fz(m.finTog)+vz(1));
   if(m.gHold)g.push('HOLD '+BOTOES[m.gHold]+' '+THOLD[m.gHoldT]+' '+(m.gHoldM?'ATÉ':'APÓS')+fz(m.finHold)+vz(2));
   if(m.gAfter)g.push('AFTER '+BOTOES[m.gAfter]+' '+TAFTER[m.gAfterT]+fz(m.finAfter)+vz(3));
-  if(m.gBlok)g.push('BLOK '+BOTOES[m.gBlok]);
+  if(m.gBlok)g.push('BLOK '+BOTOES[m.gBlok]+(m.finBlok?' FIN':'')+vz(4));
   if(g.length)P.push(['GAMA',g.join(', ')]);
   var ds=m.dst.filter(function(d){return d}).map(function(d){return DESTINOS[d]});
   x=['DIRECT','STATIC','TURBO'][m.tipo]+' '+(ds.length?ds.join(m.tipo===2?' → ':' '):'sem saída');
@@ -6041,7 +6086,9 @@ function resumo(j,i){
     p.push('BETA sem ALFA: a resposta '+b.join(', ')+(orfao?'. Herdando do alvo, o MULT escala o valor herdado.':'.'));
   }
   if(m.delay)p.push('DELAY: a resposta só sobe <em>'+TDELAY[m.delay]+'</em> depois de ser acionada.');
-  if(m.gBlok)p.push('GAMA BLOK: segurar <em>'+BOTOES[m.gBlok]+'</em> suspende enquanto pressionado. <em>(RAM)</em>');
+  if(m.gBlok)p.push('GAMA BLOK: '+(m.finBlok
+    ?'apertar <em>'+BOTOES[m.gBlok]+'</em> <em>desliga</em> o MOD — uma vez por aperto, como o FINALIZA.'
+    :'segurar <em>'+BOTOES[m.gBlok]+'</em> suspende enquanto pressionado.')+' <em>(RAM)</em>');
   if(m.passivo&&cat!=='nenhuma')p.push('PASSIVO: a entrada e os botões do GAMA <em>não chegam ao jogo</em>.');
   // v7m: sem ALFA o campo continua valendo — é ele que decide se os botões do GAMA passam.
   else if(m.passivo)p.push('PASSIVO sem ALFA: os botões do GAMA <em>não chegam ao jogo</em> (só acionam o MOD).');
@@ -6738,7 +6785,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.43" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.44" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7082,29 +7129,40 @@ function telaMod(A){
   // O campo "· enxerga" de cada gatilho. A chave so e gravada quando ligada, e e apagada
   // quando volta ao fisico — ver VE: MOD sem a opcao nao pode mudar de JSON.
   var VEOP=['FISICO','FISICO + DELTA'];
+  // 1.0.44: estas duas eram literais soltas em cinco campos. Nomeadas, elas entram na
+  // lista ROTULOS do testa_tabelas.py, que e a regra que o Daniel resumiu assim: o app
+  // e o aparelho nao podem dizer palavras diferentes para o mesmo campo, porque ele usa
+  // o controle numa mao e o celular na outra.
+  var GATMODO=['ALTERNA','FINALIZA'];
+  var BLOKMODO=['BLOQUEIO','FINALIZA'];
   function veFld(k){return fld('· enxerga',sel(m[k]?1:0,VEOP,function(v){
     if(v)m[k]=1;else delete m[k];up()}))}
   sg.appendChild(gg('2clk',[
     fld('2CLK',sel(m.g2clk,BOTOES,function(v){m.g2clk=v;up()})),
-    m.g2clk&&fld('· modo',sel(m.fin2clk,['ALTERNA','FINALIZA'],function(v){m.fin2clk=v;up()})),
+    m.g2clk&&fld('· modo',sel(m.fin2clk,GATMODO,function(v){m.fin2clk=v;up()})),
     m.g2clk&&veFld('ve2clk')]));
   sg.appendChild(gg('tog',[
     fld('TOGGLE',sel(m.gTog,BOTOES,function(v){m.gTog=v;up()})),
-    m.gTog&&fld('· modo',sel(m.finTog,['ALTERNA','FINALIZA'],function(v){m.finTog=v;up()})),
+    m.gTog&&fld('· modo',sel(m.finTog,GATMODO,function(v){m.finTog=v;up()})),
     m.gTog&&veFld('veTog')]));
   sg.appendChild(gg('hold',[
     fld('HOLD',sel(m.gHold,BOTOES,function(v){m.gHold=v;up()})),
     m.gHold&&fld('· tempo',sel(m.gHoldT,THOLD,function(v){m.gHoldT=v;up()})),
     m.gHold&&fld('· modo',sel(m.gHoldM,['APOS','ATE'],function(v){m.gHoldM=v;up()})),
-    m.gHold&&fld('· liga/desl',sel(m.finHold,['ALTERNA','FINALIZA'],function(v){m.finHold=v;up()})),
+    m.gHold&&fld('· liga/desl',sel(m.finHold,GATMODO,function(v){m.finHold=v;up()})),
     m.gHold&&veFld('veHold')]));
   sg.appendChild(gg('after',[
     fld('AFTER',sel(m.gAfter,BOTOES,function(v){m.gAfter=v;up()})),
     m.gAfter&&fld('· atraso',sel(m.gAfterT,TAFTER,function(v){m.gAfterT=v;up()})),
-    m.gAfter&&fld('· modo',sel(m.finAfter,['ALTERNA','FINALIZA'],function(v){m.finAfter=v;up()})),
+    m.gAfter&&fld('· modo',sel(m.finAfter,GATMODO,function(v){m.finAfter=v;up()})),
     m.gAfter&&veFld('veAfter')]));
+  // 1.0.44: o BLOK ganhou MODO e "enxerga", como os outros quatro. O campo de modo usa o
+  // mesmo delete-quando-zero do veFld: chave nova em todo MOD mudaria o selo de todo jogo.
   sg.appendChild(gg('blok',[
-    fld('BLOK',sel(m.gBlok,BOTOES,function(v){m.gBlok=v;up()}))]));
+    fld('BLOK',sel(m.gBlok,BOTOES,function(v){m.gBlok=v;up()})),
+    m.gBlok&&fld('· modo',sel(m.finBlok?1:0,BLOKMODO,function(v){
+      if(v)m.finBlok=1;else delete m.finBlok;up()})),
+    m.gBlok&&veFld('veBlok')]));
   A.appendChild(sg);
 
   var sd=document.createElement('section');sd.innerHTML='<h2>DELTA</h2>';
@@ -7304,7 +7362,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.43" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.44" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+
@@ -7405,8 +7463,14 @@ function telaInfo(A){
     ['Gatilho que enxerga o DELTA','Todo gatilho do GAMA lê o botão FÍSICO. Marcando "FISICO + DELTA" num gatilho, ele '+
      'passa a contar também o que OUTRO MOD escreve naquele botão — o AFTER no R2 que derruba a mira depois de um tiro '+
      'disparado por um MOD, por exemplo. Vale com uma volta (10 ms) de atraso; um MOD nunca enxerga o próprio DELTA; e '+
-     'TOUCH e SHARE não entram, porque nenhum MOD escreve neles. Só se marca aqui no app: pelo OLED não aparece, e o menu '+
-     'do aparelho a preserva.'],
+     'TOUCH e SHARE não entram, porque nenhum MOD escreve neles. Desde a 1.0.28 o campo também aparece no OLED, '+
+     'na tela de cada gatilho — e desde a 1.0.44 no BLOK.'],
+    ['O BLOK: bloqueio ou finalizador','O BLOK tem dois modos. Em BLOQUEIO, segurar o botão SUSPENDE a resposta '+
+     'do MOD e soltar a devolve: nada é desligado, o MOD volta como estava. Em FINALIZA, apertar DESLIGA o MOD, '+
+     'uma vez por aperto, e soltar não o traz de volta — quem religa é o ALFA ou outro gatilho. Para ligar e '+
+     'desligar no MESMO botão use um gatilho em ALTERNA, que é o que o BLOK não faz. Os dois modos aceitam '+
+     '"FISC+DLT", e aí o que vale é o botão escrito por outro MOD, sem ninguém tocar nele. BLOQUEIO e FISC são '+
+     'o padrão: um BLOK configurado antes da 1.0.44 continua se comportando igual.'],
     ['EXCL é por subida','O EXCL encerra este MOD no instante em que o alvo SOBE. Com o alvo já de pé, este MOD liga normalmente.'],
     ['Troca de domínio e L3 / R3','L1 + L3 e R1 + R3 são comandos fixos. Um MOD que usa L3 ou R3 pode trocar o domínio sem querer se for acionado com o L1 ou o R1 apertado.'],
     ['Ordem dos MODs','A posição na lista decide o desempate do bloqueio mútuo e a propagação em '+

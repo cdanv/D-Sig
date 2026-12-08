@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.43";
+const string DS_VERSAO    = "D-Sig 1.0.44";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -140,6 +140,7 @@ const string FN_FINAFT   = "AFTER";
 const string FN_BLOQ     = "BLOK";
 const string GTL_MODO_L  = "MODO:";
 const string GTL_ALT     = "ALTERNA";
+const string GTL_BLQ     = "BLOQUEIO";
 const string GTL_FIN     = "FINALIZA";
 const string GTL_VE_L    = "VE:";
 const string GTL_VE_FIS  = "FISICO";
@@ -392,6 +393,7 @@ int Gc_Lim               = 0;
 int Gc_Cp                = 0;
 int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
+define SHIFT_BLK_FIN     = 9;
 int Gat_Zona             = FALSE;
 int Gat_Lo               = 0;
 int Gat_Hi               = 0;
@@ -429,6 +431,7 @@ int Inst_Ativa = 0;
 int Hp_Travado = 0;
 int Hp_Press = 0;
 int Fz_Travado = 0;
+int Blk_Travado = 0;
 int Resp_Off_X = 0;
 int Resp_Off_Y = 0;
 int Src_Acima_Fonte = 0;
@@ -1101,7 +1104,8 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -1120,7 +1124,8 @@ function Mnu_Gama_Cfg() {
         } else if(Gc_Cp == 2) {
             Wz_Gatilho_Hold_Modo = !Wz_Gatilho_Hold_Modo;
         } else if(Gc_Cp == 3) {
-            Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
+            if(Gc_Tipo == 4) Wz_Fin = Wz_Fin ^ (1 << SHIFT_BLK_FIN);
+            else             Wz_Fin = Wz_Fin ^ (1 << Gatilho_Idx(Gc_Tipo));
         } else if(Gc_Cp == 4) {
             Wz_Fin = Wz_Fin ^ (1 << (SHIFT_VE + Gatilho_Idx(Gc_Tipo)));
         }
@@ -2493,10 +2498,31 @@ function Set_Blok(n, v) {
     if(n==16) Blk_16=v;   if(n==17) Blk_17=v;   if(n==18) Blk_18=v;
     if(n==19) Blk_19=v;   if(n==20) Blk_20=v;
 }
+function Blok_Ler(num, b) {
+    if((Msk_Ve >> (num - 1)) & 1) {
+        if(Ve_Liga(num, 4, b) && ((Dv_Agora >> b) & 1)) return 100;
+    }
+    return Ler_Btn_Fisico(b);
+}
 function BTN_FN_Bloqueia_v3(num) {
     Work_N = Get_Blok(num);
     if(!Work_N) return 0;
-    return Ler_Btn_Fisico(Work_N - 1);
+    if((Get_Fin(num) >> SHIFT_BLK_FIN) & 1) return 0;
+    return Blok_Ler(num, Work_N - 1);
+}
+function BTN_FN_Blok_Fin_v3(num) {
+    Work_N = Get_Blok(num);
+    if(!Work_N) return;
+    if(!((Get_Fin(num) >> SHIFT_BLK_FIN) & 1)) return;
+    if(Blok_Ler(num, Work_N - 1)) {
+        if(!((Blk_Travado >> (num - 1)) & 1)) {
+            Inst_Ativa = Inst_Ativa & (~(1 << (num - 1)));
+            Resp_Off_Desligar(num);
+            Blk_Travado = Blk_Travado | (1 << (num - 1));
+        }
+    } else {
+        Blk_Travado = Blk_Travado & (~(1 << (num - 1)));
+    }
 }
 function Get_Dly(n) {
     if(n <= 11) {
@@ -2675,6 +2701,7 @@ function Run_Instance_v3(num) {
     Gatilho_DUPLO_v3(num);
     BTN_FN_Finaliza_v3(num);
     BTN_FN_FinalAfter_v3(num);
+    BTN_FN_Blok_Fin_v3(num);
     Ve_On = FALSE;
     if(Get_Fonte_Passivo(num)) Suprime_Gatilhos(num);
     Religa_Fonte(num);
@@ -2851,6 +2878,7 @@ function Inicializar_Estado() {
     Hp_Travado = 0;
     Hp_Press = 0;
     Fz_Travado = 0;
+    Blk_Travado = 0;
     Bloq_Mask = 0;
     Excl_RespAnt = 0;
     Src_Acima_Fonte = 0;
@@ -3381,6 +3409,7 @@ function Recalc_Um(i) {
         Ve_Marcar(i, 1, Get_Gatilho_Final_Btn(i));
         Ve_Marcar(i, 2, Get_Gatilho_Hphold_Btn(i));
         Ve_Marcar(i, 3, Get_Gatilho_FinalAfter_Btn(i));
+        Ve_Marcar(i, 4, Get_Blok(i));
     }
 }
 function Recalc_Mascaras() {
@@ -3464,13 +3493,13 @@ function Ajust_Scr_4L() {
     if(Wz_SubCursor == 0) Wz_ScrTop = 0;
 }
 function Gc_Ultimo(t) {
-    if(t == 4) return 0;
+    if(t == 4) return 2;
     if(t == 2) return 4;
     if(t == 3) return 3;
     return 2;
 }
 function Gc_Campo(t, p) {
-    if(t == 4) return 0;
+    if(t == 4) { if(p == 0) return 0; if(p == 1) return 3; return 4; }
     if(p == 0) return 0;
     if(t == 2) return p;
     if(t == 3) { if(p == 1) return 1; return p + 1; }
@@ -5012,6 +5041,11 @@ function Print_Gama_Cfg_Row(t, p, y) {
     }
     if(Gc_Dcp == 3) {
         print(10, y, 0, 1, GTL_MODO_L[0]);
+        if(t == 4) {
+            if((Wz_Fin >> SHIFT_BLK_FIN) & 1) print(68, y, 0, 1, GTL_FIN[0]);
+            else                              print(68, y, 0, 1, GTL_BLQ[0]);
+            return;
+        }
         if((Wz_Fin >> Gatilho_Idx(t)) & 1) print(68, y, 0, 1, GTL_FIN[0]);
         else                               print(68, y, 0, 1, GTL_ALT[0]);
         return;
@@ -5121,6 +5155,7 @@ function Reset_Perfil() {
     Hp_Travado = 0xFFFFF;
     Hp_Press   = 0;
     Fz_Travado = 0xFFFFF;
+    Blk_Travado = 0xFFFFF;
     Ent_Trava  = 0xFFFFF;
     Tap_T     = 0;
     Vib_T     = 0;

@@ -68,6 +68,19 @@ Detalhes medidos, que o app não diz:
   medidos do **primeiro aperto ao segundo**, não entre eles: dois cliques de 160 ms cada
   não cabem na janela, mesmo sem pausa nenhuma. **É o único tempo do D-Sig que a pessoa
   não pode mudar.**
+- O **BLOK**, o sexto campo do GAMA e o que não é gesto de estado, ganhou um segundo modo
+  na 1.0.23/1.0.44 (pedido do Daniel, 08/12/2026) e passou a ter duas bordas, medidas lado
+  a lado no mesmo quadro de seis MODs:
+
+  | modo do BLOK | responde | atraso medido |
+  |---|---|---|
+  | **BLOQUEIO** (o padrão) | **entrada**: enquanto apertado, e devolve ao soltar | **0 ms** nos dois sentidos |
+  | **FINALIZA** | **borda do aperto**, uma vez por aperto, e soltar não devolve | **0 ms** |
+  | qualquer um, com **FISC+DLT** | o mesmo, lendo o que outro MOD escreveu no botão | **+10 ms** — uma volta |
+
+  Os **+10 ms** do `FISC+DLT` não são do BLOK: são de todo gatilho que enxerga o DELTA, e
+  já estavam medidos na 1.0.23. O gatilho lê o que o DELTA escreveu no quadro **anterior**,
+  porque o acumulador só fecha no fim da volta. É o mesmo número e a mesma razão.
 
 ### 3. As três saídas (DELTA)
 

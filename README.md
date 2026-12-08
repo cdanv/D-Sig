@@ -107,7 +107,44 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.43.** **Com o menu de configuração aberto, nada mais chega ao jogo.**
+**Versão 1.0.44.** **O GAMA BLOK agora bloqueia *ou* finaliza, e pode enxergar o DELTA.**
+
+O BLOK sabia uma coisa só: enquanto você segurava o botão, a resposta do MOD ficava
+suspensa; ao soltar, ela voltava. Era útil e era pouco — e o botão do BLOK era o único
+GAMA que **não** contava o que outro MOD escrevesse ali. Os outros quatro gatilhos
+ganharam essa opção na 1.0.23; o BLOK ficou de fora sem motivo que se sustentasse.
+
+Agora a tela do BLOK tem os mesmos três campos dos outros:
+
+| campo | valores | o que significa |
+|---|---|---|
+| botão | qualquer um | o botão do BLOK, como antes |
+| **MODO** | BLOQUEIO · FINALIZA | suspender enquanto segurado, **ou** desligar o MOD |
+| **VE** | FISC · FISC+DLT | só o botão físico, **ou** também o que um DELTA escreve nele |
+
+BLOQUEIO e FISC são o padrão e são o comportamento de sempre: **um BLOK já configurado
+não muda em nada.**
+
+**MODO FINALIZA** faz do BLOK um finalizador de verdade — aperta, o MOD desliga, e soltar
+**não** o traz de volta. Dispara uma vez por aperto, como o FINALIZA. A diferença entre os
+dois está em quem pode religar: o GAMA FINALIZA tem a opção **ALTERNA**, que liga e
+desliga no mesmo botão; o BLOK só desliga. Quem quer alternar usa o FINALIZA, que já faz
+isso — a mesma função em dois lugares da tela é o que este projeto evita.
+
+**VE FISC+DLT** vale nos dois modos, e é o que faltava para encadear MODs: um MOD que
+escreve **R1** pelo DELTA agora **suspende** — ou **desliga** — outro cujo BLOK está no
+**R1**, sem ninguém tocar no botão. As três regras dos outros gatilhos continuam valendo:
+o botão tem de ser um destino possível, **TOUCH** e **SHARE** não são, e **o MOD nunca
+enxerga o próprio DELTA**.
+
+Nada disso ocupou bit novo no MOD. Os dois campos moram na mesma palavra que já levava o
+modo e o VE dos outros quatro gatilhos, nos bits 8 e 9, que estavam vazios — e o bit 8 não
+foi escolhido: é exatamente onde a sequência dos outros quatro VE continua. É configuração
+de **RAM**, como o próprio BLOK sempre foi: vive até o Cronus desligar e o app a reaplica.
+
+### 1.0.43 — a regra dos dois menus, cumprida
+
+**Com o menu de configuração aberto, nada mais chega ao jogo.**
 
 São dois menus no Cronus, e eles sempre tiveram propósitos diferentes:
 
@@ -421,7 +458,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **36 verificações** que executam o script num
+Cada publicação passa por um portão de **37 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem
@@ -449,7 +486,7 @@ rodou no aparelho tem as SPVARs zeradas e é pulado.
 | `D-Sig.gpc` | o script avulso, sem comentários, pronto para o Zen Studio |
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado.** É o arquivo que se edita |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação** |
-| `ferramentas/testa_sim.py` | o portão: as 27 verificações, que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão: as 37 verificações, que **executam** o script |
 | `ferramentas/sim/` | o simulador — transpila o GPC para C e roda os cenários |
 | `ferramentas/decodifica.py` | lê um `.znbk` e mostra os MODs de cada slot; `--confere` compara com um script |
 

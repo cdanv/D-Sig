@@ -12,6 +12,9 @@
  *      mudou SEM levar o do ALT/FIN junto — eles moram na mesma palavra (SHIFT_VE)
  *   3. confere que o valor chega ao MOD (Get_Fin) ao sair da tela
  *   4. no HOLD, que tem cinco campos: a janela desliza no quinto e volta no primeiro
+ *   5. no BLOK, que ganhou MODO e VE na 1.0.44: confere que o MODO mexe no bit 9 e NAO
+ *      no bit 4, que e o VE do 2CLK — Gatilho_Idx(4) vale 4, e sem o desvio por
+ *      Gc_Tipo==4 o campo compartilhado apagaria a opcao de outro gatilho em silencio
  *
  * Uma versao sem o campo REPROVA aqui: ou o cursor nao alcanca a posicao do VE
  * (Gc_Ultimo menor), ou o RIGHT na ultima linha mexe no ALT/FIN em vez do VE.
@@ -24,8 +27,9 @@ int IV[64], OV[64], PV[64], PT[64], RT=10, PVAR[128]; long OPS=0;
 int RUMB=0, RUMBF=0, LEDS[4]; int SCREEN=0, CLS=0, PRINTS=0; long NGET=0, NSET=0;
 void gpc_init(void); void gpc_main(void); int Switch_Mode(int m);
 int Get_Fin(int n); int Gc_Ultimo(int t); int Get_Gatilho_FinalAfter_Btn(int n);
+int Get_Blok(int n);
 extern int MenuDin, MenuCursor, Wz_SubCursor, Wz_ScrTop, Wz_Fin, Total_Inst;
-extern int Wz_Gatilho_Lista_Cur, Wz_Gatilho_FA_Btn;
+extern int Wz_Gatilho_Lista_Cur, Wz_Gatilho_FA_Btn, Wz_Blok;
 static void step(int n){int i,t; for(t=0;t<n;t++){ for(i=0;i<64;i++){ if((IV[i]!=0)!=(PV[i]!=0))PT[i]=0; else PT[i]+=RT; OV[i]=IV[i]; } gpc_main(); for(i=0;i<64;i++)PV[i]=IV[i]; }}
 static void tap(int b){IV[b]=100;step(2);IV[b]=0;step(2);}
 #define R1 3
@@ -37,6 +41,7 @@ static void tap(int b){IV[b]=100;step(2);IV[b]=0;step(2);}
 #define DN 11
 #define L1 0
 #define SHIFT_VE 4
+#define SHIFT_BLK_FIN 9
 static int falhas=0;
 static void ver(const char*n,int ok){printf("  %s  %s\n",ok?"ok ":"NAO",n); if(!ok)falhas++;}
 /* o bit do VE e o do ALT/FIN do gatilho g, dentro da palavra em edicao */
@@ -105,12 +110,47 @@ int main(void){
   tap(DN);
   ver("DOWN no ultimo da a volta para o topo, e a janela com ele",
       Wz_SubCursor==0 && Wz_ScrTop==0);
-  /* --- 5. o BLOK nao ganhou campo: ele nao liga nem desliga --- */
+  /* --- 5. o BLOK tem TRES campos (1.0.44): botao, MODO, VE ---------------------
+   * Ate aqui o BLOK tinha um campo so, porque so sabia suspender. Agora ele e
+   * "bloqueio ou finalizador" e enxerga o DELTA como os outros quatro.
+   * A CONFERENCIA QUE IMPORTA e a do MODO. O campo 3 da tela e compartilhado: para os
+   * quatro primeiros gatilhos ele edita o bit Gatilho_Idx(t), e Gatilho_Idx(4) vale 4 —
+   * que e o bit do VE DO 2CLK. Sem o desvio por Gc_Tipo==4, mexer no modo do BLOK
+   * apagaria uma opcao de outro gatilho, em outra tela, sem nada na tela denunciando.
+   * E o tipo de defeito que o Daniel chama de comando alto invisivel, e por isso a
+   * verificacao olha o bit 4 ANTES e DEPOIS de cada toque no modo. */
   tap(L1); step(3);
   tap(DN); tap(DN);
   ver("DOWN 2x vai do HOLD ao BLOK", Wz_Gatilho_Lista_Cur==4);
   tap(X); ver("X abre a config do BLOK (103)", MenuDin==103);
-  ver("o BLOK segue com UMA posicao so", Gc_Ultimo(4)==0);
+  ver("o BLOK tem TRES posicoes: botao, MODO, VE", Gc_Ultimo(4)==2);
+  ver("e abre no topo", Wz_SubCursor==0 && Wz_ScrTop==0);
+  for(i=0;i<4;i++) tap(RTB);
+  ver("RIGHT 4x no botao do BLOK poe o R1 (indice 4)", Wz_Blok==4);
+  int ve2clk_antes = ve_de(0);
+  tap(DN);
+  ver("DOWN vai ao MODO (posicao 1)", Wz_SubCursor==1);
+  ver("um BLOK novo nasce em BLOQUEIO", ((Wz_Fin>>SHIFT_BLK_FIN)&1)==0);
+  tap(RTB);
+  ver("RIGHT no MODO poe FINALIZA (bit 9)", ((Wz_Fin>>SHIFT_BLK_FIN)&1)==1);
+  ver("e NAO mexeu no VE do 2CLK, que e o bit 4", ve_de(0)==ve2clk_antes);
+  tap(LT);
+  ver("LEFT volta a BLOQUEIO", ((Wz_Fin>>SHIFT_BLK_FIN)&1)==0);
+  ver("e o bit 4 continua intocado", ve_de(0)==ve2clk_antes);
+  tap(RTB);
+  ver("RIGHT poe FINALIZA de novo, para conferir a gravacao",
+      ((Wz_Fin>>SHIFT_BLK_FIN)&1)==1);
+  tap(DN);
+  ver("DOWN vai ao VE (posicao 2)", Wz_SubCursor==2);
+  ver("o VE do BLOK nasce em FISICO", ve_de(4)==0);
+  tap(RTB);
+  ver("RIGHT no VE do BLOK liga o +DELTA (bit 8)", ve_de(4)==1);
+  ver("e NAO mexeu no MODO, que mora dois bits ao lado",
+      ((Wz_Fin>>SHIFT_BLK_FIN)&1)==1);
+  tap(L1); ver("L1 volta a lista do GAMA (102)", MenuDin==102);
+  ver("o botao do BLOK foi gravado no MOD", Get_Blok(1)==4);
+  ver("o MODO:FINALIZA do BLOK foi gravado", (Get_Fin(1)>>SHIFT_BLK_FIN)&1);
+  ver("o VE do BLOK foi gravado", (Get_Fin(1)>>(SHIFT_VE+4))&1);
   printf("  %d falha(s)\n", falhas);
   return falhas ? 1 : 0;
 }
