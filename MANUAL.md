@@ -2068,6 +2068,38 @@ Os rodapés são três, e cada um diz o que aquela tela faz com `L1`/`R1`: `LT/R
 nas telas de campo, `X_CONFIG LR_PAG` nas duas que são listas de sub-itens (102 e 107), e
 `L2+UPDW MOVE` na lista de MODs, onde `L2` + `UP`/`DOWN` reordena.
 
+#### O rótulo do MOD: `MOD_nn`, ou o nome que o app deu
+
+Os trinta `const string LBL_nn` do script nasciam `"MOD_01"`..`"MOD_30"` e ficavam assim.
+Desde a **1.0.29/1.0.51** o app escreve neles, pela mesma estrada que já levava o nome do
+jogo e os quatro nomes de domínio: o `Print_Inst_Label` **não mudou**, e por isso o recurso
+**não custa um byte de código** no Cronus — o que muda é o texto do `const string`, não a
+contagem de nada.
+
+O teto é **7 caracteres**, e é medido, não escolhido. O rótulo é impresso em quatro `x`
+diferentes, e manda o mais apertado:
+
+| onde | `x` | o limite | cabem |
+|---|---:|---:|---:|
+| **cabeçalho do wizard** (`MenuDin` 100..107) | **78** | a borda, 128 | **7** — terminam em 127 |
+| cabeçalho, duas variantes | 72 · 70 | 128 | 8 |
+| lista do ZETA (`Print_Mod_Row_v3`) | 30 | 128 | 14 |
+| lista de MODs (`Print_Inst_Row`) | 5 | o indicador em 100 | 13 |
+
+São os mesmos 7 px por caractere que a v7i comprovou no aparelho (§6.6). O oitavo caractere
+a `x=78` iria a 134, e `MOD_01` — o rótulo de sempre — já ocupa 6 dos 7.
+
+**O `testa_tabelas.py` lê esses `x` do script** e exige que o teto do app caiba no mais
+apertado deles. É a única verificação do projeto que resolve um `x` que é *parâmetro* de
+função: o `LARGURA` da §6.6 só vê `print` com `x` literal, e aqui o `x` vem de quem chama.
+Mover a coluna sem baixar o teto reprova, e subir o teto sem mover a coluna também —
+medido nas duas direções.
+
+O nome é saneado pela **mesma regra** do nome do jogo e dos domínios (o `asciiOled`): acento
+vira a letra sem acento, aspas e barra invertida saem, `/*` e `//` são desarmados. Vazio, o
+OLED continua em `MOD_nn`. E a **Nota** do MOD, que é livre e longa, continua existindo só
+no app — ela vira comentário no script, e comentário o `limpar.py` apaga.
+
 #### As telas
 
 | tela | o que mostra |
@@ -2075,7 +2107,7 @@ nas telas de campo, `X_CONFIG LR_PAG` nas duas que são listas de sub-itens (102
 | **sem domínio** | o nome do jogo em duas linhas (`y=37` e `y=49`). No molde avulso sai `-TITULO-`, que é o que o app substitui |
 | **com domínio** | os quatro números `1 2 3 4` em `y=7`, o nome do domínio em fonte 1 no meio, e `D-Sig` embaixo |
 | **menu de status** | `Status_Menu` em fonte 1 e, embaixo, **a versão do build que está rodando** — `D-Sig RAM 1.0.22` |
-| **1 — lista de MODs** | `MOD_01`, `MOD_02`… duas por vez, com o `[+]` no fim |
+| **1 — lista de MODs** | o rótulo de cada MOD, duas por vez, com o `[+]` no fim — `MOD_01`, `MOD_02`… ou o **nome** que o app deu (1.0.29/1.0.51) |
 | **36 — PL_HAB** | `D1:` e `D2:` com `ON`/`OFF`, rolando para `D3` e `D4` |
 | **100 — ALFA** | a fonte, `MODO:` (`ATIVO`/`PASSIVO`) e `DELAY:` — **três linhas em `y=17/27/39`** |
 | **101 — BETA** | muda com a categoria da fonte; ver abaixo |

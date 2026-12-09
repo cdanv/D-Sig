@@ -1415,6 +1415,83 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.51 — o nome do MOD no OLED (09/12/2026)
+
+Pedido do Daniel: *"no OLED ao invés de ter MOD_01, MOD_02... poderia ter o nome que é
+carregado pelo app. Mas se isso não gerar custos"*. E a resposta ao "se" e que **nao gera**.
+
+#### Nao custou um byte, porque a estrada ja estava construida
+
+Os trinta `const string LBL_nn = "MOD_nn"` **ja existiam** e o `Print_Inst_Label` **ja os
+imprimia** em 13 lugares. E o app **ja reescreve `const string` do molde** desde a 1.0.11:
+o `GAME_NAME_1/2` do titulo e os quatro `MODE_Sn` dos dominios. Os LBL entraram na mesma
+lista. O que muda e o TEXTO do `const string`, nao a contagem de codigo — nenhuma funcao
+nova, nenhuma variavel nova, nenhum bit do registro de 96 tocado.
+
+O caminho caro era o outro, e foi descartado depois de orcado: guardar o nome no aparelho
+exigiria 30 inteiros, um par de arvores de despacho (~3.180 bytes de fonte, calibrado no
+`Get_Fin`/`Set_Fin`), 31 `const string` de um caractere e um impressor caractere a
+caractere — contra os 2.440 bytes que os LBL e o despacho atual devolveriam. Nao foi
+preciso: o nome nao precisa VIVER no aparelho, precisa CHEGAR nele.
+
+#### O teto e 7, e e medido
+
+O rotulo e impresso em quatro `x`, e manda o mais apertado:
+
+| onde | `x` | o limite | cabem |
+|---|---:|---:|---:|
+| **cabecalho do wizard** | **78** | a borda, 128 | **7** — terminam em 127 |
+| cabecalho, duas variantes | 72 - 70 | 128 | 8 |
+| lista do ZETA | 30 | 128 | 14 |
+| lista de MODs | 5 | o indicador em 100 | 13 |
+
+Os mesmos 7 px por caractere da v7i. O oitavo a `x=78` iria a **134**, e o `MOD_01` de
+sempre ja ocupava 6 dos 7 — e por isso o nome nao move nada na tela.
+
+**O portao LE os `x` do script** e exige que o teto do app caiba no mais apertado. E a
+unica verificacao do projeto que resolve um `x` que e PARAMETRO: o `LARGURA` da 1.0.1 so
+casa `print` com `x` literal, e aqui o `x` vem de quem chama — para a chamada de dentro do
+`Print_Inst_Row` ele resolve o `ITEM_X` pelo `define` e usa como limite o indicador
+impresso depois, na mesma linha.
+
+#### Nao e a Nota, e por que nao
+
+A lista de MODs do app ja mostrava a `nota` como titulo — mas a nota e livre, longa, e vira
+**comentario** no script, que o `limpar.py` apaga. Cortar a nota em 7 quebraria quem a usa
+como titulo. Entao o campo e novo (`nome`), com teto proprio, e a lista mostra **o nome
+primeiro, a nota depois**. A dica da tela diz, em uma linha, que a Nota so existe no app.
+
+#### Um lugar so, e as DUAS vias
+
+O `rotMod(j,i)` e o unico lugar que decide "nome ou MOD_nn", e passaram a usa-lo os 13
+pontos que escreviam `'MOD_'+String(k+1).padStart(2,'0')` a mao: a lista, o titulo, a area
+de transferencia, os avisos da auditoria e o `listaAlvos`. Esse ultimo ganhou um parametro
+`em`: quem queria `<em>` embrulhava com `.replace(/MOD_\d+/g, ...)` por fora, e com nome no
+lugar de `MOD_07` essa regex nao casa mais com nada.
+
+E a emissao e **uma lista so**, o `lbls(j)`, lida pelo `scriptCompleto` (o download) e pelo
+`codigo()` (a via de colar). Foi exatamente aqui que o projeto se machucou na 1.0.11, com o
+`MODE_S` saindo `D1..D4` numa via e certo na outra. So os MODs COM nome entram: sem nome o
+molde ja diz `MOD_nn`, e a via de colar fica curta.
+
+#### O portao e as cinco sabotagens
+
+Quinze afirmacoes novas no `testa_dom.js` e duas no `testa_tabelas.py`. Vistas falhar:
+
+| sabotagem | o que reprovou |
+|---|---|
+| `limpaMod` sem o `slice(0,MAXMOD)` | o corte, o teto dos LBL e a verificacao do portao de tabelas |
+| `MAXMOD = 9` | `MAXMOD (9) cabe no pior x do OLED` |
+| mover a coluna de 78 para **90 no script** | `o app deixa 7, e em x=90 so cabem 5` |
+| `limpaMod` sem o `asciiOled` | o acento, as aspas e o `/*` — os tres que quebram o `const string` |
+| tirar o `lbls()` de **uma** das vias | `a via de colar leva o mesmo` |
+
+A terceira e a que importa mais: ela prova que o numero no app nao e copiado do comentario,
+e sim conferido contra o script.
+
+**O script nao mudou**, so a string da versao. Os Builds do Zen Studio da 1.0.49 continuam
+valendo.
+
 ### 1.0.50 — quem encerra quem, pelo DELTA (09/12/2026)
 
 Pedido do Daniel: *"nos apps os aviso de mods que sao finalizados por outros mods nos

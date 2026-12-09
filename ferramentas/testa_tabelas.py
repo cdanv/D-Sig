@@ -344,7 +344,6 @@ for nome_app, nomes_gpc, desc in ROTULOS:
     diz(f'{nome_app} x {" + ".join(nomes_gpc)} ({desc})', va == vg,
         f'{va} nos dois' if va == vg else f'app {va}, script {vg}')
 
-print()
 print('--- LARGURA: toda string impressa cabe nos 128px do OLED ---')
 # A v7i perdeu o "A" do FINALIZA: 8 caracteres a x=75 terminam em 131. O conserto foi mover
 # a coluna para x=68, anotado num comentario — que nao compila. O FISC+DLT da 1.0.49 chega
@@ -363,6 +362,62 @@ for m in re.finditer(r'print\(\s*(\d+)\s*,\s*[^,]+,\s*0\s*,\s*1\s*,\s*(\w+)\[0\]
         _estouros.append(f'{nome} ("{_cs[nome]}", {len(_cs[nome])} chars) a x={x} termina em {fim}')
 diz(f'nenhuma string de fonte 1 passa dos {OLED_W}px', not _estouros,
     'todas cabem' if not _estouros else '; '.join(sorted(set(_estouros))[:4]))
+
+print()
+print('--- 1.0.51: o teto do nome do MOD e o que a coluna mais estreita do OLED tolera ---')
+# O nome do MOD vai para os const string LBL_nn, que o Print_Inst_Label imprime. O teto no
+# app (MAXMOD) nao pode ser um numero escolhido: ele e uma CONSEQUENCIA do x em que o
+# rotulo e impresso, e o LARGURA de cima nao consegue ve-lo — a regex dele exige x
+# literal, e aqui o x e PARAMETRO da funcao. Entao este bloco resolve os x na mao.
+#
+# O QUE REPROVA, E SAO AS DUAS DIRECOES PERIGOSAS: subir o MAXMOD sem mover a coluna
+# (texto fora da tela), e mover a coluna para a direita sem baixar o MAXMOD (o mesmo).
+# Um MAXMOD menor que o medido e so conservador, e passa — mas o numero medido e impresso
+# ao lado, para que a diferenca nunca seja silenciosa.
+_mx = tab_app('MAXMOD')
+if _mx is None:
+    m = re.search(r'var MAXMOD\s*=\s*(\d+)', app)
+    _mx = int(m.group(1)) if m else None
+_nm = []
+# 1) as chamadas com x literal: a borda e a tela, em 128
+for m in re.finditer(r'Print_Inst_Label\(\s*[^,]+,\s*(\d+)\s*,', g):
+    _nm.append((int(m.group(1)), OLED_W, 'x=' + m.group(1)))
+# 2) a chamada de dentro do Print_Inst_Row, cujo x vem de quem chama. Ali o limite nao e a
+# tela: e o indicador de estado impresso DEPOIS, na mesma linha (x=100 nas duas linhas).
+_row = re.search(r'function Print_Inst_Row\(idx, x, y\)\s*\{(.*?)\n\}', g, re.S)
+if not _row:
+    diz('o Print_Inst_Row existe', False, 'nao achei a funcao')
+elif 'Print_Inst_Label(idx + 1, x, y)' not in _row.group(1):
+    diz('o Print_Inst_Row imprime o rotulo', False, 'a chamada mudou de forma')
+else:
+    _ind = [int(v) for v in re.findall(r'print\(\s*(\d+)\s*,\s*y\s*,', _row.group(1))]
+    _lim = min(_ind) if _ind else OLED_W
+    _xs = set()
+    for c in re.finditer(r'Print_Inst_Row\(\s*[^,]+,\s*(\w+)\s*,', g):
+        v = c.group(1)
+        if v.isdigit(): _xs.add(int(v))
+        else:
+            d = re.search(r'define\s+%s\s*=\s*(\d+)' % re.escape(v), g)
+            if d: _xs.add(int(d.group(1)))
+    for x in sorted(_xs):
+        _nm.append((x, _lim, 'x=%d (lista, ate o indicador em %d)' % (x, _lim)))
+_cab = []
+if _mx is None:
+    diz('o app declara o teto do nome (MAXMOD)', False, 'nao achei o MAXMOD no app')
+elif not _nm:
+    diz('o script imprime o rotulo do MOD', False, 'nenhuma chamada de Print_Inst_Label')
+else:
+    _teto = min((lim - x) // LARG_CHAR for x, lim, _ in _nm)
+    _pior = [d for x, lim, d in _nm if (lim - x) // LARG_CHAR == _teto]
+    diz('MAXMOD (%d) cabe no pior x do OLED' % _mx, _mx <= _teto,
+        'a coluna mais estreita tolera %d (%s)' % (_teto, _pior[0]) if _mx <= _teto
+        else 'o app deixa %d, e em %s so cabem %d' % (_mx, _pior[0], _teto))
+    # e o app tem de CORTAR nesse teto, nao so declara-lo
+    diz('o app corta o nome no MAXMOD',
+        bool(re.search(r'function limpaMod\(t\)\{return asciiOled\(t\)\.slice\(0,MAXMOD\)', app)),
+        'limpaMod = asciiOled + slice(0,MAXMOD)')
+
+print()
 
 print()
 print('--- 1.0.43: o menu de configuracao suprime TUDO, nao 14 das 24 entradas ---')

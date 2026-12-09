@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.50">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.50">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.51">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.51">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.50" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.51" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.50";
+const string DS_VERSAO    = "D-Sig 1.0.51";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -5466,6 +5466,12 @@ function normMod(mm,idx){
   if(typeof mm.nota!=='string')mm.nota=(mm.nota==null)?'':String(mm.nota);
   // a nota vai para um comentario de uma linha no script; quebra de linha sairia dele
   if(/[\r\n\t]/.test(mm.nota))mm.nota=mm.nota.replace(/[\r\n\t]+/g,' ');
+  // 1.0.51: o nome vai para um const string e para o OLED. Aqui ele so vira string; o
+  // corte e o saneamento ASCII ficam no limpaMod, que e por onde TODA leitura passa —
+  // guardar o cru deixa o campo intacto se o teto mudar, e nao perde o que a pessoa
+  // digitou por causa de um corte feito no caminho de volta.
+  if(typeof mm.nome!=='string')mm.nome=(mm.nome==null)?'':String(mm.nome);
+  if(/[\r\n\t]/.test(mm.nome))mm.nome=mm.nome.replace(/[\r\n\t]+/g,' ');
   ['d1','d2','d3','d4','passivo','gHoldM','fin2clk','finTog','finHold','finAfter'].forEach(bit);
   // as quatro do "enxerga o DELTA": conserta se existir, apaga se estiver desligada, e
   // NUNCA cria (ver VE) — MOD sem a opcao tem de continuar com o mesmo JSON de antes
@@ -5757,7 +5763,7 @@ var NMOD=20;
 var ZEN_FOLGA=4, ZEN_MAX=5;
 var ZEN_TXT='O Cronus guarda 256 KB de scripts, e cada D-Sig ocupa cerca de 51 KB: '+
   'cabem 4 com folga, e um 5º só se os cinco forem dos menores.';
-function modVazio(){return{nota:'',d1:0,d2:0,d3:0,d4:0,fonte:0,passivo:0,mult:9,tin:1,tout:0,dir:1,
+function modVazio(){return{nota:'',nome:'',d1:0,d2:0,d3:0,d4:0,fonte:0,passivo:0,mult:9,tin:1,tout:0,dir:1,
   delay:0,gBlok:0,fin2clk:0,finTog:0,finHold:0,finAfter:0,g2clk:0,gTog:0,gHold:0,gHoldT:25,gHoldM:0,gAfter:0,gAfterT:5,
   tipo:0,dst:[0,0,0,0],tmp:[3,3,3,3],lat:4,autofim:0,modo:0,ciclos:0,excl:[],assoc:[],bloq:[]}}
 // O nome do dominio vai para um const string e e impresso em print(12,25,1,1,...).
@@ -5765,6 +5771,18 @@ function modVazio(){return{nota:'',d1:0,d2:0,d3:0,d4:0,fonte:0,passivo:0,mult:9,
 // Aspas e barra invertida quebrariam o const string e gerariam .gpc que nao
 // compila — mesmo tratamento que o nome do jogo recebe.
 var MAXDOM=9;
+// 1.0.51: O NOME DO MOD NO APARELHO. Ele vai para os const string LBL_nn, que o
+// Print_Inst_Label ja imprime em 13 lugares — a mesma estrada dos nomes de dominio, e
+// por isso NAO CUSTA UM BYTE de codigo no Cronus: o que muda e o texto, nao a contagem.
+//
+// 7 E MEDIDO, NAO ESCOLHIDO. Dos quatro x em que o rotulo e impresso, o pior e o
+// cabecalho do wizard, em x=78: a 7 px por caractere (LARG_FONTE[0], a largura que a v7i
+// comprovou no aparelho) sete caracteres terminam em 127 dos 128. O oitavo iria a 134.
+// Os outros tres toleram mais — 72 e 70 no cabecalho, 30 na lista do ZETA, e a lista
+// principal em x=5 so e limitada pelo indicador em x=100 —, mas quem manda e o menor.
+// O testa_tabelas.py le esses x do script e exige que este numero seja o que eles dao:
+// mexer na coluna sem mexer aqui reprova.
+var MAXMOD=7;
 // A QUEBRA DO NOME DO JOGO NAS DUAS LINHAS DO OLED.
 //
 // 17 e MEDIDO, nao escolhido: print(4,37,0,1,...), fonte 0 a 7 px por caractere
@@ -5810,6 +5828,11 @@ function quebraNome(t){
   return [l1,l2];
 }
 function limpaDom(t){return asciiOled(t).slice(0,MAXDOM)}
+function limpaMod(t){return asciiOled(t).slice(0,MAXMOD).trim()}
+// O rotulo do MOD, em UM lugar: o nome se houver, MOD_nn se nao. Tudo o que escreve o
+// nome de um MOD — a lista, o titulo, os avisos, o ZETA, o script — passa por aqui, para
+// que o app e o aparelho nao possam divergir numa via e concordar na outra.
+function rotMod(j,i){return limpaMod(j.mods[i]&&j.mods[i].nome)||('MOD_'+String(i+1).padStart(2,'0'))}
 function nomeDom(j,i){return limpaDom(j.dom&&j.dom[i])||('Dominio_'+(i+1))}
 function jogoVazio(){var m=[],i;for(i=0;i<NMOD;i++)m.push(modVazio());
   return{nome:'',cores:[3,6,9,12],dom:['','','',''],noZen:false,dcw:2,mods:m}}
@@ -5972,9 +5995,9 @@ function encerraPorDelta(j,i){
   j.mods.forEach(function(o,k){
     if(k===i)return;
     var a=elo(i,k);
-    if(a)sofre.push('MOD_'+String(k+1).padStart(2,'0')+' ('+a.join(', ')+')');
+    if(a)sofre.push(rotMod(j,k)+' ('+a.join(', ')+')');
     var b=elo(k,i);
-    if(b)causa.push('MOD_'+String(k+1).padStart(2,'0')+' ('+b.join(', ')+')')});
+    if(b)causa.push(rotMod(j,k)+' ('+b.join(', ')+')')});
   return {sofre:sofre, causa:causa}}
 function temDestino(m){return m.dst.some(function(d){return d>0})}
 // Destino de EIXO: LX, LY, RX, RY (indices 11 a 14 em DESTINOS).
@@ -6057,8 +6080,12 @@ function trocaMod(j,a,b){
 // Devolve o rotulo do MOD, ou null se ele nunca foi configurado.
 function nomeMod(j,i){var m=j.mods[i];
   if(!m.fonte&&!temGatilhoEstado(m)&&!temDestino(m))return null;
-  return'MOD_'+String(i+1).padStart(2,'0')}
-function listaAlvos(arr){return arr.map(function(i){return'MOD_'+String(i+1).padStart(2,'0')}).join(', ')}
+  return rotMod(j,i)}
+// 1.0.51: o em=1 embrulha cada alvo em <em>. Antes quem queria isso fazia
+// .replace(/MOD_\d+/g,...) em cima do resultado — e com nome no lugar de MOD_07 essa
+// regex nao casa mais com nada. Quem monta a lista e quem sabe onde ela termina.
+function listaAlvos(j,arr,em){return arr.map(function(i){
+  var r=rotMod(j,i);return em?'<em>'+r+'</em>':r}).join(', ')}
 
 // ---------- o resumo em português ----------
 function resumo(j,i){
@@ -6073,7 +6100,7 @@ function resumo(j,i){
   // o que aciona
   if(orfao){
     p.push('Sem ALFA e sem GAMA que ligue: sobe quando '+
-      listaAlvos(m.assoc).replace(/MOD_\d+/g,function(x){return'<em>'+x+'</em>'})+
+      listaAlvos(j,m.assoc,1)+
       ' sobe de fato (depois do DELAY dele, se houver), pelo ZETA ASSOC, e fica enquanto o alvo responder. '+
       'A intensidade vem do primeiro MOD com ALFA da cadeia.');
   } else if(cat==='nenhuma'){
@@ -6156,7 +6183,7 @@ function resumo(j,i){
       (m.ciclos?' Repete '+m.ciclos+'× e encerra.':' Repete enquanto acionado.'));
     if(disparoUnico(m))p.push('É um <em>disparo único</em>: acionar de novo durante a sequência a '+
       '<em>reinicia</em> do primeiro passo, não cancela.'+
-      (m.assoc.length?' Acionado enquanto '+listaAlvos(m.assoc)+' não responde, o toque é '+
+      (m.assoc.length?' Acionado enquanto '+listaAlvos(j,m.assoc)+' não responde, o toque é '+
         '<em>descartado</em>; se o alvo cair no meio, a sequência é encerrada e não retoma.':''));
   }
 
@@ -6195,10 +6222,10 @@ function resumo(j,i){
   if(vq.length)p.push('<em>Enxerga o DELTA</em> em '+vq.map(function(g){return g[2]+' ('+BOTOES[m[g[0]]]+')'}).join(', ')+
     ': além do botão físico, '+(vq.length>1?'esses gatilhos contam':'esse gatilho conta')+
     ' o que outro MOD escreve nele, com uma volta (10 ms) de atraso. <em>(RAM)</em>');
-  if(m.excl.length)p.push('ZETA EXCL <em>(RAM)</em>: é <em>encerrado</em> quando '+listaAlvos(m.excl)+
+  if(m.excl.length)p.push('ZETA EXCL <em>(RAM)</em>: é <em>encerrado</em> quando '+listaAlvos(j,m.excl)+
     ' sobe. Vale só no instante da subida: com o alvo já de pé, este MOD liga normalmente.');
-  if(m.assoc.length&&!orfao)p.push('ZETA ASSOC <em>(RAM)</em>: só responde <em>enquanto</em> '+listaAlvos(m.assoc)+' responder.');
-  if(m.bloq.length)p.push('ZETA BLOQ <em>(RAM)</em>: fica <em>suspenso</em> enquanto '+listaAlvos(m.bloq)+' responder.');
+  if(m.assoc.length&&!orfao)p.push('ZETA ASSOC <em>(RAM)</em>: só responde <em>enquanto</em> '+listaAlvos(j,m.assoc)+' responder.');
+  if(m.bloq.length)p.push('ZETA BLOQ <em>(RAM)</em>: fica <em>suspenso</em> enquanto '+listaAlvos(j,m.bloq)+' responder.');
   return p}
 
 // ---------- alertas ----------
@@ -6265,7 +6292,7 @@ function alertas(j,i){
     j.mods.forEach(function(o,k){
       if(k===i||!nomeMod(j,k))return;
       if(![1,2,3,4].some(function(n){return m['d'+n]&&o['d'+n]}))return;
-      if(o.dst.some(function(d){return d&&DESTINOS[d]===nb}))quem.push('MOD_'+String(k+1).padStart(2,'0'))});
+      if(o.dst.some(function(d){return d&&DESTINOS[d]===nb}))quem.push(rotMod(j,k))});
     if(!quem.length)O.push(g[2]+' marcado para enxergar o DELTA, mas nenhum outro MOD dos mesmos domínios escreve no '+
       nb+': por enquanto o gatilho vê só o botão físico.');
     else O.push(g[2]+' enxerga o '+nb+' escrito por '+quem.join(', ')+': cada vez que '+
@@ -6275,7 +6302,7 @@ function alertas(j,i){
   // Num STATIC isso costuma ser o desejado (a Corrida que volta ao andar); o que nao
   // pode e acontecer sem a tela ter dito. O disparo unico nao arma mais (ver resumo).
   if(cat==='nenhuma'&&temGatilhoEstado(m)&&m.assoc.length&&temDestino(m)&&!disparoUnico(m))
-    O.push('O gatilho liga este MOD mesmo enquanto '+listaAlvos(m.assoc)+' não responde: ele fica '+
+    O.push('O gatilho liga este MOD mesmo enquanto '+listaAlvos(j,m.assoc)+' não responde: ele fica '+
       '<em>armado</em>, sem saída, e a resposta sobe sozinha quando o alvo subir. Para desarmar, acione o gatilho de novo.');
   // 1.0.21: L1 + L3 e R1 + R3 sao os COMANDOS DE TROCA DE DOMINIO, fixos no script. Um
   // MOD que usa L3 ou R3 convive com eles no mesmo botao — medido: com o L1 segurado,
@@ -6318,7 +6345,7 @@ function alertas(j,i){
     A.push('O alvo MOD_'+String(t+1).padStart(2,'0')+' (ZETA ASSOC) não tem saída no DELTA — este MOD responderá livre.')});
   // excl e bloq no mesmo alvo
   m.excl.forEach(function(t){if(m.bloq.indexOf(t)>=0)
-    O.push('MOD_'+String(t+1).padStart(2,'0')+' está em ZETA EXCL e BLOQ: o EXCL sempre vence.')});
+    O.push(rotMod(j,t)+' está em ZETA EXCL e BLOQ: o EXCL sempre vence.')});
   // botão disputado
   var meus={};[['g2clk',m.g2clk],['gTog',m.gTog],['gHold',m.gHold],['gAfter',m.gAfter]]
     .forEach(function(g){if(g[1]){if(meus[g[1]])O.push('O botão '+BOTOES[g[1]]+
@@ -6326,10 +6353,10 @@ function alertas(j,i){
   j.mods.forEach(function(o,k){if(k===i)return;
     if(m.gHold&&o.gHold===m.gHold&&m.gHoldM!==o.gHoldM){
       var a=m.gHoldM?m.gHoldT:o.gHoldT, b=m.gHoldM?o.gHoldT:m.gHoldT;
-      if(a!==b)O.push('MOD_'+String(k+1).padStart(2,'0')+' usa o mesmo botão em modo oposto com tempo diferente — soltar entre '+
+      if(a!==b)O.push(rotMod(j,k)+' usa o mesmo botão em modo oposto com tempo diferente — soltar entre '+
         THOLD[Math.min(a,b)]+' e '+THOLD[Math.max(a,b)]+' não aciona nada.')}
     if(m.gHold&&o.g2clk===m.gHold&&m.gHoldM)
-      O.push('MOD_'+String(k+1).padStart(2,'0')+' usa GAMA 2CLK no mesmo botão: o primeiro clique já dispara este MOD.')});
+      O.push(rotMod(j,k)+' usa GAMA 2CLK no mesmo botão: o primeiro clique já dispara este MOD.')});
   // 1.0.27 CORRIGIDO: o teste era d>=12&&d<=15 — LY, RX, RY e UP —, deixando o LX de fora
   // e avisando num UP. Os eixos sao 11 a 14 (eixoDst). E sem ALFA a frase mentia: nao ha
   // ALFA para empurrar, e o sentido e o do SINAL.
@@ -6358,7 +6385,7 @@ function alertas(j,i){
     j.mods.forEach(function(o,k){
       if(k===i||!nomeMod(j,k)||!o.passivo||o.fonte!==m.fonte)return;
       if(![1,2,3,4].some(function(n){return m['d'+n]&&o['d'+n]}))return;
-      pas.push('MOD_'+String(k+1).padStart(2,'0'))});
+      pas.push(rotMod(j,k))});
     // v7n: era um alerta de "não vai funcionar", e não é isso — o MOD funciona normalmente.
     // O que não acontece é a entrada chegar ao jogo, porque a supressão é da ENTRADA.
     // 1.0.21 CORRIGIDO: a frase dizia sempre que a entrada "nao chega ao jogo". Quando o
@@ -6471,6 +6498,18 @@ function alertas(j,i){
 // v7m: o corte em 2047ms acabou — o resto da espera passou a ser guardado em RAM e o
 // combo cumpre o tempo cheio (ate 3s de espera, ate 3,75s de pausa). Nao ha mais o que avisar.
 
+// 1.0.51: as linhas de LBL_nn a trocar, para as DUAS vias do gerador. Devolve pares
+// [o que procurar no molde, o que por no lugar], e so para os MODs que tem nome: o
+// molde ja traz MOD_nn. Escrita uma vez porque conta escrita duas vezes diverge na
+// proxima mudanca — foi isso que fez o MODE_S sair como "D1".."D4" numa via e certo na
+// outra, ate a 1.0.11.
+function lbls(j){var r=[],k;
+  for(k=0;k<NMOD;k++){
+    var p=String(k+1).padStart(2,'0'), nm=limpaMod(j.mods[k].nome);
+    if(!nm)continue;
+    r.push(['const string LBL_'+p+' = "MOD_'+p+'";',
+            'const string LBL_'+p+' = "'+nm+'";'])}
+  return r}
 // ---------- gerador de código ----------
 function codigo(j){
   // O mesmo saneamento do scriptCompleto. Esta via nao tinha, e um nome com aspas
@@ -6484,6 +6523,7 @@ function codigo(j){
   L.push('const string GAME_NAME_1  = "'+qn[0]+'";');
   L.push('const string GAME_NAME_2  = "'+qn[1]+'";');
   for(var i=1;i<=4;i++)L.push('const string MODE_S'+i+'      = "'+nomeDom(j,i-1)+'";');
+  lbls(j).forEach(function(l){L.push(l[1])});
   L.push('');
   L.push('// ---- substitua a função update_leds() ----');
   L.push('function update_leds() {');
@@ -6715,6 +6755,10 @@ function scriptCompleto(j){
   for(i=1;i<=4;i++)
     t=t.replace('const string MODE_S'+i+'      = "Dominio_'+i+'";',
                 'const string MODE_S'+i+'      = "'+nomeDom(j,i-1)+'";');
+  // 1.0.51: os LBL_nn. So os MODs COM nome entram: sem nome o molde ja diz MOD_nn, e
+  // reescrever com o mesmo texto seria trabalho para nada. E a via de colar (o codigo())
+  // usa a MESMA lista, pela mesma razao — duas vias, um dado.
+  lbls(j).forEach(function(l){t=t.replace(l[0],l[1])});
   // update_leds com as cores dos dominios
   var ul=['function update_leds() {','    if(CurrentMode == 0) colorled(0,0,0,0);'];
   for(i=0;i<4;i++){var cr=CORES[j.cores[i]];
@@ -6932,7 +6976,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.50" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.51" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7087,7 +7131,7 @@ function telaJogo(A){
     var al=alertas(j,i), usado=nomeMod(j,i);
     var desc=usado?resumoLista(m):h('não configurado');
     b.innerHTML='<span class="id mono">'+String(i+1).padStart(2,'0')+'</span>'+
-      '<span class="t"><b>'+h(m.nota||('MOD_'+String(i+1).padStart(2,'0')))+'</b><s>'+desc+'</s></span>'+
+      '<span class="t"><b>'+h(limpaMod(m.nome)||m.nota||rotMod(j,i))+'</b><s>'+desc+'</s></span>'+
       (al.A.length?'<span class="tag al">'+al.A.length+'</span>':'')+
       (temVolatil(m)?'<span class="tag vo">RAM</span>':'')+
       (usado?'<span class="tag">'+['D1','D2','D3','D4'].filter(function(d,k){
@@ -7105,7 +7149,7 @@ function telaJogo(A){
       // Era 'alvo>20' escrito a mao, com NMOD=20 e indices 0..19: a seta para baixo
       // do ultimo MOD chamava trocaMod(j,19,20), o array crescia para 21 com o slot 19
       // undefined, a tela congelava e a proxima edicao PERSISTIA o estrago.
-      s.setAttribute('aria-label',(o[1]<0?'Subir ':'Descer ')+'MOD_'+String(i+1).padStart(2,'0'));
+      s.setAttribute('aria-label',(o[1]<0?'Subir ':'Descer ')+rotMod(j,i));
       if(alvo<0||alvo>=NMOD){s.disabled=true;s.style.opacity='.3'}
       else s.onclick=function(ev){ev.stopPropagation();
         trocaMod(j,i,alvo);grava(D);render()};
@@ -7158,7 +7202,8 @@ function telaJogo(A){
 
 function telaMod(A){
   var j=D.jogos[jg],m=j.mods[md];
-  $('titulo').innerHTML='MOD_'+String(md+1).padStart(2,'0')+
+  $('titulo').innerHTML=h(rotMod(j,md))+
+    (limpaMod(m.nome)?' <span class="sub">MOD_'+String(md+1).padStart(2,'0')+'</span>':'')+
     (m.nota?' <span class="sub">'+h(m.nota)+'</span>':'');
   $('volta').onclick=function(){tela='jogo';render()};
   var up=function(){grava(D);render()};
@@ -7180,7 +7225,21 @@ function telaMod(A){
   var ni=document.createElement('input');ni.type='text';ni.value=m.nota||'';
   ni.placeholder='para que serve este MOD';
   ni.oninput=function(){m.nota=ni.value;grava(D)};
-  sn.appendChild(fld('Nota',ni));A.appendChild(sn);
+  sn.appendChild(fld('Nota',ni));
+  // 1.0.51: o nome que o APARELHO mostra. Separado da nota de proposito: a nota e livre
+  // e vira comentario no script (que o limpar.py apaga), o nome tem teto de 7 e vai para
+  // o OLED. Juntar os dois cortaria a nota de quem ja a usa como titulo.
+  var nm=document.createElement('input');nm.type='text';nm.value=m.nome||'';
+  nm.maxLength=MAXMOD;nm.placeholder='até '+MAXMOD+' letras';
+  nm.setAttribute('aria-label','Nome no aparelho');
+  nm.oninput=function(){m.nome=nm.value;grava(D)};
+  sn.appendChild(fld('Nome no aparelho',nm));
+  var hn=document.createElement('p');hn.className='hint';
+  hn.textContent='É o que o OLED mostra no lugar de MOD_'+String(md+1).padStart(2,'0')+
+    ', em até '+MAXMOD+' caracteres — sete é o que caber na coluna mais estreita do '+
+    'aparelho. Vazio, o OLED continua em MOD_'+String(md+1).padStart(2,'0')+'. '+
+    'A Nota acima só existe aqui no app.';
+  sn.appendChild(hn);A.appendChild(sn);
   var s=document.createElement('section');s.innerHTML='<h2>Domínios</h2>';
   var bx=document.createElement('div');bx.style.display='flex';bx.style.gap='6px';
   [1,2,3,4].forEach(function(k){var b=document.createElement('button');b.className='btn sm';
@@ -7445,7 +7504,7 @@ function copiaMod(j,i){
   var m=j.mods[i], alvos={};
   ['excl','assoc','bloq'].forEach(function(r){alvos[r]=m[r].map(function(t){return j.mods[t]})});
   COPIA={mod:JSON.parse(JSON.stringify(m)),jogo:j,alvos:alvos,
-    de:'MOD_'+String(i+1).padStart(2,'0')+(j.nome?' de '+j.nome:'')}}
+    de:rotMod(j,i)+(j.nome?' de '+j.nome:'')}}
 function vagaMod(j){for(var k=0;k<NMOD;k++)if(!nomeMod(j,k))return k;return -1}
 // Devolve {i: posicao onde colou, semZeta: relacoes que nao vieram} ou null se nao colou.
 function colaMod(j){
@@ -7536,7 +7595,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.50" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.51" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

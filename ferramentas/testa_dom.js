@@ -337,4 +337,62 @@ const okTxt = /MOD_02 \(AFTER no <em>R1<\/em>\)/.test(rTxt);
 if(!okTxt) okenc = false;
 console.log(`${'o aviso nomeia o MOD e o gatilho'.padEnd(42)} ${String(okTxt).padEnd(13)} ${okTxt?'sim':'NAO'}`);
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar && okenc ? 0 : 1);
+// 1.0.51: O NOME DO MOD, E AS DUAS VIAS. O nome vai para os const string LBL_nn pelo
+// scriptCompleto (o download) e pelo codigo() (a via de colar). O defeito que esta
+// verificacao existe para pegar e o da 1.0.11, que o projeto ja pagou uma vez: o MODE_S
+// saia "D1".."D4" numa via e certo na outra, e ninguem viu. Aqui as duas lêem a MESMA
+// lista (o lbls()), e o teste confere que o que sai delas e igual.
+console.log(`\n${'o nome do MOD'.padEnd(46)} ${'resultado'.padEnd(16)} ok`);
+console.log('-'.repeat(72));
+let oknom = true;
+function conf(nome, vis, ok){
+  if(!ok) oknom = false;
+  console.log(`${nome.padEnd(46)} ${String(vis).slice(0,16).padEnd(16)} ${ok?'sim':'NAO'}`);
+}
+const jn = JSON.parse(JSON.stringify(j));
+for(let k = 0; k < jn.mods.length; k++) jn.mods[k] = w.modVazio();
+jn.mods[0] = Object.assign(w.modVazio(), {d1:1, tipo:0, dst:[1,0,0,0], nome:'SPRINT'});
+jn.mods[4] = Object.assign(w.modVazio(), {d1:1, tipo:0, dst:[2,0,0,0]});
+conf('com nome, o rotulo e o nome', w.rotMod(jn, 0), w.rotMod(jn, 0) === 'SPRINT');
+conf('sem nome, o rotulo e MOD_nn', w.rotMod(jn, 4), w.rotMod(jn, 4) === 'MOD_05');
+// o saneamento: acento, aspas, /* e o corte. O OLED do Cronus so tem ASCII 32..126.
+conf('acento vira a letra sem acento', w.limpaMod('Veículo'), w.limpaMod('Veículo') === 'Veiculo');
+conf('corta no MAXMOD', w.limpaMod('ABCDEFGHIJ'), w.limpaMod('ABCDEFGHIJ').length === w.MAXMOD);
+conf('aspas nao sobrevivem', JSON.stringify(w.limpaMod('a"b')), !/["\\]/.test(w.limpaMod('a"b')));
+conf('/* nao abre comentario', w.limpaMod('a/*b'), !/\/\*/.test(w.limpaMod('a/*b')));
+// AS DUAS VIAS. O download troca a linha dentro do molde (que tem DOIS LBL por linha); a
+// via de colar emite a linha pronta. O texto do const string tem de ser o mesmo nas duas.
+const sc = w.scriptCompleto(jn), co = w.codigo(jn);
+function lbl(txt, nn){
+  const m = new RegExp('const string LBL_' + nn + ' = "([^"]*)";').exec(txt);
+  return m ? m[1] : null;
+}
+conf('o download leva o nome', lbl(sc, '01'), lbl(sc, '01') === 'SPRINT');
+conf('a via de colar leva o mesmo', lbl(co, '01'), lbl(co, '01') === lbl(sc, '01'));
+conf('MOD sem nome fica MOD_nn no script', lbl(sc, '05'), lbl(sc, '05') === 'MOD_05');
+conf('e nao entra na via de colar', lbl(co, '05'), lbl(co, '05') === null);
+// nenhum LBL do script baixado pode passar do teto, qualquer que seja o que foi digitado
+const jx = JSON.parse(JSON.stringify(jn));
+jx.mods[0].nome = 'ACELERADOR DO CARRO';
+const todos = (w.scriptCompleto(jx).match(/const string LBL_\d\d = "([^"]*)";/g) || [])
+  .map(function(l){ return /"([^"]*)"/.exec(l)[1] });
+const maior = todos.reduce(function(a, b){ return b.length > a.length ? b : a }, '');
+conf('nenhum LBL passa do MAXMOD', maior.length, todos.length > 0 && maior.length <= w.MAXMOD);
+// e o script gerado com um nome cheio de armadilhas continua com as aspas equilibradas
+jx.mods[4] = Object.assign(w.modVazio(), {d1:1, tipo:0, dst:[2,0,0,0], nome:'a"/*b'});
+const lin = w.scriptCompleto(jx).split('\n').filter(function(l){ return /LBL_05/.test(l) })[0] || '';
+conf('nome hostil nao quebra a linha', lin.trim().slice(0, 16),
+  (lin.match(/"/g) || []).length % 2 === 0 && !/\/\*/.test(lin));
+// a AUDITORIA passou a nomear o MOD pelo nome: era por ela que MOD_07 aparecia cru
+const jz = JSON.parse(JSON.stringify(jn));
+jz.mods[0].excl = [4]; jz.mods[0].bloq = [4];
+const txtz = w.alertas(jz, 0).O.concat(w.alertas(jz, 0).A).join(' | ');
+jz.mods[4].nome = 'MIRA';
+const txtn = w.alertas(jz, 0).O.concat(w.alertas(jz, 0).A).join(' | ');
+conf('a auditoria nomeia o alvo pelo nome', /MIRA/.test(txtn), /MIRA/.test(txtn));
+conf('e diz MOD_nn quando ele nao tem nome', /MOD_05/.test(txtz), /MOD_05/.test(txtz));
+// e copiar/colar leva o nome: ele e campo do MOD como qualquer outro
+w.D.jogos[0] = jn; w.jg = 0; w.copiaMod(jn, 0);
+conf('a area de transferencia leva o nome', w.COPIA.mod.nome, w.COPIA.mod.nome === 'SPRINT');
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar && okenc && oknom ? 0 : 1);
