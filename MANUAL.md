@@ -222,8 +222,8 @@ ao jogo. PASSIVO = sinal suprimido.
 
 As duas últimas linhas são a parte que mais se esquece: **com a fonte em `---` o campo
 continua valendo, e é ele que decide se os botões do GAMA chegam ao jogo.**
-`Suprime_Gatilhos(num)` zera os cinco — BLOK, 2CLK, TOGGLE, HOLD e AFTER —, e é chamada em
-três pontos do `Run_Instance_v3`, incluindo **dentro da trava de entrada**: travada, a
+`Suprime_Gatilhos(num)` percorre os cinco — BLOK, 2CLK, TOGGLE, HOLD e AFTER —, e é chamada
+em três pontos do `Run_Instance_v3`, incluindo **dentro da trava de entrada**: travada, a
 instância não detecta nem responde, mas ainda suprime, senão o botão vazaria para o jogo
 justamente quando o MOD está em silêncio.
 
@@ -1560,6 +1560,27 @@ suspensão: **pausa e retoma.** Os dois caminhos que suspendem congelam, e é co
    configurado. As duas leem a **mesma função** (`gamaSoltura`), porque conta repetida é
    conta que diverge na próxima mudança; o `testa_dom.js` compara as duas em oito casos e
    falha se divergirem.
+
+6. **O aviso do gesto inerte não existe no OLED** — *parado em 09/12/2026, a pedido do
+   Daniel ("deixe quieto, por enquanto"), e com o motivo medido.* O aviso do item 5 mora
+   só no app: na auditoria desde a 1.0.18 e na tela do GAMA desde a 1.0.47. Na tela do
+   Cronus, quem escolhe HOLD em ATÉ ou AFTER num MOD de DELTA DIRECT sem ALFA não é
+   avisado de nada.
+
+   **A geometria é o que trava.** A tela 103 (`GAMA`, config de um gatilho) usa quatro
+   linhas — cabeçalho, botão, `MODO:` e `VE:` — e sobra **uma**, a de `y=52`, que nas
+   outras telas é a dos comandos. Na fonte `f0`, a 7 px por caractere, começando em `x=5`,
+   cabem **17 caracteres**. A frase mais curta do app tem bem mais, e encurtá-la até caber
+   produziria sigla — que numa ferramenta de acessibilidade é pior que silêncio, pela mesma
+   regra que mantém o aviso do app escondido quando não há gesto inerte configurado.
+
+   **E há uma segunda dificuldade, que não é de espaço:** a condição é do MOD inteiro, não
+   do gatilho. O `gamaSoltura` precisa saber se *sobra* algum gesto apertado e qual é o
+   DELTA — e a tela 103 mostra **um** gatilho de cada vez. O aviso teria de nascer na tela
+   102 (a lista) ou na do DELTA, que são outras duas telas, não esta.
+
+   Fica anotado para não reabrir a discussão do zero. Se um dia entrar, o lugar provável é
+   um marcador de um caractere na lista da tela 102, não uma frase.
 
 ---
 
