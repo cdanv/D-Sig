@@ -47,6 +47,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/oled/padrao.py` | **a fonte única da arte do OLED.** Dele saem os PNGs de revisão, o `timbre.png` e o código das telas |
 | `ferramentas/oled/png2gpc.py` | PNG de 1 bit → `const image` do GPC, no formato que o compilador exige |
 | `ferramentas/sim/` | **o simulador.** Oito arquivos: `gpc2c.py` (transpilador GPC→C), `gpcrt.h` (runtime das primitivas) e os seis cenários em C — `harness`, `fuzz`, `tri`, `zeta`, `mig`, `beta` |
+| `ferramentas/diag.py` | **o unico instrumento que sai do simulador.** Monta duas builds descartaveis que medem o tempo da volta no aparelho pelo `get_rtime()`, porque o `sim/gpcrt.h` o define como a constante 10 e a saturacao e estruturalmente inacessivel ali. A de diagnostico poe o tempo e o maior ja visto em RX e RY, que o PLOT do Device Monitor grafa; a de **controle** poe um laco de desperdicio em rampa, e existe porque leitura que nao pode subir nao prova nada. `python3 ferramentas/diag.py <entrada.gpc> <saida.gpc> [controle]` |
 | `ferramentas/empacotar.py` | monta o repositório no layout público **e roda o `embutir.py` de dentro da cópia**, reprovando se ele não publicar o mesmo SHA-256. Roda tanto da bancada de desenvolvimento quanto de um clone: `python3 ferramentas/empacotar.py [destino]`. Recusa destino cujo apagamento levaria o projeto junto (`.`, `..`, `ferramentas`) |
 
 A cadeia da arte é reproduzível a partir do repositório: `python3 oled/padrao.py`
