@@ -1445,7 +1445,7 @@ linha de codigo**.
 |---|---|---|
 | onde | `Sup_nn`, 30 inteiros novos | **bits 10-14 do `Fin_NN`**, que ja existia |
 | indexacao | arvore `Get_Sup`/`Set_Sup` nova | `SHIFT_SUP + Gatilho_Idx(g)` — a conta do VE |
-| custo | **+1.088 B, +30 slots, +30 de pilha** (medido no Build de 08/12) | **0 variavel, 0 slot, 0 pilha** |
+| custo | **+1.088 B, +30 slots, +30 de pilha** (sonda do Build de 08/12) | **+80 B, 0 slot, 0 pilha** (Build de 09/12) |
 | migracao | — | **nenhuma** |
 
 A funcao e uma linha, `Sup_Passa(num, g)`, e e **pura** — so le o `Fin_NN`, nao suja
@@ -1463,6 +1463,28 @@ e escrever uma divergencia futura.
 **A polaridade e invertida de proposito:** bit **ligado** = excecao (ATIVO), zero = cala. O
 `Fin_NN` nasce em zero no boot, logo nenhum MOD gravado muda, e o menu do OLED preserva a
 palavra sem precisar de campo novo — o mesmo precedente do VE.
+
+#### O preco, medido no compilador
+
+O Build de 09/12/2026 (Zen Studio v1.0.13, FW 2.4.2) nos quatro scripts, com o `PIOR_CASO`
+trazendo tambem as cinco excecoes marcadas em todos os MODs:
+
+| | byte size | delta | variable slots | peak stack |
+|---|---:|---:|---:|---:|
+| antiga, 0 MOD | 55.568 — 84,81% | **+80** | 523 | 555 |
+| antiga, **20 MODs** | 56.784 — 86,67% | **+80** | **523** | **555** |
+| RAM, 0 MOD | 59.008 — 90,06% | **+80** | 638 | 670 |
+| RAM, **30 MODs** | **60.832 — 92,85%** | **+80** | **638** | **670** |
+
+Zero erros e zero avisos nos quatro. **+80 bytes, o mesmo numero nos quatro**, e slots e
+pilha exatamente iguais aos da versao anterior: 523 e 523, 638 e 638, 555 e 555, 670 e 670.
+O "0 variavel, 0 slot, 0 pilha" da tabela acima deixou de ser desenho e virou medida.
+
+E uma estimativa minha errou para mais: pela regra dos ~15 bytes compilados por linha, as
+16 linhas de fonte dariam ~240 bytes. Deram **80**. A regra vale para funcao nova; guarda
+curta dentro de linha que ja existe custa bem menos — ela e teto, nao previsao.
+
+Sobram **4.688 bytes (7,15%)** no pior caso de 30 MODs, e **8.736 (13,33%)** no de 20.
 
 #### O que ficou de fora, e quem o derrubou
 

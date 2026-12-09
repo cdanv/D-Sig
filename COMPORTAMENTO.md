@@ -356,6 +356,44 @@ acrescentou um global **e** uma função com parâmetros (`Blok_Ler(num, b)`), e
 mexeu sozinha. **A contabilidade exata do +2 não está medida**, e não vou inventá-la: o que
 está medido é que a regra geral era larga demais.
 
+#### O preço do MODO por entrada — os quatro Builds de 09/12/2026
+
+A 1.0.31/1.0.52 deu a cada entrada do GAMA a sua própria exceção ao PASSIVO (item 6). No
+fonte são **16 linhas**: um `define`, a função `Sup_Passa` de uma linha, e as cinco linhas
+do `Suprime_Gatilhos` ganhando uma guarda cada. Medido nos mesmos quatro scripts, pelo
+mesmo compilador, com o `PIOR_CASO` agora trazendo também as cinco exceções marcadas em
+**todos** os MODs:
+
+| | byte size | Δ | variable slots | peak stack |
+|---|---:|---:|---:|---:|
+| antiga, 0 MOD | 55.568 — 84,81% | **+80** | 523 — 51,27% | 555 — 54,20% |
+| antiga, **20 MODs** | 56.784 — 86,67% | **+80** | **523** | **555** |
+| RAM, 0 MOD | 59.008 — 90,06% | **+80** | 638 — 62,55% | 670 — 65,43% |
+| RAM, **30 MODs** | **60.832 — 92,85%** | **+80** | **638** | **670** |
+
+Zero erros e zero avisos nos quatro. Zen Studio v1.0.13, FW 2.4.2.
+
+**+80 bytes, o mesmo número nos quatro** — como os +384 do BLOK, e pela mesma razão: o diff
+é idêntico nas duas linhas e não depende de quantos MODs existem. E desta vez nem os
+`PIOR_CASO` se afastaram: as cinco exceções entraram nos literais do `Zeta_Fin` sem
+atravessar fronteira de alinhamento nenhuma, ao contrário do que aconteceu com o BLOK.
+
+**Os slots e a pilha não se mexeram: 523 e 523, 638 e 638, 555 e 555, 670 e 670.** É a
+confirmação, no compilador, do que o item 6 afirmava pelo desenho — o recurso mora em bits
+de uma palavra que já existia, não em variável nova. A alternativa que foi descartada, a
+máscara `Sup_nn`, tinha sido medida pela sonda em **+1.088 bytes, +30 slots e +30 de
+pilha**: o desenho que entrou custou **1/13 dos bytes e nada do resto**.
+
+**E uma estimativa minha errou, para mais.** Pela regra dos ~15 bytes compilados por linha
+de fonte, que este arquivo usa para orçar, 16 linhas dariam ~240 bytes. **Deram 80.** A
+regra foi tirada de versões que acrescentavam funções inteiras; guarda curta dentro de
+linha existente custa bem menos. Quem for orçar pela regra, orce sabendo que ela é teto,
+não previsão.
+
+**Sobram 4.688 bytes (7,15%)** no pior caso de 30 MODs — eram 4.768. Na linha antiga, onde
+o teto é 20, sobram **8.736 (13,33%)**. E o custo por MOD de carga continua em **60,8
+bytes** nas duas linhas, o mesmo número dos Builds de 08/12.
+
 ### 9. O contato involuntário — a medição que o propósito do projeto pede
 
 **Não existe tempo mínimo de contato no D-Sig.** Um quadro — 10 ms — é um aperto completo.
@@ -783,7 +821,7 @@ para aquela sonda **não foram gastos**:
 |---|---|---|
 | onde mora | `Sup_nn`, 30 inteiros novos | **bits 10-14 do `Fin_nn`**, que já existia |
 | indexação | árvore `Get_Sup`/`Set_Sup` nova | `SHIFT_SUP + Gatilho_Idx(g)` — a conta do VE, BLOK caindo no 14 |
-| custo | +1.088 B, +30 slots, +30 pilha | **0 variável, 0 slot, 0 pilha** |
+| custo | +1.088 B, +30 slots, +30 pilha | **+80 B, 0 slot, 0 pilha** — medido no Build de 09/12, abaixo |
 | trava de repouso | necessária | **não existe**: nada é condicional |
 | migração | — | **nenhuma** |
 
@@ -791,6 +829,10 @@ A migração é zero por uma escolha de polaridade: o bit **ligado** é a exceç
 zero cala. O `Fin_nn` nasce em zero no boot, e o `embutir.py` confirmou: os dois hashes de
 comportamento ficaram **inalterados desde a 1.0.30**, com as 38 verificações antigas
 passando. Neutralidade medida, não afirmada.
+
+E o preço também não ficou em desenho: o Build de 09/12/2026 (item 8) mediu **+80 bytes e
+zero slot, zero pilha** nos quatro scripts. O pior caso de 30 MODs fechou em **60.832 bytes
+(92,85%)**, com 0 erros e 0 avisos.
 
 #### O que ficou de fora, e por quê
 
@@ -942,8 +984,9 @@ Os `+30` são exatamente as 30 variáveis `Sup_nn`, e os dois andaram na mesma m
 (item 8) subiram **1** slot e **2** de pilha, porque levavam também uma função nova com
 parâmetros. Nenhum dos dois é problema de qualquer forma — 65% e 68%.
 
-**Sobram 3.680 bytes depois das árvores** — eram 4.080, e o BLOK bimodal da 1.0.23/1.0.44
-gastou 400 deles (item 8). O passo 2 inteiro ainda tem três peças que
+**Sobram 3.600 bytes depois das árvores** — eram 4.080; o BLOK bimodal da 1.0.23/1.0.44
+gastou 400 deles e o MODO por entrada da 1.0.31/1.0.52 gastou 80 (item 8), deixando 4.688
+antes das árvores. O passo 2 inteiro ainda tem três peças que
 saem deles: a linha de emissão por MOD no `Config_Inicial` (~450, pelos ~15 bytes por linha
 que os Builds dão), a avaliação da máscara no pipeline, e a tela do OLED para editá-la.
 Cabe — **mas as três últimas são estimativa**, e por isso a ordem de trabalho é
