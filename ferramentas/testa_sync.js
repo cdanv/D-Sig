@@ -12,12 +12,15 @@
 //   4. mudanca nos DOIS lados nao e resolvida sozinha: o app PERGUNTA
 //   5. o token NAO entra no D, e portanto nao sai no Exportar / importar
 //   6. um 401 nao apaga nada: vira mensagem e a biblioteca local fica
+//   7. a GUARDA DE LINHA (1.0.48): biblioteca da outra linha nao e lida nem sobrescrita, e
+//      a chave da outra linha e recusada ao ser colada — com os controles que provam que
+//      nada disso recusa os gists e as chaves que ja existiam
 //
 // uso: node testa_sync.js <index.html>
 const { JSDOM } = require('jsdom'); const fs = require('fs');
 const ARQ = fs.readFileSync(process.argv[2], 'utf8');
-let falhas = [];
-function conf(nome, ok, det) { if (!ok) falhas.push(nome + (det ? ': ' + det : '')); }
+let falhas = [], afirm = 0;
+function conf(nome, ok, det) { afirm++; if (!ok) falhas.push(nome + (det ? ': ' + det : '')); }
 
 // ---- o gist falso -------------------------------------------------------------------
 const nuvem = { id: null, conteudo: null, chamadas: 0, erro: null };
@@ -136,6 +139,56 @@ function espera(p) { return Promise.resolve(p); }
   conf('um 401 vira mensagem', /401/.test(A.SYNC_EST), 'estado: ' + A.SYNC_EST);
   conf('e a biblioteca local fica', JSON.stringify(A.D) === antes);
 
+  // 7. A GUARDA DE LINHA. As duas linhas guardam o MOD em formatos diferentes desde a
+  // 1.0.2, e ate a 1.0.47 o gist nao as distinguia. Este bloco roda nas DUAS linhas sem
+  // mudar: descobre a sua pelo syncLinha() e fabrica a outra.
+  const minha = A.syncLinha(), outra = minha === 'ram' ? 'base' : 'ram';
+  conf('a linha deste app e reconhecida', minha === 'ram' || minha === 'base', String(minha));
+  conf('o gist escrito leva o marcador da linha',
+    JSON.parse(nuvem.conteudo).linha === minha, 'marcador: ' + JSON.parse(nuvem.conteudo).linha);
+  function baseA() {
+    A.D.jogos = [Object.assign(A.jogoVazio(), { nome: 'BASE A' })]; A.grava(A.D);
+    A.lsPoe(A.SK_REV, '0'); A.lsPoe(A.SK_SUJO, '0');
+  }
+  // rev 99 para o app querer PUXAR; sujo=0 para nao cair no conflito.
+  async function leu(extra) {
+    baseA();
+    nuvem.conteudo = JSON.stringify(Object.assign({ rev: 99, quando: Date.now(),
+      aparelho: 'O OUTRO', lib: { jogos: [Object.assign(A.jogoVazio(),
+        { nome: 'DA NUVEM' })] } }, extra));
+    await espera(A.syncAgora(true));
+    return { puxou: A.D.jogos[0].nome === 'DA NUVEM', est: A.SYNC_EST };
+  }
+  const r7a = await leu({ linha: outra, app: 'nao importa' });
+  conf('biblioteca da outra linha NAO e puxada', !r7a.puxou);
+  conf('e a recusa nomeia as duas linhas', /D-Sig/.test(r7a.est) && /linhas guardam/.test(r7a.est),
+    r7a.est);
+  const r7b = await leu({ linha: minha });
+  conf('controle: biblioteca da MESMA linha e puxada', r7b.puxou, r7b.est);
+  // sem 'linha', o 'app' serve de pista — mas so com versao completa.
+  const vOutra = outra === 'ram' ? 'D-Sig RAM 1.0.20' : 'D-Sig 1.0.20';
+  const r7c = await leu({ app: vOutra });
+  conf('sem marcador, o app com versao da outra linha tambem recusa', !r7c.puxou, r7c.est);
+  const r7d = await leu({});
+  conf('controle: gist sem marcador E sem app e aceito (nao quebra o que existe)',
+    r7d.puxou, r7d.est);
+  const r7e = await leu({ app: 'D-Sig' });
+  conf('controle: app "D-Sig" pelado e aceito (e o fallback do versaoDSig, nao uma linha)',
+    r7e.puxou, r7e.est);
+  // A CHAVE, que e o momento em que o erro acontece.
+  const ch = A.syncChave(), pt = A.atob(ch).split('\n');
+  conf('a chave da 1.0.48 leva a linha', pt.length === 3 && pt[2] === minha, 'partes: ' + pt.length);
+  conf('a chave da propria linha e aceita', A.syncAbrirChave(ch) === true);
+  const chOutra = A.btoa(pt.slice(0, 2).concat([outra]).join('\n'));
+  const r7f = A.syncAbrirChave(chOutra);
+  conf('a chave da outra linha e recusada COM MOTIVO', typeof r7f === 'string', String(r7f));
+  conf('e o motivo diz que nada foi lido nem enviado',
+    typeof r7f === 'string' && /nada foi lido nem enviado/.test(r7f), String(r7f));
+  conf('controle: a chave de duas partes (ate a 1.0.47) continua valendo',
+    A.syncAbrirChave(A.btoa(pt.slice(0, 2).join('\n'))) === true);
+  conf('controle: chave malformada continua sendo false, nao motivo',
+    A.syncAbrirChave('nao e base64 nenhum @@@') === false);
+
   if (falhas.length) { console.log('FALHAS:\n  ' + falhas.join('\n  ')); process.exit(1); }
-  console.log('ok — 2 aparelhos, ' + nuvem.chamadas + ' chamadas ao gist falso, 16 afirmacoes');
+  console.log('ok — 2 aparelhos, ' + nuvem.chamadas + ' chamadas ao gist falso, ' + afirm + ' afirmacoes');
 })().catch(e => { console.log('EXCECAO: ' + (e && e.stack || e)); process.exit(1) });

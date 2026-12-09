@@ -2271,7 +2271,16 @@ no aparelho**.
    da versão do script de propósito, e o comentário do código avisa: incrementar aqui sem
    incrementar no app **faz os dois divergirem em silêncio**, que é o único jeito deste
    sistema falhar sem dar sinal. Fica anotado; não há pedido.
-3. **A sincronização não distingue as linhas.** Uma chave gerada no D-Sig-RAM aceita ser
-   colada no D-Sig, e as bibliotecas têm formatos diferentes a partir da 1.0.2. Ofereci uma
-   guarda e ela ainda espera seu sim; confirmei que pode ser acrescentada depois sem quebrar
-   nada, tratando um marcador `linha` ausente como aceitável.
+3. ~~A sincronização não distingue as linhas~~ — **feito na 1.0.27/1.0.48.** Uma chave
+   gerada no D-Sig RAM era aceita pelo D-Sig e vice-versa, e as bibliotecas têm formatos
+   diferentes a partir da 1.0.2. A guarda age em **dois momentos**: ao colar a chave, que é
+   quando o erro acontece, e ao ler o gist, que é o anteparo para as chaves já geradas sem
+   marcador — e essa cobre as duas direções de uma vez, porque o `syncAgora` lê antes de
+   puxar *e* antes de enviar. A chave levou uma terceira linha (`ram` ou `base`) e o
+   envelope do gist um campo `linha`; **nenhum dos dois entra no `D`**, que é o que o portão
+   compara contra as tabelas do script. O marcador ausente continua **aceitável**, como foi
+   prometido antes de construir: aí o campo `app` serve de pista, mas só quando traz versão
+   completa, porque o `versaoDSig()` devolve `D-Sig` pelado quando o template não casa e
+   isso faria a RAM recusar o próprio gist. Dez afirmações novas no `testa_sync.js`, quatro
+   delas controles do que já existia, e as duas metades da guarda foram sabotadas em
+   separado e vistas falhar.

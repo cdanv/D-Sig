@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.47">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.47">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.48">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.48">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.47" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.48" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.47";
+const string DS_VERSAO    = "D-Sig 1.0.48";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -5561,6 +5561,32 @@ function grava(d){mem.d=d;
 var SK_TOK='dsig_sync_tok', SK_GST='dsig_sync_gist', SK_REV='dsig_sync_rev',
     SK_SUJO='dsig_sync_sujo', SK_APAR='dsig_sync_aparelho';
 var SYNC_ARQ='d-sig-biblioteca.json';
+// 1.0.48: A GUARDA DE LINHA. As duas linhas do D-Sig guardam o MOD em formatos diferentes
+// desde a 1.0.2, e o gist nao as distinguia: uma chave gerada no D-Sig RAM era aceita pelo
+// D-Sig e vice-versa. O item 3 do 8.6 do MANUAL, que esperava o sim do Daniel desde que foi
+// oferecido.
+//
+// POR QUE EM DOIS MOMENTOS. Ao COLAR A CHAVE, que e quando o erro acontece e o unico momento
+// em que ainda nao ha nada a perder; e ao LER O GIST, que e o anteparo para as chaves ja
+// geradas por versoes sem marcador. A leitura cobre as duas direcoes de uma vez, porque o
+// syncAgora le ANTES de puxar e antes de enviar — uma recusa ali impede os dois.
+//
+// MARCADOR AUSENTE E ACEITAVEL, e isto foi prometido antes de ser construido: um gist
+// escrito pela 1.0.19..1.0.47 nao tem 'linha', e recusa-lo quebraria quem ja sincroniza.
+// Nesse caso o 'app' serve de pista, mas SO quando ele traz versao completa — o versaoDSig()
+// devolve 'D-Sig' pelado quando o template nao casa, e tomar isso por "linha base" faria a
+// RAM recusar o proprio gist. Sem 'linha' e sem versao reconhecivel, aceita.
+var SYNC_LINHAS={ram:'D-Sig RAM', base:'D-Sig (base)'};
+function syncLinha(){return / RAM /.test(versaoDSig())?'ram':'base'}
+function syncLinhaDe(o){
+  if(o&&(o.linha==='ram'||o.linha==='base'))return o.linha;
+  var m=o&&typeof o.app==='string'&&/^D-Sig( RAM)? \d+\.\d+\.\d+$/.exec(o.app);
+  return m?(m[1]?'ram':'base'):''}
+function syncRecusaLinha(lo){
+  return 'Esta biblioteca é do '+SYNC_LINHAS[lo]+' e este app é o '+
+    SYNC_LINHAS[syncLinha()]+'. As duas linhas guardam o MOD em formatos diferentes desde '+
+    'a 1.0.2, então nada foi lido nem enviado. Use a chave gerada pelo '+
+    SYNC_LINHAS[syncLinha()]+'.'}
 var SYNC_EST='', SYNC_OCUP=false, SYNC_TMR=null;
 // Nome de aparelho e texto de erro sao conteudo, nao marcacao: entram escapados. O app
 // nao tinha um escapador — este e o primeiro, e serve para o que vier.
@@ -5577,11 +5603,18 @@ function syncSujo(){return lsLe(SK_SUJO,'0')==='1'}
 // A CHAVE DE APARELHO: token e id do gist num texto so, para configurar o segundo aparelho
 // com UMA colagem em vez de duas. Nao e criptografia — e o mesmo segredo, embrulhado para
 // nao ser lido por cima do ombro. Quem tem a chave tem o gist.
-function syncChave(){try{return btoa(unescape(encodeURIComponent(syncTok()+'\n'+syncGist())))}
+function syncChave(){try{return btoa(unescape(encodeURIComponent(
+    syncTok()+'\n'+syncGist()+'\n'+syncLinha())))}
   catch(e){return ''}}
+// Devolve true, ou false para chave malformada, ou uma STRING com o motivo da recusa. A
+// terceira linha e a da 1.0.48: chave de duas linhas continua valendo, porque as geradas
+// antes dela nao a tem.
 function syncAbrirChave(s){
   try{var p=decodeURIComponent(escape(atob((s||'').trim()))).split('\n');
-    if(p.length!==2||!p[0].trim()||!p[1].trim())return false;
+    if(p.length<2||p.length>3||!p[0].trim()||!p[1].trim())return false;
+    if(p.length===3){var lo=p[2].trim();
+      if(lo!=='ram'&&lo!=='base')return false;
+      if(lo!==syncLinha())return syncRecusaLinha(lo)}
     lsPoe(SK_TOK,p[0].trim());lsPoe(SK_GST,p[1].trim());lsPoe(SK_REV,'0');lsPoe(SK_SUJO,'0');
     return true}catch(e){return false}}
 function syncCab(){return{'Authorization':'Bearer '+syncTok(),
@@ -5608,10 +5641,12 @@ function syncLer(){
     try{o=JSON.parse(txt)}catch(e){return Promise.reject(new Error('o conteúdo do gist não é JSON'))}
     if(!o||!o.lib||!Array.isArray(o.lib.jogos))
       return Promise.reject(new Error('o conteúdo do gist não é um backup do D-Sig'));
+    var lo=syncLinhaDe(o);
+    if(lo&&lo!==syncLinha())return Promise.reject(new Error(syncRecusaLinha(lo)));
     return o})}
 function syncCorpo(rev){
   var f={};f[SYNC_ARQ]={content:JSON.stringify({rev:rev,quando:Date.now(),
-    aparelho:syncAparelho(),app:versaoDSig(),lib:D})};
+    aparelho:syncAparelho(),app:versaoDSig(),linha:syncLinha(),lib:D})};
   return JSON.stringify({files:f})}
 function syncEscrever(rev){
   return fetch('https://api.github.com/gists/'+syncGist(),
@@ -5619,7 +5654,7 @@ function syncEscrever(rev){
   .then(function(){lsPoe(SK_REV,String(rev));lsPoe(SK_SUJO,'0');return rev})}
 function syncCriar(){
   var f={};f[SYNC_ARQ]={content:JSON.stringify({rev:1,quando:Date.now(),
-    aparelho:syncAparelho(),app:versaoDSig(),lib:D})};
+    aparelho:syncAparelho(),app:versaoDSig(),linha:syncLinha(),lib:D})};
   return fetch('https://api.github.com/gists',{method:'POST',headers:syncCab(),
     body:JSON.stringify({description:'D-Sig — biblioteca (privado)',public:false,files:f})})
   .then(syncResp).then(function(g){
@@ -6844,7 +6879,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.47" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.48" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7442,7 +7477,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.47" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.48" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+
@@ -7685,7 +7720,9 @@ function telaDados(A){
     var bk=document.createElement('button');bk.className='btn';bk.textContent='Usar esta chave';
     bk.onclick=function(){
       if(!ia.value.trim()){alert('Dê um nome a este aparelho primeiro.');return}
-      if(!syncAbrirChave(ik.value)){alert('Essa chave não é válida. Copie-a inteira, do aparelho que já está ligado.');return}
+      var rk=syncAbrirChave(ik.value);
+      if(rk!==true){alert(typeof rk==='string'?rk
+        :'Essa chave não é válida. Copie-a inteira, do aparelho que já está ligado.');return}
       // rev=0 de proposito: o primeiro sincronismo PUXA o que ja esta no gist, em vez de
       // sobrescrever com a biblioteca deste aparelho, que provavelmente esta vazia.
       syncAgora();render()};

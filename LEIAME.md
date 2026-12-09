@@ -1415,6 +1415,97 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.48 — a guarda de linha na sincronizacao (09/12/2026)
+
+Item 3 do 8.6 do MANUAL, que esperava o sim do Daniel desde que foi oferecido. As duas
+linhas guardam o MOD em **formatos diferentes desde a 1.0.2**, e o gist nao as distinguia:
+uma chave gerada no D-Sig RAM era aceita pelo D-Sig e vice-versa.
+
+**A guarda age em DOIS momentos, e nao por simetria:**
+
+| momento | por que ali |
+|---|---|
+| ao **colar a chave** | e quando o erro acontece, e o unico instante em que ainda nao ha nada a perder |
+| ao **ler o gist** | e o anteparo para as chaves ja geradas por versoes sem marcador — e cobre as duas direcoes de uma vez, porque o `syncAgora` le ANTES de puxar e antes de enviar |
+
+A chave passou a levar uma terceira linha (`ram` ou `base`) e o envelope do gist um campo
+`linha`. **Nenhum dos dois entra no `D`**: o `D` e comparado contra as tabelas do script
+pelo portao, e campo novo ali seria campo novo no portao. O `syncAbrirChave` passou a
+devolver `true`, `false` para chave malformada, ou uma **string com o motivo** — o botao
+"Usar esta chave" distingue as duas coisas em vez de dizer "nao e valida" para ambas.
+
+**MARCADOR AUSENTE E ACEITAVEL, e isso foi prometido antes de ser construido.** Um gist
+escrito pela 1.0.19..1.0.45 nao tem `linha`, e recusa-lo quebraria quem ja sincroniza.
+Nesse caso o campo `app` serve de pista — mas **so quando traz versao completa**: o
+`versaoDSig()` devolve `D-Sig` pelado quando o template nao casa, e tomar isso por "linha
+base" faria a propria RAM recusar o proprio gist. Sem `linha` e sem versao reconhecivel,
+aceita.
+
+**O portao: dez afirmacoes novas no `testa_sync.js`, e ele roda nas DUAS linhas sem mudar**
+— descobre a sua pelo `syncLinha()` e fabrica a outra. Quatro delas sao **controles** que
+provam que a guarda nao recusa o que ja existia: gist sem marcador e sem `app`, gist com
+`app` pelado, chave de duas partes, e chave malformada continuando `false` em vez de motivo.
+
+**As duas sabotagens, vistas falhar** — porque verificacao que nao pode falhar nao prova
+nada, e aqui havia duas metades independentes:
+
+| sabotagem | resultado |
+|---|---|
+| tirar a recusa na **leitura do gist**, deixando as funcoes de pe | rc=1, tres afirmacoes reprovando |
+| tirar a recusa na **chave** | rc=1, duas afirmacoes reprovando |
+
+O app anterior tambem reprova, mas por excecao (`syncLinha is not a function`), e excecao
+nao prova comportamento — por isso as duas sabotagens.
+
+### 1.0.47 — a tela avisa do gatilho inerte (09/12/2026)
+
+Num DELTA DIRECT **sem ALFA** o destino acompanha o botao do gatilho, e os gatilhos que
+disparam DEPOIS da soltura nao tem botao nenhum para acompanhar: o MOD liga e o
+autoencerramento o desliga na mesma volta. **A auditoria avisava disso desde a 1.0.18**,
+mas quem nao abre a auditoria escolhia o gesto inerte sem a tela dizer nada.
+
+A secao GAMA passou a trazer a frase, com as **mesmas duas redacoes** da auditoria: "este
+MOD nao produz saida nenhuma" quando todos os gatilhos em ALTERNA sao inertes, com as
+saidas (2CLK, TOGGLE, HOLD em APOS, ou mudar o DELTA), e "so os outros deste MOD produzem"
+quando parte deles funciona. So aparece havendo gatilho inerte configurado.
+
+**UMA CONTA, DOIS LUGARES.** A conta saiu para a funcao `gamaSoltura(m)`, que a auditoria e
+a tela leem. Era a mesma conta escrita duas vezes, e conta repetida e conta que diverge na
+proxima mudanca. Os rotulos ficam **sem acento** de proposito: `HOLD em ATE` e o que o campo
+e o OLED mostram, e acentuar so na auditoria faria o app discordar do aparelho.
+
+Oito casos no `testa_dom.js`, mais a conferencia que importa: **a tela e a auditoria tem de
+concordar nos oito**. Contra o app anterior isso falha nos quatro primeiros E na
+conferencia, com quatro linhas `DIVERGEM` impressas.
+
+Tambem foi medido, e corrigiu uma conta errada que este projeto repetia em dois lugares:
+sao **tres dos cinco** gestos que entregam num DIRECT sem ALFA (TOGGLE, HOLD APOS, 2CLK),
+nao um. Os dois que falham nao entregam **nada**, nunca.
+
+### 1.0.46 — a auditoria avisa quem rearma a rajada (09/12/2026)
+
+O ramo que encerra a rajada esgotada do TURBO (`v3y`) **nao tem trava de `FONTE_NENHUMA`**,
+ao contrario do `Disparo_Unico`: ele apaga o `Inst_Ativa` com ALFA ou sem. E a partir dai
+vale a regra da 1.0.13, *"quem tem chave manda na chave"* — havendo gatilho de estado, o
+`Inst_Ativa` pertence a ele e o ALFA deixa de religar.
+
+Resultado, que o app nao dizia em lugar nenhum: **TURBO com ciclos + ALFA + gatilho de
+estado da uma rajada por acionamento do GATILHO, nao da fonte.** Segurar o ALFA nao repete,
+soltar e acionar de novo nao repete. Nao e defeito, e surpresa — entao e observacao e nao
+alerta. O aviso diz quem rearma e as duas saidas, e a segunda foi medida antes de ser
+recomendada: com o gatilho marcado FINALIZA, as duas subidas do `L2` voltam a dar duas
+rajadas.
+
+Medido nas cenas `D5`, `D6` e `D6b` do `mede_zeta.py`. A verificacao do `testa_dom.js` tem
+**um controle por clausula da condicao** — ciclos em ATIVO, sem ALFA, gatilho em FINALIZA,
+sem gatilho nenhum, e DELTA DIRECT — e cada um derruba o aviso. Contra o app anterior,
+rc=1.
+
+**Nestas tres versoes o SCRIPT NAO MUDOU, so a string da versao**, e ela tem o mesmo
+tamanho: o `.gpc` publicado tem os mesmos bytes de codigo da 1.0.45. O `sw.js` manda
+incrementar SEMPRE que o `index.html` mudar, senao quem tem o app instalado continua
+gerando `.gpc` do template velho. **Os Builds do Zen Studio da 1.0.45 continuam valendo.**
+
 ### 1.0.45 — o app avisa do gesto fantasma (08/12/2026)
 
 Construido em cima do achado medido no commit anterior (MANUAL.md 6.6): **suspender** um
