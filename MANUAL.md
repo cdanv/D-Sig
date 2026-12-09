@@ -227,6 +227,36 @@ três pontos do `Run_Instance_v3`, incluindo **dentro da trava de entrada**: tra
 instância não detecta nem responde, mas ainda suprime, senão o botão vazaria para o jogo
 justamente quando o MOD está em silêncio.
 
+**O MODO por entrada (1.0.52).** Até a 1.0.51 esse campo era **um** interruptor para o MOD
+inteiro: num MOD com três gatilhos, calava os três. Desde a 1.0.52 cada entrada tem a sua
+**exceção**, no campo `· sinal cru` de cada GAMA, com as mesmas duas palavras do campo do
+ALFA.
+
+| onde mora | `Fin_NN` bits **10-14** (`SHIFT_SUP`), na ordem do `Gatilho_Idx`: 10=2CLK 11=TOGGLE 12=HOLD 13=AFTER 14=BLOK |
+|---|---|
+| quem lê | `Sup_Passa(num, g)`, consultada pelo `Suprime_Gatilhos` uma vez por entrada |
+| polaridade | **invertida**: bit 1 = exceção (`ATIVO`), bit 0 = cala — que é o comportamento de sempre |
+| custo | nenhuma variável nova, nenhum slot, nenhum bit do registro de 96 |
+
+A polaridade invertida é o que faz a migração ser zero: o `Fin_NN` nasce em zero no boot,
+então um MOD que ninguém editou se comporta como antes. Pelo OLED não se edita; o menu
+preserva a palavra inteira, como já faz com o VE.
+
+**O ALFA não entra nesta conta.** A exceção de um gatilho não solta a fonte — medido:
+`mede_supressao.py` cena 26 (ALFA no CROSS com exceção no TOGGLE: o CROSS segue calado) e
+cena 27 (o L3 do gatilho chega). O campo **Modo** do ALFA continua sendo o do ALFA.
+
+| configuração, um MOD com três gatilhos | o que chega ao jogo |
+|---|---|
+| os três em PASSIVO | nada (cena 18) |
+| exceção só no HOLD | **só o CROSS** (cena 19) |
+| exceção no TOGGLE e no AFTER | **L3 e CIRCLE**, o CROSS não (cena 20) |
+| os três com exceção | os três — saída **idêntica** ao MOD em ATIVO (cenas 21 e 22) |
+| exceções marcadas, MOD em ATIVO | os três; os bits ficam inertes (cena 23) |
+
+E a exceção não desliga a detecção, só a supressão: o gatilho continua ligando o MOD e o
+DELTA continua saindo (cenas 24 e 25).
+
 **A fonte que é também o destino.** Medido com ALFA L2, destino L2, THR_IN 50, MULT x1.5:
 
 | entrada no L2 | ATIVO | PASSIVO |

@@ -631,8 +631,11 @@ por morar ali, não tem condições próprias.
 
 ### O que foi medido
 
-Quinze cenas, `ferramentas/mede_supressao.py`, linha RAM 1.0.20 (as duas linhas são
-provadamente o mesmo motor). Esta bateria observa a **entrada física**, não um destino —
+Dezessete cenas, `ferramentas/mede_supressao.py`, linha RAM 1.0.20 (as duas linhas são
+provadamente o mesmo motor); o quadro abaixo tem dezesseis — falta o controle da cena 9,
+que é o par da 8. **O número era "quinze" até 09/12/2026**, e estava velho: a contagem
+ficou parada enquanto o banco crescia. Ele hoje tem 29, e as doze últimas são do item
+*RESOLVIDO na 1.0.52*, mais abaixo. Esta bateria observa a **entrada física**, não um destino —
 é a única forma de ver supressão, porque supressão não produz saída: ela tira.
 
 | cena | o que chega ao jogo |
@@ -738,6 +741,87 @@ Memória tem folga. **O caro são as duas árvores de despacho**: tamanho de có
 recurso que dói neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31. A
 forma (CORTE/JANELA/TETO) sai da categoria da fonte e **não** custa campo nem bit.
 
+### RESOLVIDO na 1.0.52 — o MODO por entrada, no lugar da máscara
+
+**09/12/2026.** A pergunta de escopo foi feita ao Daniel — a máscara contém só as entradas
+que o MOD já toca, ou qualquer uma das 22? — e a resposta foi *"só as entradas que o MOD já
+toca"*, com a dúvida honesta: *"por outro lado, quando um botão é suprimido, abro um mod
+dedicado a ele. Parece contraditório, né."*
+
+**Não é contraditório: são os dois lados da mesma frase.** O MOD dedicado ao botão *é* o MOD
+que toca o botão. E a biblioteca prova, contada e não estimada (61 MODs em uso, 7 jogos):
+
+| | |
+|---|---:|
+| MODs em PASSIVO | **30** (6 com ALFA real, 24 sem ALFA) |
+| que calam **uma** entrada | 26 |
+| que calam **mais de uma** | **4** |
+| silenciadores puros (ALFA + PASSIVO, sem gatilho e sem DELTA) | **0** |
+
+Os quatro, e em todos a entrada extra é carona:
+
+| MOD | cala hoje | queria |
+|---|---|---|
+| Mad Max 07 · Mirar com a arma | L1, TOUCH, **TRIANGLE** | o L1 — e o TRIANGLE é o gatilho do "Travar acelerador" no mesmo D2 |
+| Mad Max 08 · Ajuste vertical da mira | **L1**, LY | o LY |
+| GPs e Rally 06 · Freio de mão Rally | **R3**, TOUCH | o TOUCH |
+| GTA VI 15 · PeskA1 | **CIRCLE**, TOUCH | e o CIRCLE é o ALFA do MOD_14 no mesmo D3 |
+
+**É esse o defeito, e é só esse:** um interruptor para o MOD inteiro, num MOD com três
+gatilhos. Em 61 MODs ele nunca precisou calar uma entrada que o MOD não tocasse — **zero
+vezes** — e a leitura larga, além de não ter sido pedida, **já existe**: a cena 1 deste
+banco é `fonte=CROSS, passivo=1, dst=[0,0,0,0]` e devolve "NADA chega ao jogo", contra o
+controle em ATIVO que passa. Um silenciador permanente custa **um slot de MOD e zero linha
+de código**.
+
+#### O que foi construído
+
+Não a máscara de 22 bits, e por isso o `+1.088 bytes / +30 slots / +30 de pilha` medidos
+para aquela sonda **não foram gastos**:
+
+| | o plano acima | o que entrou |
+|---|---|---|
+| onde mora | `Sup_nn`, 30 inteiros novos | **bits 10-14 do `Fin_nn`**, que já existia |
+| indexação | árvore `Get_Sup`/`Set_Sup` nova | `SHIFT_SUP + Gatilho_Idx(g)` — a conta do VE, BLOK caindo no 14 |
+| custo | +1.088 B, +30 slots, +30 pilha | **0 variável, 0 slot, 0 pilha** |
+| trava de repouso | necessária | **não existe**: nada é condicional |
+| migração | — | **nenhuma** |
+
+A migração é zero por uma escolha de polaridade: o bit **ligado** é a exceção (`ATIVO`), e
+zero cala. O `Fin_nn` nasce em zero no boot, e o `embutir.py` confirmou: os dois hashes de
+comportamento ficaram **inalterados desde a 1.0.30**, com as 38 verificações antigas
+passando. Neutralidade medida, não afirmada.
+
+#### O que ficou de fora, e por quê
+
+- **As formas CORTE/JANELA/TETO** — nenhum dos 4 casos defeituosos é sobre forma, e elas só
+  valem para eixo. A análise acima fica de pé para quando houver demanda medida.
+- **As condições (GAMA, ZETA, DELAY alcançando a supressão)** — o próprio motor explica, no
+  v3zk: *"o gatilho precisa ficar suprimido sempre, senão o próprio toque que liga o MOD
+  vazaria pro jogo"*. Nos 24 MODs sem ALFA isso produziria um clique espúrio a cada
+  acionamento. A exceção é estática pelo mesmo motivo que o PASSIVO é.
+- **A máscara geral de 22 entradas** — existe, está medida, custa um slot.
+
+#### O que mediu, e o que guarda
+
+Doze cenas novas neste banco (18 a 29), com cinco controles. A mais forte é a identidade: a
+cena 21 (as três exceções ligadas) saiu **byte a byte igual** à cena 22 (o MOD em ATIVO).
+E a cena 23 prova o avesso: com o MOD em ATIVO, os bits ficam **inertes**.
+
+O portão de publicação ganhou a 39ª verificação, `o MODO por entrada solta só a entrada
+marcada`, com **controle interno** — mesmo MOD, mesma palavra do `Fin_nn`, UP calado e DOWN
+passando. Um motor que ignore o bit cala os dois; um que ignore o PASSIVO solta os dois.
+Vista reprovar com as cinco guardas do `Sup_Passa` removidas. No app, 24 afirmações no
+`testa_dom.js` e **nove sabotagens**, cada uma reprovando na afirmação certa.
+
+**Armadilha paga neste trabalho, e vale para quem medir supressão depois:** o SHARE **não
+passa limpo** nem com o molde vazio — apertá-lo produz TOUCH na saída, pelo tempo em que
+ficou apertado **mais 190 ms** (o `TIME_TOQUE` de 200 menos um quadro: 10 ms segurado dão
+200 ms de toque; 500 dão 690). Não é
+defeito: é o `Util_ShareToque`, que anula o SHARE (ele abre a tela de captura e tira a
+pessoa do jogo) e emite um toque curto no touchpad. Dos 16 botões, medidos um a um com
+**zero MOD configurado**, só o SHARE tem esse desvio.
+
 ### O que NÃO fazer
 
 - **Pôr a supressão no DELTA.** Primeira versão desta proposta, derrubada pelo Daniel:
@@ -808,9 +892,16 @@ medido em outro lugar, e esse é o par que se solta sem dar sinal. A verificaç�
 `ferramentas/testa_dom.js`, chama a própria `alertas()` do app com quatro MODs montados ali
 — eixo com zona, botão, sem ALFA, e um ATIVO de controle — e **falha no app anterior**.
 
-**Passo 2 — escuta exclusiva.** A máscara `Sup_nn`: uma **lista** de entradas que o MOD
-consome, com condições próprias (zona, GAMA, ZETA, DELAY, com a regra do repouso nas duas
-pontas) e **forma** vinda da categoria da fonte. É o touchpad generalizado.
+**Passo 2 — escuta exclusiva. A primeira fatia saiu na 1.0.52, e saiu de graça.** O que o
+Daniel pediu, lido na biblioteca, não era a lista: era **um interruptor por entrada em vez
+de um por MOD**. Isso entrou em cinco bits do `Fin_NN` — zero variável, zero slot, zero
+migração —, e a seção *RESOLVIDO na 1.0.52* acima tem a decisão, os quatro MODs que a
+pediam e as doze cenas que a mediram.
+
+O que **continua de pé** desta proposta é a parte larga: a máscara `Sup_nn`, uma **lista**
+de entradas que o MOD consome, com condições próprias (zona, GAMA, ZETA, DELAY, com a regra
+do repouso nas duas pontas) e **forma** vinda da categoria da fonte. É o touchpad
+generalizado — e nenhum caso da biblioteca o pede hoje.
 
 **E o ponto que torna isto viável: o campo é novo e opcional.** O `PASSIVO` fica
 **exatamente como é** — corte total, só o domínio —, e passa a ser o atalho documentado
@@ -819,11 +910,14 @@ muda.** Duas formas, não duas semânticas.
 
 ### O que falta decidir
 
-O **passo 1** está feito (acima).
+O **passo 1** está feito, e o **interruptor por entrada** do passo 2 também — este último
+sem gastar nada do que a medição abaixo reservou (*RESOLVIDO na 1.0.52*).
 
-O **passo 2** dependia de uma única pergunta, e ela não é de comportamento — é de
-orçamento: **as duas árvores de despacho a mais**. Tamanho de código é o recurso que dói
-neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31.
+O que falta é a **máscara larga**, e ela dependia de uma única pergunta, que não é de
+comportamento — é de orçamento: **as duas árvores de despacho a mais**. Tamanho de código é
+o recurso que dói neste projeto, e foi ele que fez o teto parar em 30 MODs e não em 31. A
+medição abaixo continua valendo, e hoje ela é o **argumento de não construir**: o preço
+está medido, e a demanda que o justificaria é zero.
 
 #### O preço, medido — a sonda do Build, 08/12/2026
 
@@ -865,9 +959,10 @@ O registro de 96 bits **não é tocado** em nenhuma hipótese.
 python3 ferramentas/mede_supressao.py
 ```
 
-As sete cenas usam `medir.py` diretamente: `M.EXE = M.constroi()`, e cada cena é um
+As cenas usam `medir.py` diretamente: `M.EXE = M.constroi()`, e cada cena é um
 `M.cena_de(M.trincas({'m': mod})['m'], ordens, watch=[entrada])`, observando a **entrada
-física** em vez de um destino — é isso que mede supressão em vez de resposta.
+física** em vez de um destino — é isso que mede supressão em vez de resposta. São 29: as 17
+do passo 1 e as 12 do MODO por entrada, cinco delas controles.
 
 ## O que este estudo não respondeu
 

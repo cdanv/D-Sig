@@ -65,6 +65,10 @@ const fs = require('fs');
       const n=(m.g2clk?1:0)+(m.gTog?1:0)+(m.gHold?1:0)+(m.gAfter?1:0)+(m.gBlok?1:0);
       if(n>pontos){pontos=n;melhor=i}
     });
+    // 1.0.52: e PASSIVO a forca. O "· sinal cru" de cada gatilho so existe com o MOD em
+    // PASSIVO (campo inerte e ruido), e o MOD mais cheio de GAMA do molde nao e PASSIVO —
+    // sem esta linha os cinco campos novos nunca entravam na varredura.
+    ms[melhor].passivo=1;
     return {jogo:window.D.jogos[0].nome, mod:melhor+1, gama:pontos};
   });
   r = await varre('jogo');

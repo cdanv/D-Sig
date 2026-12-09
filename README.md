@@ -107,7 +107,47 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.51.** **O OLED mostra o nome que você deu ao MOD.**
+**Versão 1.0.52.** **O `PASSIVO` deixou de ser um interruptor só.**
+
+Um MOD em **PASSIVO** cala do jogo a fonte que escuta **e os botões dos seus gatilhos**.
+Isso é o que quase sempre se quer — e era um interruptor para o MOD inteiro, num MOD que
+pode ter **quatro gatilhos e um BLOK**. Quem queria calar um botão calava os cinco.
+
+Agora cada entrada do GAMA tem o seu próprio **· sinal cru**, `ATIVO` ou `PASSIVO`, abaixo
+do botão a que pertence. `PASSIVO` é o de sempre; `ATIVO` é a exceção: **aquele botão chega
+ao jogo, apesar do PASSIVO do MOD**, e os outros continuam calados.
+
+**Quem pediu foram quatro MODs da biblioteca, contados e não estimados.** Dos 30 MODs em
+PASSIVO, 26 calam uma entrada só e estão certos. Os outros quatro levam carona: um deles
+cala o **TRIANGLE**, que é o gatilho de outro MOD do mesmo domínio; outro cala o **CIRCLE**,
+que é o ALFA do MOD vizinho. Não existe, na biblioteca inteira, um MOD que queira calar
+uma entrada que ele não toca — então o campo contém **só as entradas que o MOD já toca**.
+
+**Não custou variável nenhuma.** Os cinco bits moram no 10 ao 14 de uma palavra que já
+existe (a mesma que guarda o VE e o MODO do BLOK) e que o app reenvia a cada boot. A
+alternativa medida — 30 variáveis novas e duas árvores de despacho — custaria **1.088
+bytes**. Nesta linha o pior caso de 20 MODs mede **86,55%** do teto do Zen Studio; na
+linha RAM, onde o motor é o mesmo, 92,72%.
+
+**E nada do que já está gravado mudou.** O bit **ligado** é a exceção, não o silêncio: a
+palavra nasce em zero, logo todo MOD existente continua exatamente como era. Os dois hashes
+de comportamento do `embutir.py` ficaram **inalterados desde a 1.0.51**.
+
+**Medido, não afirmado.** Doze cenas novas no banco de supressão, cinco delas controles. A
+mais forte é uma igualdade: com as três exceções ligadas, a saída é **byte a byte igual** à
+do mesmo MOD em `ATIVO`. E o avesso também: com o MOD em `ATIVO`, os bits ficam inertes.
+O portão de publicação ganhou a verificação de número **38**, com controle interno — mesmo
+MOD, um gatilho calado e o outro passando —, e no app são 24 afirmações e **nove
+sabotagens**.
+
+**O que ficou de fora, de propósito:** a supressão não ganhou condições. O gatilho precisa
+ficar calado **sempre**, senão o próprio toque que liga o MOD vazaria para o jogo — e em 24
+dos 30 MODs é o gatilho que liga o MOD. A exceção é estática pelo mesmo motivo que o
+PASSIVO é.
+
+### 1.0.51 — o OLED mostra o nome que você deu ao MOD
+
+**O OLED mostra o nome que você deu ao MOD.**
 
 A tela do Cronus dizia `MOD_01`, `MOD_02`, `MOD_03` — e quem tem dez MODs configurados não
 sabe qual é qual com o controle na mão. Agora cada MOD tem um campo **Nome no aparelho**, de
@@ -550,7 +590,7 @@ A última validada em hardware é a **1.0.17**: compila com 0 erros e 0 avisos n
 do Zen Studio nos seis scripts de jogo e no pior caso (20 MODs com tudo no máximo, 53.216
 bytes, 81% do limite), e os ajustes feitos no aparelho sobrevivem ao desligamento.
 
-Cada publicação passa por um portão de **37 verificações** que executam o script num
+Cada publicação passa por um portão de **38 verificações** que executam o script num
 simulador — entre elas os tempos do TURBO, que foram medidos no PLOT do Device Monitor com
 o Cronus na mão e saíram iguais aos do simulador (150/50 ms configurados, 149,8/50,1 ms
 medidos). Nenhuma dessas verificações foi aceita sem antes ser provada contra uma sabotagem
@@ -578,7 +618,7 @@ rodou no aparelho tem as SPVARs zeradas e é pulado.
 | `D-Sig.gpc` | o script avulso, sem comentários, pronto para o Zen Studio |
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado.** É o arquivo que se edita |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação** |
-| `ferramentas/testa_sim.py` | o portão: as 37 verificações, que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão: as 38 verificações, que **executam** o script |
 | `ferramentas/sim/` | o simulador — transpila o GPC para C e roda os cenários |
 | `ferramentas/decodifica.py` | lê um `.znbk` e mostra os MODs de cada slot; `--confere` compara com um script |
 

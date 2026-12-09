@@ -36,7 +36,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.51";
+const string DS_VERSAO    = "D-Sig 1.0.52";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -394,6 +394,7 @@ int Gc_Cp                = 0;
 int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
 define SHIFT_BLK_FIN     = 9;
+define SHIFT_SUP         = 10;
 int Gat_Zona             = FALSE;
 int Gat_Lo               = 0;
 int Gat_Hi               = 0;
@@ -2642,12 +2643,15 @@ function Ent_Livre(num) {
     if(Zona_Ativa_Fonte(num)) return 0;
     return 1;
 }
+function Sup_Passa(num, g) {
+    return (Get_Fin(num) >> (SHIFT_SUP + g)) & 1;
+}
 function Suprime_Gatilhos(num) {
-    Work_N = Get_Blok(num);                  if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Blok(num);                   if(Work_N && !Sup_Passa(num, 4)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N && !Sup_Passa(num, 0)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N && !Sup_Passa(num, 1)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N && !Sup_Passa(num, 2)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N && !Sup_Passa(num, 3)) Set_Btn_Fisico(Work_N - 1, 0);
 }
 function Gatilho_Btn_Um(btn, fin) {
     if(btn == 0 || fin) return;

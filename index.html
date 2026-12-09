@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.51">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.51">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.52">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.52">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.51" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.52" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.51";
+const string DS_VERSAO    = "D-Sig 1.0.52";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -526,6 +526,7 @@ int Gc_Cp                = 0;
 int Gc_Dcp               = 0;
 define SHIFT_VE          = 4;
 define SHIFT_BLK_FIN     = 9;
+define SHIFT_SUP         = 10;
 int Gat_Zona             = FALSE;
 int Gat_Lo               = 0;
 int Gat_Hi               = 0;
@@ -2774,12 +2775,15 @@ function Ent_Livre(num) {
     if(Zona_Ativa_Fonte(num)) return 0;
     return 1;
 }
+function Sup_Passa(num, g) {
+    return (Get_Fin(num) >> (SHIFT_SUP + g)) & 1;
+}
 function Suprime_Gatilhos(num) {
-    Work_N = Get_Blok(num);                  if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Blok(num);                   if(Work_N && !Sup_Passa(num, 4)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N && !Sup_Passa(num, 0)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N && !Sup_Passa(num, 1)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N && !Sup_Passa(num, 2)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N && !Sup_Passa(num, 3)) Set_Btn_Fisico(Work_N - 1, 0);
 }
 function Gatilho_Btn_Um(btn, fin) {
     if(btn == 0 || fin) return;
@@ -5475,7 +5479,11 @@ function normMod(mm,idx){
   ['d1','d2','d3','d4','passivo','gHoldM','fin2clk','finTog','finHold','finAfter'].forEach(bit);
   // as quatro do "enxerga o DELTA": conserta se existir, apaga se estiver desligada, e
   // NUNCA cria (ver VE) — MOD sem a opcao tem de continuar com o mesmo JSON de antes
-  ['ve2clk','veTog','veHold','veAfter'].forEach(function(k){
+  // 1.0.52: a lista era das QUATRO de VE e ficou atras duas vezes. O veBlok entrou na
+  // 1.0.44 e nao foi acrescentado aqui; as cinco do MODO por entrada entram agora. Todas
+  // seguem a mesma regra: conserta se existir, apaga se estiver desligada, e NUNCA cria.
+  ['ve2clk','veTog','veHold','veAfter','veBlok',
+   'at2clk','atTog','atHold','atAfter','atBlok'].forEach(function(k){
     if(k in mm){if(mm[k])mm[k]=1;else delete mm[k]}});
   faixa('fonte',FONTES.length); faixa('mult',MULT.length); faixa('tin',THR.length);
   // 1.0.37: o THR_IN nunca e 0. Com limiar zero nao ha BORDA de entrada na zona, e sem
@@ -5910,6 +5918,7 @@ function temVolatil(m){
   if(m.gBlok)return 1;
   if(finReal(m))return 1;
   if(veReal(m))return 1;
+  if(supReal(m))return 1;   // 1.0.52: vive no Fin_NN, logo em RAM, como o VE
   return 0}
 // v7e: so conta o FINALIZA de gatilhos que REALMENTE existem. O flag sobrevivia quando
 // o usuario marcava FINALIZA e depois tirava o botao, e o app gerava Fin_NN para um
@@ -5952,6 +5961,31 @@ function veReal(m){
     if(m.dst.some(function(d){return d&&DESTINOS[d]===BOTOES[b]}))return;
     v|=16<<k});
   return v}
+// 1.0.52: O MODO POR ENTRADA. O ATIVO/PASSIVO do ALFA governa a fonte E todos os botoes
+// de gatilho de uma vez, desde a v3zk do script. Num MOD com um gatilho isso e exato; num
+// MOD com tres, nao ha como dizer qual deles cala. Contado na biblioteca do Daniel (61
+// MODs em uso): 30 em PASSIVO, e QUATRO calam mais de uma entrada sem ter pedido — o Mad
+// Max 07 cala L1, TOUCH e TRIANGLE quando queria so o L1, e o TRIANGLE e o gatilho do
+// "Travar acelerador" no mesmo D2.
+// A POLARIDADE E INVERTIDA, e e o que faz a migracao ser zero: a chave LIGADA e a EXCECAO
+// ("esta entrada fica ATIVA para o jogo"), e ausente cala — o comportamento de sempre.
+// Espelha o SHIFT_SUP = 10 do script: 1024<<k, com k = a posicao nesta lista.
+// A ORDEM DESTA LISTA E O LAYOUT DOS BITS, como no VE, e as duas tem de ser A MESMA ordem
+// porque as duas sao indexadas pelo Gatilho_Idx no script. O portao confere isso em vez de
+// eu derivar uma da outra com cirurgia no nome da chave.
+// AS CINCO CHAVES NAO ENTRAM NO modVazio() NEM SAO CRIADAS PELA NORMALIZACAO, pelo mesmo
+// motivo das de VE: o selo e o hash do JSON dos MODs, e uma chave nova em todo MOD mudaria
+// o selo de todo jogo. A chave so existe no MOD em que a excecao foi marcada.
+var SUP=[['g2clk','at2clk','2CLK'],['gTog','atTog','TOGGLE'],['gHold','atHold','HOLD'],
+         ['gAfter','atAfter','AFTER'],['gBlok','atBlok','BLOK']];
+// So conta com o MOD em PASSIVO (em ATIVO nada e suprimido, e nao ha o que excetuar) e so
+// para gatilho que existe — a mesma disciplina do v7e: nunca gerar flag para gatilho que
+// nao esta configurado.
+function supReal(m){
+  var v=0;
+  if(!m.passivo)return 0;
+  SUP.forEach(function(g,k){if(m[g[0]]&&m[g[1]])v|=1024<<k});
+  return v}
 function listaVolatil(m){var v=[];
   if(m.excl.length)v.push('ZETA EXCL');
   if(m.assoc.length)v.push('ZETA ASSOC');
@@ -5959,6 +5993,7 @@ function listaVolatil(m){var v=[];
   if(m.gBlok)v.push('GAMA BLOK');
   if(finReal(m))v.push('modo FINALIZA dos GAMA');
   if(veReal(m))v.push('GAMA que enxerga o DELTA');
+  if(supReal(m))v.push('MODO por entrada dos GAMA');
   return v}
 // 1.0.50: QUEM ENCERRA QUEM, PELO DELTA. Um gatilho com FISC+DLT em MODO:FINALIZA e
 // acionado pela SAIDA de outro MOD, nao por um dedo — entao um MOD encerra o outro, e
@@ -6051,10 +6086,13 @@ function resumoLista(m){
     P.push(['ALFA',x]);
   } else if(!temGatilhoEstado(m)&&m.assoc.length) P.push(['ALFA','órfão']);
   var fz=function(f){return f?' FIN':''}, vr=veReal(m), vz=function(k){return (vr>>(4+k))&1?' +DELTA':''};
-  if(m.g2clk)g.push('2CLK '+BOTOES[m.g2clk]+fz(m.fin2clk)+vz(0));
-  if(m.gTog)g.push('TOG '+BOTOES[m.gTog]+fz(m.finTog)+vz(1));
-  if(m.gHold)g.push('HOLD '+BOTOES[m.gHold]+' '+THOLD[m.gHoldT]+' '+(m.gHoldM?'ATÉ':'APÓS')+fz(m.finHold)+vz(2));
-  if(m.gAfter)g.push('AFTER '+BOTOES[m.gAfter]+' '+TAFTER[m.gAfterT]+fz(m.finAfter)+vz(3));
+  // 1.0.52: a excecao ao PASSIVO, com a palavra do campo. Sem PASSIVO o supReal e 0 e
+  // nada aparece, entao a linha nao acende onde nao significa nada.
+  var sr=supReal(m), cz=function(k){return (sr>>(10+k))&1?' ATIVO':''};
+  if(m.g2clk)g.push('2CLK '+BOTOES[m.g2clk]+fz(m.fin2clk)+vz(0)+cz(0));
+  if(m.gTog)g.push('TOG '+BOTOES[m.gTog]+fz(m.finTog)+vz(1)+cz(1));
+  if(m.gHold)g.push('HOLD '+BOTOES[m.gHold]+' '+THOLD[m.gHoldT]+' '+(m.gHoldM?'ATÉ':'APÓS')+fz(m.finHold)+vz(2)+cz(2));
+  if(m.gAfter)g.push('AFTER '+BOTOES[m.gAfter]+' '+TAFTER[m.gAfterT]+fz(m.finAfter)+vz(3)+cz(3));
   if(m.gBlok)g.push('BLOK '+BOTOES[m.gBlok]+(m.finBlok?' FIN':'')+vz(4));
   if(g.length)P.push(['GAMA',g.join(', ')]);
   var ds=m.dst.filter(function(d){return d}).map(function(d){return DESTINOS[d]});
@@ -6222,6 +6260,12 @@ function resumo(j,i){
   if(vq.length)p.push('<em>Enxerga o DELTA</em> em '+vq.map(function(g){return g[2]+' ('+BOTOES[m[g[0]]]+')'}).join(', ')+
     ': além do botão físico, '+(vq.length>1?'esses gatilhos contam':'esse gatilho conta')+
     ' o que outro MOD escreve nele, com uma volta (10 ms) de atraso. <em>(RAM)</em>');
+  // 1.0.52: as entradas que ESCAPAM do PASSIVO. O texto nomeia o botao, porque a pessoa
+  // confere a tela do MOD contra o que o jogo faz — e a pergunta e sempre "qual botao".
+  var sv=supReal(m), sq=SUP.filter(function(g,k){return (sv>>(10+k))&1});
+  if(sq.length)p.push('MODO <em>ATIVO</em> em '+sq.map(function(g){return g[2]+' ('+BOTOES[m[g[0]]]+')'}).join(', ')+
+    ': '+(sq.length>1?'esses botões chegam':'esse botão chega')+' ao jogo, apesar do PASSIVO deste MOD. '+
+    'Os outros continuam calados. <em>(RAM)</em>');
   if(m.excl.length)p.push('ZETA EXCL <em>(RAM)</em>: é <em>encerrado</em> quando '+listaAlvos(j,m.excl)+
     ' sobe. Vale só no instante da subida: com o alvo já de pé, este MOD liga normalmente.');
   if(m.assoc.length&&!orfao)p.push('ZETA ASSOC <em>(RAM)</em>: só responde <em>enquanto</em> '+listaAlvos(j,m.assoc)+' responder.');
@@ -6831,7 +6875,7 @@ function configGpc(j){
     var ex=maskZeta(mz.excl), as=maskZeta(mz.assoc), bl=maskZeta(mz.bloq);
     if(ex||as||bl)L.push('    Zeta_Um('+o+', '+ex+', '+as+', '+bl+');');
     if(mz.gBlok)L.push('    Zeta_Blk('+o+', '+mz.gBlok+');');
-    var fin=finReal(mz)|veReal(mz);   // v7e: nunca gera flag para gatilho que nao existe
+    var fin=finReal(mz)|veReal(mz)|supReal(mz);   // v7e: nunca gera flag para gatilho que nao existe
     if(fin)L.push('    Zeta_Fin('+o+', '+fin+');');
   }
   // As tres ANCORAS. Sem elas o ZenStudio avisa "funcao nunca chamada e foi removida"
@@ -6976,7 +7020,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.51" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.52" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7349,32 +7393,61 @@ function telaMod(A){
   var BLOKMODO=['BLOQUEIO','FINALIZA'];
   function veFld(k){return fld('· enxerga',sel(m[k]?1:0,VEOP,function(v){
     if(v)m[k]=1;else delete m[k];up()}))}
+  // 1.0.52: o MODO desta entrada. Usa a MESMA lista MODOP do campo do ALFA — as mesmas
+  // duas palavras, na mesma ordem —, porque e a mesma pergunta feita de um botao em vez
+  // da fonte. Indice 0 = ATIVO = a excecao = chave gravada; ausente = PASSIVO = cala.
+  // So aparece com o MOD em PASSIVO: em ATIVO nada e suprimido e o campo nao teria o que
+  // excetuar, e campo inerte na tela e ruido — e ruido numa ferramenta de acessibilidade
+  // custa mais que silencio.
+  function cruFld(k){return m.passivo&&fld('· sinal cru',sel(m[k]?0:1,MODOP,function(v){
+    if(v===0)m[k]=1;else delete m[k];up()}))}
   sg.appendChild(gg('2clk',[
     fld('2CLK',sel(m.g2clk,BOTOES,function(v){m.g2clk=v;up()})),
     m.g2clk&&fld('· modo',sel(m.fin2clk,GATMODO,function(v){m.fin2clk=v;up()})),
-    m.g2clk&&veFld('ve2clk')]));
+    m.g2clk&&veFld('ve2clk'),
+    m.g2clk&&cruFld('at2clk')]));
   sg.appendChild(gg('tog',[
     fld('TOGGLE',sel(m.gTog,BOTOES,function(v){m.gTog=v;up()})),
     m.gTog&&fld('· modo',sel(m.finTog,GATMODO,function(v){m.finTog=v;up()})),
-    m.gTog&&veFld('veTog')]));
+    m.gTog&&veFld('veTog'),
+    m.gTog&&cruFld('atTog')]));
   sg.appendChild(gg('hold',[
     fld('HOLD',sel(m.gHold,BOTOES,function(v){m.gHold=v;up()})),
     m.gHold&&fld('· tempo',sel(m.gHoldT,THOLD,function(v){m.gHoldT=v;up()})),
     m.gHold&&fld('· modo',sel(m.gHoldM,['APOS','ATE'],function(v){m.gHoldM=v;up()})),
     m.gHold&&fld('· liga/desl',sel(m.finHold,GATMODO,function(v){m.finHold=v;up()})),
-    m.gHold&&veFld('veHold')]));
+    m.gHold&&veFld('veHold'),
+    m.gHold&&cruFld('atHold')]));
   sg.appendChild(gg('after',[
     fld('AFTER',sel(m.gAfter,BOTOES,function(v){m.gAfter=v;up()})),
     m.gAfter&&fld('· atraso',sel(m.gAfterT,TAFTER,function(v){m.gAfterT=v;up()})),
     m.gAfter&&fld('· modo',sel(m.finAfter,GATMODO,function(v){m.finAfter=v;up()})),
-    m.gAfter&&veFld('veAfter')]));
+    m.gAfter&&veFld('veAfter'),
+    m.gAfter&&cruFld('atAfter')]));
   // 1.0.44: o BLOK ganhou MODO e "enxerga", como os outros quatro. O campo de modo usa o
   // mesmo delete-quando-zero do veFld: chave nova em todo MOD mudaria o selo de todo jogo.
   sg.appendChild(gg('blok',[
     fld('BLOK',sel(m.gBlok,BOTOES,function(v){m.gBlok=v;up()})),
     m.gBlok&&fld('· modo',sel(m.finBlok?1:0,BLOKMODO,function(v){
       if(v)m.finBlok=1;else delete m.finBlok;up()})),
-    m.gBlok&&veFld('veBlok')]));
+    m.gBlok&&veFld('veBlok'),
+    m.gBlok&&cruFld('atBlok')]));
+  // 1.0.52: A DICA QUE EXPLICA O CAMPO NOVO, e so onde ele resolve algo. Com o MOD em
+  // PASSIVO e DUAS OU MAIS entradas suprimidas, o campo unico decidia por voce — e esses
+  // sao os quatro MODs da biblioteca do Daniel em que isso acontece, de 30 PASSIVOS.
+  // Com uma entrada so, o campo do ALFA ja dizia tudo e a dica seria ruido.
+  if(m.passivo){
+    var cruN=[];
+    if(m.fonte)cruN.push(FONTES[m.fonte]);
+    SUP.forEach(function(gg_){if(m[gg_[0]])cruN.push(BOTOES[m[gg_[0]]])});
+    cruN=cruN.filter(function(x,i){return cruN.indexOf(x)===i});
+    if(cruN.length>1){
+      var pc=document.createElement('p');pc.className='hint';
+      pc.innerHTML='Em <b>PASSIVO</b> este MOD cala '+cruN.length+' entradas no jogo: <em>'+
+        cruN.join('</em>, <em>')+'</em>. O campo <b>· sinal cru</b> de cada GAMA deixa uma '+
+        'delas em <b>ATIVO</b>, chegando ao jogo, sem soltar as outras. A <em>'+
+        (m.fonte?FONTES[m.fonte]:'entrada do ALFA')+'</em> segue o campo <b>Modo</b> do ALFA.';
+      A.appendChild(pc)}}
   // 1.0.47: AVISAR NO MOMENTO DA ESCOLHA, e nao so na auditoria. O aviso da auditoria
   // existe desde a 1.0.18, mas quem nao abre a auditoria escolhia o gesto inerte sem a
   // tela dizer nada — era o item 5 do 5.7 do MANUAL, e o Daniel pediu a frase aqui.
@@ -7595,7 +7668,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.51" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.52" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

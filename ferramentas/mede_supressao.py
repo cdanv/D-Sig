@@ -89,3 +89,54 @@ ver('16) SEM ALFA + PASSIVO + gatilho HOLD no L3: o L3 cru chega ao jogo?',
     L3P, M.toque(P['L3'], 150, 60), [P['L3']])
 ver('17) o mesmo em ATIVO (comparacao)',
     dict(L3P, passivo=0), M.toque(P['L3'], 150, 60), [P['L3']])
+
+print('=== 1.0.52: O MODO POR ENTRADA — cada botao com excecao propria ===')
+# A FORMA DO MAD MAX 07, com MODs genericos: um MOD PASSIVO, sem ALFA, com TRES gatilhos em
+# tres botoes. Ate a 1.0.51 um unico campo calava os tres; a partir da 1.0.52 cada um tem o
+# seu. Observa os TRES botoes crus de uma vez, e o DELTA vai para o SQUARE — que nao e
+# observado aqui, pela armadilha registrada no alto deste arquivo.
+TRES = {'d1':1, 'passivo':1,
+        'gTog':   M.ib('L3'),
+        'gHold':  M.ib('CROSS'), 'gHoldT':0, 'gHoldM':0,
+        'gAfter': M.ib('CIRCLE'), 'gAfterT':0,
+        'tipo':1, 'dst':[M.id_('SQUARE'),0,0,0]}
+OLHA = [P['L3'], P['CROSS'], P['CIRCLE']]
+TOCA3 = toca('L3') + toca('CROSS') + toca('CIRCLE')
+
+ver('18) os tres em PASSIVO (o comportamento de sempre)',
+    TRES, TOCA3, OLHA)
+ver('19) excecao so no HOLD: so o CROSS chega',
+    dict(TRES, atHold=1), TOCA3, OLHA)
+ver('20) excecao no TOGGLE e no AFTER: L3 e CIRCLE chegam, o CROSS nao',
+    dict(TRES, atTog=1, atAfter=1), TOCA3, OLHA)
+ver('21) os tres com excecao: igual ao MOD em ATIVO',
+    dict(TRES, atTog=1, atHold=1, atAfter=1), TOCA3, OLHA)
+ver('22) controle: o MOD em ATIVO, sem excecao nenhuma',
+    dict(TRES, passivo=0), TOCA3, OLHA)
+ver('23) controle: excecoes marcadas com o MOD em ATIVO (bits inertes)',
+    dict(TRES, passivo=0, atTog=1, atHold=1, atAfter=1), TOCA3, OLHA)
+
+# A EXCECAO NAO DESLIGA A DETECCAO, so a supressao. O gatilho continua ligando o MOD, e o
+# DELTA continua saindo — e isso precisa ser medido, senao "nada chega ao jogo" poderia
+# estar sendo produzido por um MOD que parou de funcionar.
+ver('24) com a excecao, o gatilho AINDA liga o MOD (o DELTA sai no SQUARE)',
+    dict(TRES, atHold=1), toca('CROSS'), [P['SQUARE']])
+ver('25) controle: sem a excecao, o mesmo DELTA no SQUARE',
+    TRES, toca('CROSS'), [P['SQUARE']])
+
+# O ALFA NAO ENTRA NESTA CONTA. O campo Modo do ALFA segue sendo o do ALFA; a excecao de um
+# gatilho nao solta a fonte. Sem isto, "cada entrada com o seu campo" seria meia verdade.
+ALFA3 = {'d1':1, 'fonte':M.if_('CROSS'), 'passivo':1,
+         'gTog':M.ib('L3'), 'tipo':1, 'dst':[M.id_('SQUARE'),0,0,0]}
+ver('26) ALFA no CROSS, excecao no TOGGLE: o CROSS do ALFA segue calado',
+    dict(ALFA3, atTog=1), toca('CROSS'), [P['CROSS']])
+ver('27) a mesma cena, olhando o L3 do gatilho: ele chega',
+    dict(ALFA3, atTog=1), toca('L3'), [P['L3']])
+
+# O BLOK e o quinto da lista, e cai no bit 14 pela conta do Gatilho_Idx — nao por escolha.
+BLK = {'d1':1, 'passivo':1, 'gBlok':M.ib('CIRCLE'),
+       'gTog':M.ib('L3'), 'tipo':1, 'dst':[M.id_('SQUARE'),0,0,0]}
+ver('28) BLOK no CIRCLE, sem excecao: o CIRCLE cru nao chega',
+    BLK, toca('CIRCLE'), [P['CIRCLE']])
+ver('29) o mesmo com excecao no BLOK: o CIRCLE chega',
+    dict(BLK, atBlok=1), toca('CIRCLE'), [P['CIRCLE']])

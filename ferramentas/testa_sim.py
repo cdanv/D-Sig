@@ -790,6 +790,62 @@ try:
                           not _difv, '; '.join(_difv) if _difv else
                           'AFTER ve o R2 escrito; o de controle nao; o proprio DELTA nao conta')
 
+                    # --- 1.0.52: o MODO POR ENTRADA, em molde PROPRIO -----------
+                    # UM MOD em PASSIVO com TOGGLE no UP e HOLD no DOWN, e a excecao
+                    # marcada SO no HOLD. Toca o UP aos 500 e o DOWN aos 1500, observando
+                    # os dois sinais CRUS: o UP nao pode aparecer, o DOWN tem de aparecer.
+                    # O CONTROLE E INTERNO — mesmo MOD, mesma palavra do Fin_NN, um quadro
+                    # de distancia — e e isso que torna a verificacao dificil de satisfazer
+                    # por acidente: um motor que ignore o bit cala os dois (e o que a
+                    # 1.0.51 publicada faz, onde esta verificacao reprova na segunda
+                    # metade), e um que ignore o PASSIVO solta os dois.
+                    #
+                    # POR QUE UM MOLDE PROPRIO, e nao um MOD a mais no molde acima: nesta
+                    # linha o teto e 20 e os 20 estao em uso. Na linha RAM o teto e 30 e a
+                    # verificacao mora no MOD_20 do mesmo molde; aqui ela paga uma geracao
+                    # e uma compilacao a mais, que e o preco de nao mexer em nenhum dos 20.
+                    #
+                    # POR QUE UP E DOWN: sao os dois botoes que este molde de um MOD so nao
+                    # toca por nenhum outro caminho. E NAO SERVE O SHARE, que foi a primeira
+                    # tentativa: ele nao passa limpo nem com o molde vazio — produz TOUCH na
+                    # saida pelo tempo em que ficou apertado mais 190 ms (o TIME_TOQUE de
+                    # 200 menos um quadro), pelo Util_ShareToque, que anula o SHARE porque ele
+                    # abre a tela de captura e tira a pessoa do jogo. Medidos os 16 botoes um
+                    # a um com zero MOD configurado, so o SHARE tem esse desvio.
+                    _j52 = json.load(open(CFG_VAZIO, encoding='utf-8'))
+                    _j52['jogos'][0]['nome'] = 'CRU'
+                    _j52['jogos'][0]['mods'][0].update(
+                        d1=1, passivo=1, gTog=11, gHold=12, gHoldT=0, gHoldM=0,
+                        atHold=1, dst=[0, 0, 0, 0])
+                    _c52 = os.path.join(tmp, 'cru.json')
+                    json.dump(_j52, open(_c52, 'w', encoding='utf-8'))
+                    _g52 = os.path.join(tmp, 'cru.gpc')
+                    _nome52 = 'o MODO por entrada solta so a entrada marcada'
+                    _r52 = roda(['node', GERA, app_tmp, _c52, _g52], cwd=AQUI)
+                    _ok52, _res52 = (False, (_r52.stderr or '').strip()[-90:]) \
+                        if _r52.returncode != 0 else constroi(_g52, 'cru', tmp)
+                    if not _ok52:
+                        passo(_nome52, False, str(_res52))
+                    else:
+                        _rc = roda([_res52['harness'], '10', '11'],
+                                   entrada='500 10 100\n700 10 0\n'
+                                           '1500 11 100\n1700 11 0\nEND 2200\n')
+                        _tc52 = {'10': [], '11': []}
+                        for _l in (_rc.stdout or '').split('\n'):
+                            _mm = re.match(r'\s*(\d+)\s+out(\d+)=(-?\d+)', _l)
+                            if _mm:
+                                _tc52[_mm.group(2)].append((int(_mm.group(1)),
+                                                            int(_mm.group(3))))
+                        _dif52 = []
+                        if _tc52['10'] != [(0, 0)]:
+                            _dif52.append('o UP calado vazou: ' +
+                                          ' '.join('%d:%d' % x for x in _tc52['10']))
+                        if _tc52['11'] != [(0, 0), (1500, 100), (1700, 0)]:
+                            _dif52.append('o DOWN com excecao nao passou: ' +
+                                          ' '.join('%d:%d' % x for x in _tc52['11']))
+                        passo(_nome52, not _dif52, '; '.join(_dif52) if _dif52 else
+                              'no mesmo MOD: UP calado, DOWN com excecao passando')
+
                     # --- 10b. o AFTER SO FINALIZA O QUE ESTAVA ATIVO (1.0.28) --
                     # O achado do Daniel no MOD_07 do GTA VI. O AFTER armava, contava e
                     # desligava sem perguntar se havia alvo: apertar o botao com o MOD

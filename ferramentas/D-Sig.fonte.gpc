@@ -18,7 +18,8 @@
 * ANATOMIA DE UM MOD  (a ordem das telas do wizard)
 *   PL_HAB  DOMINIOS em que o MOD existe (D1-D4)
 *   ALFA    a FONTE: 23 opcoes (--- , touch, eixos, gatilhos, botoes) + ATIVO/PASSIVO
-*           PASSIVO suprime do jogo a fonte E os botoes de gatilho. Com a fonte em "---"
+*           PASSIVO suprime do jogo a fonte E os botoes de gatilho — cada botao com
+*           excecao propria desde a 1.0.52 (SHIFT_SUP). Com a fonte em "---"
 *           o campo continua valendo: e ele que decide se os botoes do GAMA chegam ao jogo.
 *   BETA    as CONDICOES da fonte: MULT (x0.1-x1.9), THR_IN, THR_OUT, DIR.
 *           So aparece para fontes que tem valor a condicionar (touch, eixo, L2/R2).
@@ -231,7 +232,7 @@ const string DS_TITULO    = "D-Sig";   // v3zz
 // a 1.0d gravada mostrar uma letra MAIOR que a do app, e o LEIAME diz que letra maior no
 // aparelho significa app desatualizado — o selo passaria a mentir exatamente na pergunta
 // que ele existe para responder.
-const string DS_VERSAO    = "D-Sig 1.0.51";
+const string DS_VERSAO    = "D-Sig 1.0.52";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -988,8 +989,45 @@ define SHIFT_VE          = 4;
 // calcula, e dois nomes para a mesma coisa e como elas passam a discordar.
 // O modo, sim, mora FORA da sequencia, no bit 9: "bloqueio ou finalizador" nao e uma
 // pergunta que os outros quatro gatilhos tenham — para eles o bit 4 ja e o VE do 2CLK.
-// Bits 10..31 continuam livres.
+// Bits 15..31 continuam livres (os 10..14 sairam na 1.0.52, abaixo).
 define SHIFT_BLK_FIN     = 9;   // 0 = BLOQUEIO (suspende), 1 = FINALIZA (desliga)
+// 1.0.52: O MODO POR ENTRADA. O ATIVO/PASSIVO era UM interruptor para o MOD INTEIRO, e
+// desde a v3zk ele governa a fonte E todos os botoes de gatilho de uma vez. Num MOD com
+// um gatilho isso e exato. Num MOD com tres, nao ha como dizer qual deles cala.
+// Contado na biblioteca do Daniel (61 MODs em uso, 7 jogos): 30 MODs em PASSIVO, e
+// QUATRO deles calam mais de uma entrada sem ter pedido:
+//   Mad Max 07 "Mirar com a arma"       cala L1, TOUCH e TRIANGLE — queria o L1
+//   Mad Max 08 "Ajuste vertical da mira" cala L1 e LY            — queria o LY
+//   Rally 06   "Freio de mao Rally"     cala R3 e TOUCH          — queria o TOUCH
+//   GTA VI 15  "PeskA1"                 cala CIRCLE e TOUCH      — e o CIRCLE e o ALFA
+//                                                                  do MOD_14 no mesmo D3
+// O TRIANGLE do Mad Max 07 e o gatilho do "Travar acelerador" no D2. Ninguem escolheu
+// isso: o campo escolheu, porque era um so.
+//
+// ONDE MORA: bits 10-14 do Fin_NN, logo depois do VE (4-8) e do modo do BLOK (9), na
+// mesma ordem do Gatilho_Idx: 10=2CLK 11=TOGGLE 12=HOLD 13=AFTER 14=BLOK. O 14 nao foi
+// escolhido, e calculado: Gatilho_Idx(4) vale 4, e o BLOK e o quinto item da lista — a
+// mesma conta que poe o VE do BLOK no 8. Nenhuma variavel nova por MOD, nenhum slot,
+// nenhum bit do registro de 96. Vive em RAM e o app reaplica a cada boot pelo Zeta_Fin.
+//
+// A POLARIDADE E INVERTIDA, E E O QUE FAZ A MIGRACAO SER ZERO: o bit LIGADO e a EXCECAO
+// ("esta entrada fica ATIVA para o jogo"), e o zero cala — que e o comportamento desde a
+// v3zk. O Fin_NN nasce em zero no boot, entao um MOD que ninguem editou se comporta
+// exatamente como antes, e os 30 MODs PASSIVOS da biblioteca nao mudam uma letra.
+// Pelo OLED nao se edita; o menu preserva a palavra inteira, como ja faz com o VE.
+//
+// POR QUE NAO UMA MASCARA DE 22 ENTRADAS, que era o plano: o Build de 08/12/2026 mediu a
+// sonda daquele desenho em +1.088 bytes, +30 slots e +30 de pilha, para um recurso que a
+// biblioteca nunca pediu — calar uma entrada que o MOD nao toca da ZERO vezes em 61 MODs.
+// E ele ja existe: um MOD com ALFA na entrada, PASSIVO, sem gatilho e sem DESTINO e um
+// silenciador permanente, medido na cena 1 do mede_supressao.py ("NADA chega ao jogo",
+// contra o controle em ATIVO que passa). Custa um slot de MOD e zero linha de codigo.
+//
+// POR QUE SEM CONDICOES: porque o Suprime_Gatilhos roda com a instancia DESLIGADA de
+// proposito — "o gatilho precisa ficar suprimido sempre, senao o proprio toque que liga o
+// MOD vazaria pro jogo" (v3zk). Supressao que segue o estado produz um clique espurio a
+// cada acionamento nos 24 MODs sem ALFA. A excecao e, por isso, estatica como o resto.
+define SHIFT_SUP         = 10;  // 0 = cala (PASSIVO do MOD), 1 = excecao (ATIVO)
 // 1.0.33: A ZONA DO BETA APLICADA AOS GATILHOS ANALOGICOS (L2 e R2).
 // Decisao do Daniel: ALFA e GAMA sao a mesma coisa — uma fonte —, e so deixam de ser a
 // mesma coisa quando atuam juntas. Logo um GAMA em L2/R2 tem de obedecer ao THR_IN e ao
@@ -4401,12 +4439,20 @@ function Ent_Livre(num) {
     if(Zona_Ativa_Fonte(num)) return 0;
     return 1;
 }
+// 1.0.52: esta entrada tem EXCECAO ao PASSIVO do MOD? Indexa por Gatilho_Idx, igual ao
+// Ve_Liga — e por isso que os cinco gatilhos, BLOK incluido, sao servidos pela mesma
+// linha. PURA: so le o Fin_NN, nao suja nenhuma Work_, e e por isso que pode ser chamada
+// dentro da condicao logo abaixo, com o Work_N ja carregado (padrao que o script ja usa
+// em Executar_Estatc_Fonte e em Estatc_Autofim).
+function Sup_Passa(num, g) {
+    return (Get_Fin(num) >> (SHIFT_SUP + g)) & 1;
+}
 function Suprime_Gatilhos(num) {
-    Work_N = Get_Blok(num);                  if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
-    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Blok(num);                   if(Work_N && !Sup_Passa(num, 4)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Duplo_Btn(num);      if(Work_N && !Sup_Passa(num, 0)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Final_Btn(num);      if(Work_N && !Sup_Passa(num, 1)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_Hphold_Btn(num);     if(Work_N && !Sup_Passa(num, 2)) Set_Btn_Fisico(Work_N - 1, 0);
+    Work_N = Get_Gatilho_FinalAfter_Btn(num); if(Work_N && !Sup_Passa(num, 3)) Set_Btn_Fisico(Work_N - 1, 0);
 }
 // O valor que o DIRECT sem ALFA espelha: o botao do gatilho que o LIGOU.
 //

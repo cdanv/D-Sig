@@ -30,7 +30,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/D-Sig.fonte.gpc` | **o mesmo script, comentado. É o único arquivo que se edita à mão** |
 | `ferramentas/embutir.py` | **a única ferramenta de publicação.** Limpa, publica, embute, propaga a versão e recusa entregar algo errado |
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
-| `ferramentas/testa_sim.py` | o portão de comportamento: 37 verificações que **executam** o script |
+| `ferramentas/testa_sim.py` | o portão de comportamento: 38 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
 | `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor; confere tambem que os **rotulos** dizem as mesmas palavras nos dois lados, e mede se cada um cabe nos 128px do OLED |
 | `ferramentas/medir.py` | **o banco de medição.** Não é teste e não reprova nada: diz em quantos milissegundos cada função responde. Nove baterias; `python3 medir.py` roda todas. O que ele mediu está em [`COMPORTAMENTO.md`](../COMPORTAMENTO.md) |
@@ -1414,6 +1414,123 @@ resultado da 1.0.23; boot, EEPROM e 800 mil voltas de fuzz por jogo, idem; 240
 configurações sem ALFA sorteadas batem com um modelo independente; o órfão, o
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
+
+### 1.0.52 — o MODO por entrada do GAMA (09/12/2026)
+
+Um MOD em PASSIVO cala a fonte **e os botoes dos seus gatilhos** — um interruptor so, num
+MOD que pode ter quatro gatilhos e um BLOK. Desta versao em diante cada uma dessas cinco
+entradas tem o seu proprio ATIVO/PASSIVO.
+
+#### De onde veio o escopo
+
+Nao de teoria: da biblioteca do Daniel, 61 MODs em 7 jogos, **contados**.
+
+| | quantos |
+|---|---:|
+| MODs em PASSIVO | **30** (6 com ALFA, 24 sem) |
+| que calam **uma** entrada | 26 |
+| que calam **mais de uma** | **4** |
+| silenciadores puros (ALFA + PASSIVO, sem gatilho e sem DELTA) | **0** |
+
+Nos quatro, a entrada extra e carona — e num deles a carona e o `TRIANGLE`, que e o gatilho
+de outro MOD do mesmo dominio. Zero silenciadores puros e o que decidiu o escopo: o campo
+contem **so as entradas que o MOD ja toca**. A leitura larga, de qualquer uma das 22, nao
+foi pedida e **ja existe**: a cena 1 deste banco e `fonte=CROSS, passivo=1, dst=[0,0,0,0]`
+e devolve "NADA chega ao jogo" — um silenciador permanente custa **um slot de MOD e zero
+linha de codigo**.
+
+#### Onde mora, e por que nao custou nada
+
+| | a alternativa medida | o que entrou |
+|---|---|---|
+| onde | `Sup_nn`, 30 inteiros novos | **bits 10-14 do `Fin_NN`**, que ja existia |
+| indexacao | arvore `Get_Sup`/`Set_Sup` nova | `SHIFT_SUP + Gatilho_Idx(g)` — a conta do VE |
+| custo | **+1.088 B, +30 slots, +30 de pilha** (medido no Build de 08/12) | **0 variavel, 0 slot, 0 pilha** |
+| migracao | — | **nenhuma** |
+
+A funcao e uma linha, `Sup_Passa(num, g)`, e e **pura** — so le o `Fin_NN`, nao suja
+nenhuma `Work_`. E por isso que ela pode ser chamada dentro da propria condicao do
+`Suprime_Gatilhos`, com o `Work_N` ja carregado:
+
+```c
+Work_N = Get_Gatilho_Hphold_Btn(num);  if(Work_N && !Sup_Passa(num, 2)) Set_Btn_Fisico(Work_N - 1, 0);
+```
+
+O BLOK cai no indice **4** sem define proprio, porque `SHIFT_VE + Gatilho_Idx(4) == 8` ja
+e o bit do VE do BLOK — a mesma conta serve as duas familias, e escrever a conta duas vezes
+e escrever uma divergencia futura.
+
+**A polaridade e invertida de proposito:** bit **ligado** = excecao (ATIVO), zero = cala. O
+`Fin_NN` nasce em zero no boot, logo nenhum MOD gravado muda, e o menu do OLED preserva a
+palavra sem precisar de campo novo — o mesmo precedente do VE.
+
+#### O que ficou de fora, e quem o derrubou
+
+A supressao **nao** ganhou condicoes, e nao foi por orcamento. O proprio motor explica, no
+comentario v3zk: *"o gatilho precisa ficar suprimido sempre, senao o proprio toque que liga
+o MOD vazaria pro jogo"*. Em 24 dos 30 MODs e o gatilho que liga o MOD; supressao
+condicional produziria um clique espurio a cada acionamento. A excecao e estatica pelo
+mesmo motivo que o PASSIVO e.
+
+#### O que mediu
+
+Doze cenas novas em `mede_supressao.py` (18 a 29), cinco delas controles. A mais forte e
+uma identidade e a outra e o avesso dela:
+
+| cena | o que saiu |
+|---|---|
+| 21 — as tres excecoes ligadas | `0:out2=100 100:out2=0 150:out6=100 250:out6=0 300:out7=100 400:out7=0` |
+| 22 — controle: o MOD em **ATIVO** | **byte a byte igual a 21** |
+| 23 — controle: as excecoes com o MOD em ATIVO | igual — os bits ficam **inertes** |
+| 24 / 25 — com e sem excecao | **o gatilho ainda liga o MOD**: `50:out8=100` nas duas |
+| 26 / 27 — ALFA no CROSS, excecao no TOGGLE | o `CROSS` do ALFA segue calado; o `L3` do gatilho passa |
+| 28 / 29 — BLOK sem e com excecao | calado; passa |
+
+As 26/27 sao as que fecham a semantica: **o ALFA nao entra nesta conta.** O campo e dos
+gatilhos.
+
+#### Os portoes
+
+| sabotagem | o portao | reprova em |
+|---|---|---|
+| as cinco guardas `&& !Sup_Passa(num, N)` removidas do motor | `testa_sim.py` | `o DOWN com excecao nao passou` |
+| `SUP` com os gatilhos em outra ordem que o `VE` | `testa_dom.js` | ordem/indice |
+| `supReal` sem o `if(!m.passivo)` | idem | MOD em ATIVO devia zerar |
+| a chave do botao trocada | idem | bit de gatilho inexistente |
+| `1024<<k` virando `512<<k` | idem | valor do bit |
+| a emissao sem o `|supReal(mz)` | idem | palavra do `Zeta_Fin` |
+| a normalizacao sem as cinco chaves `at*` | idem | booleano nao reparado |
+| a prosa da auditoria removida | idem | frase da auditoria |
+| a marca do `resumoLista` removida | idem | linha curta |
+| `temVolatil`/`listaVolatil` sem o `supReal` | idem | aviso de RAM |
+
+A verificacao nova do `testa_sim.py` e a **38a**, e tem controle interno: um unico MOD, uma
+unica palavra do `Fin_NN`, o `UP` calado e o `DOWN` com excecao passando. **Ela tem molde
+proprio**, e nao um MOD a mais no molde grande: nesta linha o teto e 20 e os 20 estao em
+uso. Paga uma geracao e uma compilacao a mais, que e o preco de nao mexer em nenhum dos 20;
+na linha RAM, onde o teto e 30, a mesma verificacao mora no MOD_20 do molde comum. Um motor que
+ignore o bit cala os dois; um que ignore o PASSIVO solta os dois.
+
+**Armadilha paga aqui, e vale para quem medir supressao depois:** a primeira tentativa usou
+o **SHARE**, e ele **nao passa limpo nem com o molde vazio** — apertar o SHARE produz TOUCH
+na saida, pelo tempo em que ficou apertado mais 190 ms — o `TIME_TOQUE` de 200 menos um
+quadro; 10 ms segurado dao 200 ms de toque, 500 dao 690. Nao e defeito: e o
+`Util_ShareToque`, que anula o SHARE (ele abre a
+tela de captura e tira a pessoa do jogo) e emite um toque curto no touchpad. Medidos os 16
+botoes um a um com **zero MOD configurado**, so o SHARE tem esse desvio. A verificacao
+passou a usar `UP`/`DOWN`, que no molde sao escritos so pelos MODs 12 e 13, disparados por
+um `L2` que o roteiro nunca aperta.
+
+**E uma armadilha de bancada:** as cenas novas mediram **nada** na primeira rodada. O
+`medir.py` monta a partir do `../D-Sig.gpc`, o script **publicado**, e o `embutir.py` tinha
+rodado antes do motor voltar. Banco de medicao nao le o fonte.
+
+#### A prova de neutralidade
+
+Nao foram as 17 cenas antigas — elas tambem foram medidas contra o motor novo. Foi o
+relatorio do proprio `embutir.py`: **hash avulso e hash configurado inalterados desde a
+1.0.51**, com as 37 verificacoes antigas passando. O bit em zero nao muda uma unica saida,
+e isso esta medido por hash, nao afirmado.
 
 ### 1.0.51 — o nome do MOD no OLED (09/12/2026)
 

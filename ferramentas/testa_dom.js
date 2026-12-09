@@ -395,4 +395,110 @@ conf('e diz MOD_nn quando ele nao tem nome', /MOD_05/.test(txtz), /MOD_05/.test(
 w.D.jogos[0] = jn; w.jg = 0; w.copiaMod(jn, 0);
 conf('a area de transferencia leva o nome', w.COPIA.mod.nome, w.COPIA.mod.nome === 'SPRINT');
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar && okenc && oknom ? 0 : 1);
+// ===== 1.0.52: O MODO POR ENTRADA =====
+// O que esta secao tem de provar, e que nada antes dela provava: que cada entrada de um
+// MOD PASSIVO tem o seu proprio campo, que o bit vai para a posicao certa do Fin_NN, e que
+// ele NAO vale quando nao deveria (MOD em ATIVO, gatilho inexistente).
+let okcru = true;
+function cru(nome, vis, ok){
+  if(!ok) okcru = false;
+  console.log(`${nome.padEnd(52)} ${String(vis).slice(0,14).padEnd(14)} ${ok?'sim':'NAO'}`);
+}
+// A ORDEM DAS DUAS LISTAS E O LAYOUT DOS BITS. As duas sao indexadas pelo Gatilho_Idx no
+// script (SHIFT_VE + g e SHIFT_SUP + g), entao reordenar uma sem a outra reescreve a
+// configuracao de todo mundo em silencio. Em vez de derivar SUP de VE com cirurgia no nome
+// da chave, o portao exige que elas digam os mesmos gatilhos na mesma ordem.
+const gVE = w.VE.map(function(g){ return g[0] }).join(',');
+const gSUP = w.SUP.map(function(g){ return g[0] }).join(',');
+cru('SUP e VE indexam os mesmos gatilhos, na mesma ordem', gSUP, gSUP === gVE);
+cru('e a chave de SUP nunca colide com a de VE', w.SUP[0][1],
+  w.SUP.every(function(g, k){ return g[1] !== w.VE[k][1] }));
+
+// os cinco bits, um por um, na posicao que o SHIFT_SUP = 10 do script espera
+const base = {d1:1, passivo:1, tipo:1, dst:[w.DESTINOS.indexOf('SQUARE'),0,0,0],
+  g2clk:w.BOTOES.indexOf('L1'), gTog:w.BOTOES.indexOf('L3'),
+  gHold:w.BOTOES.indexOf('CROSS'), gAfter:w.BOTOES.indexOf('CIRCLE'),
+  gBlok:w.BOTOES.indexOf('R1')};
+function sup(extra){ return w.supReal(Object.assign({}, w.modVazio(), base, extra || {})) }
+cru('sem excecao, supReal e zero', sup(), sup() === 0);
+[['at2clk',0],['atTog',1],['atHold',2],['atAfter',3],['atBlok',4]].forEach(function(par){
+  const e = {}; e[par[0]] = 1;
+  cru('o bit de ' + par[0] + ' e o 10+' + par[1], sup(e), sup(e) === (1024 << par[1]));
+});
+cru('os cinco juntos somam os bits 10..14', sup({at2clk:1,atTog:1,atHold:1,atAfter:1,atBlok:1}),
+  sup({at2clk:1,atTog:1,atHold:1,atAfter:1,atBlok:1}) === (31 * 1024));
+
+// OS TRES CONTROLES. Um bit que vale onde nao deveria e pior que um bit que falta: ele
+// diria ao aparelho para soltar um botao que a pessoa pediu para calar.
+cru('controle: MOD em ATIVO zera tudo', sup({passivo:0, atHold:1}), sup({passivo:0, atHold:1}) === 0);
+cru('controle: gatilho inexistente nao gera bit', sup({gHold:0, atHold:1}),
+  sup({gHold:0, atHold:1}) === 0);
+cru('controle: a chave desligada nao gera bit', sup({atHold:0}), sup({atHold:0}) === 0);
+
+// O SCRIPT GERADO. Atencao a uma diferenca em relacao a secao dos nomes acima: o LBL tem
+// DUAS vias independentes (scriptCompleto troca a linha do molde, codigo emite a linha
+// pronta) e por isso la se comparam as duas. O Zeta_Fin tem UM emissor so, o configGpc,
+// consumido pelo download e pelo bloco "2 - Configuracao dos MODs" da tela. Comparar o
+// configGpc consigo mesmo seria um teste que nao pode falhar; o que se verifica aqui e o
+// emissor E que o download de fato carrega o que ele emitiu.
+const jc = JSON.parse(JSON.stringify(j));
+for(let k = 0; k < jc.mods.length; k++) jc.mods[k] = w.modVazio();
+jc.mods[0] = Object.assign(w.modVazio(), base, {atHold:1});
+const fz = w.finReal(jc.mods[0]) | w.veReal(jc.mods[0]) | w.supReal(jc.mods[0]);
+const reZ = new RegExp('Zeta_Fin\\(1, ' + fz + '\\)');
+cru('o emissor poe o bit no Zeta_Fin', fz, reZ.test(w.configGpc(jc)));
+cru('e o download carrega o que ele emitiu', fz, reZ.test(w.scriptCompleto(jc)));
+// e o controle: sem a excecao a palavra tem de ser OUTRA, senao o bit nao estava ali
+const jk = JSON.parse(JSON.stringify(jc)); delete jk.mods[0].atHold;
+cru('controle: sem a excecao o Zeta_Fin muda', !reZ.test(w.configGpc(jk)), !reZ.test(w.configGpc(jk)));
+
+// A NORMALIZACAO: conserta se existir, apaga se desligada, e NUNCA cria. A chave nova em
+// todo MOD mudaria o selo de todo jogo — e foi por isso que o veBlok ficou de fora da
+// lista por oito versoes, achado ao escrever esta secao.
+const jnm = {jogos:[JSON.parse(JSON.stringify(jc))]};
+jnm.jogos[0].mods[0].atTog = true;      // booleano vindo de JSON editado a mao
+jnm.jogos[0].mods[0].atAfter = 0;       // desligada: tem de desaparecer
+w.normaliza(jnm);
+const m0 = jnm.jogos[0].mods[0];
+cru('a normalizacao conserta o booleano', m0.atTog, m0.atTog === 1);
+cru('a normalizacao apaga a desligada', 'atAfter' in m0, !('atAfter' in m0));
+cru('a normalizacao nao cria as cinco', Object.keys(w.modVazio()).filter(function(k){
+  return /^at(2clk|Tog|Hold|After|Blok)$/.test(k) }).length,
+  !w.SUP.some(function(g){ return g[1] in w.modVazio() }));
+cru('e o veBlok entrou na mesma lista', (function(){
+  const z = {jogos:[JSON.parse(JSON.stringify(jc))]};
+  z.jogos[0].mods[0].veBlok = true; w.normaliza(z);
+  return z.jogos[0].mods[0].veBlok })(), (function(){
+  const z = {jogos:[JSON.parse(JSON.stringify(jc))]};
+  z.jogos[0].mods[0].veBlok = true; w.normaliza(z);
+  return z.jogos[0].mods[0].veBlok === 1 })());
+
+// A AUDITORIA nomeia a entrada que escapa, e o BOTAO dela — porque a pergunta de quem
+// confere a tela contra o jogo e sempre "qual botao".
+const ja = JSON.parse(JSON.stringify(jc));
+const ta = w.resumo(ja, 0).join(' | ');
+cru('a auditoria diz MODO ATIVO e nomeia o botao', /MODO <em>ATIVO<\/em> em HOLD \(CROSS\)/.test(ta),
+  /MODO <em>ATIVO<\/em> em HOLD \(CROSS\)/.test(ta));
+const jb = JSON.parse(JSON.stringify(jc)); delete jb.mods[0].atHold;
+const tb = w.resumo(jb, 0).join(' | ');
+cru('controle: sem excecao a auditoria nao diz nada disso', /MODO <em>ATIVO/.test(tb),
+  !/MODO <em>ATIVO/.test(tb));
+
+// A LINHA CURTA da lista de MODs (resumoLista), que e outra funcao e outro texto: ela
+// marca o gatilho com a palavra do campo, e SO o gatilho que tem a excecao.
+const rz = w.resumoLista(ja.mods[0]);
+cru('a linha curta marca ATIVO no gatilho certo', /HOLD CROSS[^,]*ATIVO/.test(rz),
+  /HOLD CROSS[^,]*ATIVO/.test(rz));
+cru('e nao marca os outros quatro', rz.replace(/.*HOLD/, '').slice(0, 14),
+  !/2CLK L1[^,]*ATIVO/.test(rz) && !/TOG L3[^,]*ATIVO/.test(rz) &&
+  !/AFTER CIRCLE[^,]*ATIVO/.test(rz) && !/BLOK R1[^,]*ATIVO/.test(rz));
+
+// A ETIQUETA RAM: estes bits vivem no Fin_NN, logo nao sobrevivem a um desligamento sem o
+// app. O temVolatil e a listaVolatil tem de dizer as MESMAS coisas (licao da v7e).
+const so = Object.assign(w.modVazio(), {d1:1, passivo:1, tipo:0,
+  dst:[w.DESTINOS.indexOf('SQUARE'),0,0,0], gHold:w.BOTOES.indexOf('CROSS'), atHold:1});
+cru('um MOD que so tem a excecao ganha a etiqueta RAM', w.temVolatil(so), !!w.temVolatil(so));
+cru('e a listaVolatil a cita', w.listaVolatil(so).join(','),
+  w.listaVolatil(so).some(function(x){ return /MODO por entrada/.test(x) }));
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar && okenc && oknom && okcru ? 0 : 1);

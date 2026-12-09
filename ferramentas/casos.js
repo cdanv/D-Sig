@@ -26,8 +26,10 @@ for (const k in spec) {
   // O FINALIZA/VE e o botao do BLOK NAO MORAM nas tres SPVARs: o gerador os emite em
   // Zeta_Fin()/Zeta_Blk() dentro do Config_Zeta, porque Zeta_Um ja gasta os quatro
   // parametros que o projeto se permite. Vao aqui pelas MESMAS funcoes do app (finReal,
-  // veReal) — escrever esses bits a mao seria medir a minha ideia do formato outra vez.
+  // veReal, e desde a 1.0.52 supReal) — escrever esses bits a mao seria medir a minha
+  // ideia do formato outra vez.
   saida[k] = { sp: w.spvars(j.mods[0]), mod: j.mods[0],
-               fin: w.finReal(j.mods[0]) | w.veReal(j.mods[0]), blok: j.mods[0].gBlok || 0 };
+               fin: w.finReal(j.mods[0]) | w.veReal(j.mods[0]) | w.supReal(j.mods[0]),
+               blok: j.mods[0].gBlok || 0 };
 }
 process.stdout.write(JSON.stringify(saida, null, 1));
