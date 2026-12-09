@@ -118,15 +118,19 @@ com a troca. Nada é roubado do controle — e nada é escondido dele.
 
 ### 1.6 Em aberto
 
-Três itens que o estudo encontrou e que dependem de decisão, não de medição:
+Dois itens que o estudo encontrou e que dependem de decisão, não de medição, mais um que já
+foi resolvido e fica registrado:
 
 1. **A colisão D1 / D3.** Um duplo clique cujo **segundo aperto não é solto** dispara os
    dois: medido, D1 em 160 ms e D3 em 710 ms. Quem demora meio segundo para soltar troca de
    domínio duas vezes, leva dois resets e para no domínio errado. O mesmo vale para D2/D4.
-2. **Duas janelas de duplo clique que não batem:** 250 ms para trocar de domínio e 300 ms
-   para o gatilho 2CLK de um MOD. A mão é a mesma. Pela regra 4 do
-   [`COMPORTAMENTO.md`](COMPORTAMENTO.md) — tempo que descreve o corpo é global — deveria
-   ser um número só, configurável.
+2. ~~Duas janelas de duplo clique que não batem~~ — **unificadas na 1.0.17/1.0.39.** Eram
+   **três** números à mão, não dois: 250 ms para trocar de domínio, 250 no duplo-toque do
+   touchpad e 300 no gatilho 2CLK de um MOD. A mão é a mesma nos três, e pela regra 4 do
+   [`COMPORTAMENTO.md`](COMPORTAMENTO.md) — tempo que descreve o corpo é global — é um
+   número do corpo. Hoje os três chamam o mesmo `Dc_Abrir()`, a janela tem sete valores
+   (200 a 800 ms, padrão 300) e vem do app. Quem não consegue dois toques em 300 ms abre a
+   janela em vez de perder o recurso.
 3. **D1 e D2 exigem duplo clique; D3 e D4 exigem segurar.** Quem não consegue duplo clique
    perde dois dos quatro domínios, e perde justamente os dois primeiros.
 
@@ -253,28 +257,31 @@ não faça. O DIR continua valendo normalmente: medido, o órfão com DIR negati
 ### 2.6 O DELAY
 
 **O DELAY é o atraso da resposta do DELTA, contado do momento em que a fonte sobe.**
-Confirmado, e com o mesmo erro em todos os casos:
+Confirmado, e **com erro zero em todos os casos** desde a 1.0.16/1.0.38:
 
 | | tela | medido | erro |
 |---|---|---|---|
-| com ALFA | 300 ms | 290 ms | **−10 ms** |
-| com ALFA | 700 ms | 690 ms | −10 ms |
-| com ALFA | 1200 ms | 1190 ms | −10 ms |
-| sem ALFA (GAMA é a fonte) | 300 ms | 290 ms | −10 ms |
-| sem ALFA | 700 ms | 690 ms | −10 ms |
+| com ALFA | 300 ms | 300 ms | **0** |
+| com ALFA | 700 ms | 700 ms | 0 |
+| com ALFA | 1200 ms | 1200 ms | 0 |
+| sem ALFA (GAMA é a fonte) | 300 ms | 300 ms | 0 |
+| sem ALFA | 700 ms | 700 ms | 0 |
 
-Os −10 ms são o **item 2 do plano** do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e a causa é
-uma linha: `Delay_Passou` arma com `Set_Dly(...)` e no **mesmo quadro** faz
-`Work_N - get_rtime()`, então o prazo nasce com um quadro já andado. É a regra 1 — *um
-prazo não conta o quadro em que arma* — aplicada ao contrário.
+**Até a 1.0.15/1.0.37 havia −10 ms em todos eles**, e era o único erro de tempo do projeto:
+o `Delay_Passou` armava com `Set_Dly(...)` e no **mesmo quadro** fazia
+`Work_N - get_rtime()`, então o prazo nascia com um quadro já andado — a regra 1 (*um prazo
+não conta o quadro em que arma*) aplicada ao contrário. Era o **item 2 do plano** do
+[`COMPORTAMENTO.md`](COMPORTAMENTO.md), e o conserto foi um `return 0` no quadro que arma,
+para a contagem começar inteira no quadro seguinte. O mesmo conserto foi para a janela do
+segundo clique (`Dc_Abrir`), que tinha o mesmo desvio.
 
 Três coisas que o DELAY **não** faz, e que valem estar escritas:
 
 1. **Não atrasa a descida.** Medido com TOGGLE + DELAY 300 ms e duas batidas: sobe em
-   290 ms, cai em 520 ms — no quadro da segunda batida, sem atraso nenhum.
+   300 ms, cai em 520 ms — no quadro da segunda batida, sem atraso nenhum.
 2. **Com ALFA, exige a fonte de pé até o prazo.** Toque de 80 ms com DELAY 300 ms: a
    resposta **nunca sobe**. Solte antes e o prazo morre.
-3. **Sem ALFA, não exige nada de pé.** O mesmo DELAY 300 ms num TOGGLE sobe em 290 ms
+3. **Sem ALFA, não exige nada de pé.** O mesmo DELAY 300 ms num TOGGLE sobe em 300 ms
    depois de um toque de 20 ms — porque ali quem está de pé é o *estado* que o gatilho
    ligou, não o dedo. É a observação do modelo ("o GAMA assume a fonte com as condições
    Modo e Delay"), e a diferença entre os dois casos é consequência, não escolha.
@@ -285,7 +292,8 @@ Três coisas que o DELAY **não** faz, e que valem estar escritas:
    quando não há fonte — hoje ele aceita uma configuração que não tem efeito. Atenção ao
    escopo: isto vale **sem fonte**. *Com* fonte analógica e DELTA DIRECT o mesmo x1.9 é
    ferramenta deliberada (§3.8, item 4), então esconder o campo tem de olhar a fonte.
-2. **O −10 ms do DELAY** (§2.6). Item 2 do plano, ainda sem decisão.
+2. ~~O −10 ms do DELAY~~ — **consertado na 1.0.16/1.0.38** (§2.6). Era o item 2 do plano e
+   o único erro de tempo do projeto; os três valores passaram a medir +0 ms.
 3. **O ATIVO/PASSIVO num MOD sem ALFA fala do GAMA**, mas na tela ele continua no bloco da
    fonte, que está vazia. É a configuração mais útil do campo e a mais escondida.
 
@@ -527,10 +535,14 @@ libera.
 
 ### 3.8 Em aberto
 
-1. **`THR_IN = 0` cala o MOD** em eixo e em gatilho, e não é o que o app promete. A zona
-   fica ativa desde o boot, o `Religa_Fonte` só religa na **borda** de entrada, e sem borda
-   as respostas nunca voltam. Botão escapa porque a zona dele é "apertado". É o item 1 do
-   plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md), e 0 dos 140 MODs da biblioteca o usa.
+1. ~~`THR_IN = 0` cala o MOD~~ — **consertado na 1.0.15/1.0.37.** Em eixo e em gatilho o `0`
+   calava o MOD: a zona fica ativa desde o boot, o `Religa_Fonte` só religa na **borda** de
+   entrada, e sem borda as respostas nunca voltavam (botão escapava, porque a zona dele é
+   "apertado"). Era o item 1 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md). O conserto
+   foi tirar o `0` da lista do THR_IN **no app** e travar o menu do aparelho em 1
+   (`if(Wz_Cond_ThrIn < 1) Wz_Cond_ThrIn = 1`), que também conserta um MOD antigo gravado
+   com 0. O THR_OUT continua aceitando 0, que ali significa "sem teto". Impacto na
+   biblioteca: 0 MOD em 140.
 2. ~~O relógio do HOLD na zona~~ — **decidido em 05/12/2026: fica como está** (§3.6). Os
    outros quatro gatilhos estão protegidos; a limitação é do HOLD analógico.
 3. **O x1.9 sem ALFA não se distingue do x1.0** (§3.5): ambos saturam em 100. É o caso
@@ -646,10 +658,12 @@ Soltar em 300 ms um pedido de 350: **não dispara**.
 |---|---|---|---|---|---|---|
 | sobe em | 50 | 200 | 340 | 350 | **não** | **não** |
 
-**2CLK — na borda do segundo aperto, se ele vier dentro da janela.** Do primeiro aperto ao
-segundo, o primeiro total que falha é **300 ms**. Esta é **a única janela de tempo do D-Sig
-que não é configurável**: 300 ms escritos à mão no `BTN_FN_Duplo_v3`, menos um quadro de
-contagem.
+**2CLK — na borda do segundo aperto, se ele vier dentro da janela.** Com a janela no padrão
+de 300 ms, 300 ms **passa** e o primeiro total que falha é **310 ms**. Até a 1.0.16/1.0.38
+quem falhava era o próprio 300, pelo mesmo quadro de contagem que o DELAY descontava
+indevidamente (§2.6). E desde a 1.0.17/1.0.39 a janela **é configurável** — sete valores de
+200 a 800 ms, lidos do app pelo `Dc_Cfg`, e os mesmos para trocar de domínio e para o
+duplo-toque do touchpad (§1.6, item 2).
 
 **AFTER — N ms depois da soltura, invariante à duração do aperto.** Erro zero nos oito:
 
@@ -700,11 +714,11 @@ ao `THR_OUT`, e fora da zona não vê nada — nem nível, nem borda, nem tempo 
 sem ALFA, TOGGLE no L2 com THR_IN 50:   L2 em 20 -> nada   |   L2 em 80 -> liga
 ```
 
-**O DELAY.** Vale, e com o mesmo desvio de um quadro que o DELAY tem em qualquer lugar:
+**O DELAY.** Vale, e com erro zero desde a 1.0.16/1.0.38 (§2.6):
 
 | idx | OFF | 300 ms | 700 ms |
 |---|---|---|---|
-| medido | 0 ms | 290 ms | 690 ms |
+| medido | 0 ms | 300 ms | 700 ms |
 
 **O MODO (ATIVO/PASSIVO).** Vale, e é o que se espera: em PASSIVO o botão do gatilho **não
 chega ao jogo**.
@@ -936,14 +950,19 @@ dos MODs, e uma chave nova em todo MOD mudaria o selo de todo jogo.
 1. **A tela não explica o que o modo decide.** Agora que ALTERNA/FINALIZA importa nos dois
    casos, a assimetria ficou visível: **com** ALFA o modo decide *quem religa*; **sem** ALFA
    decide *se liga*. A tela oferece a mesma escolha com as mesmas palavras nos dois.
-2. **A janela do 2CLK é o único tempo não configurável do D-Sig** — 300 ms à mão no
-   `BTN_FN_Duplo_v3`. É o item 3 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
-3. **O relógio do HOLD começa no toque físico, não na zona** — decidido em 05/12/2026 que
-   fica como está (§3.6). Os outros quatro gatilhos estão protegidos pela zona.
+2. ~~A janela do 2CLK é o único tempo não configurável do D-Sig~~ — **resolvido na
+   1.0.17/1.0.39.** Eram 300 ms à mão no `BTN_FN_Duplo_v3`; era o item 3 do plano do
+   [`COMPORTAMENTO.md`](COMPORTAMENTO.md). Hoje é uma variável em RAM com sete valores (200
+   a 800 ms), reaplicada a cada boot pelo `Dc_Cfg` do app, e serve também aos domínios e ao
+   duplo-toque do touchpad. Pelo OLED não se edita, como o VE.
+3. ~~O relógio do HOLD começa no toque físico, não na zona~~ — **decidido em 05/12/2026:
+   fica como está** (§3.6). Os outros quatro gatilhos estão protegidos pela zona; a
+   limitação é do HOLD analógico.
 4. **Sem ALFA e com o único gatilho em FINALIZA, o MOD é inerte** e só o ZETA ASSOC o
    adota. É coerente, mas a tela não avisa — e foi o MOD_03 do futebol.
-5. **O DELAY não conta o quadro de armar** (290 ms onde a tabela diz 300). Vale em todo
-   lugar, não só no GAMA; é o item 2 do plano do [`COMPORTAMENTO.md`](COMPORTAMENTO.md).
+5. ~~O DELAY não conta o quadro de armar~~ — **consertado na 1.0.16/1.0.38** (§2.6). Eram
+   290 ms onde a tabela dizia 300, em todo lugar e não só no GAMA; era o item 2 do plano do
+   [`COMPORTAMENTO.md`](COMPORTAMENTO.md). Hoje os três valores medem +0 ms.
 
 ## 5. DELTA (a resposta)
 
@@ -1054,9 +1073,9 @@ Os dois no mesmo quadro, subindo e descendo juntos — **D1, D2 e D4 numa mediç
 | DELAY | o `SQUARE` |
 |---|---|
 | sem DELAY | `0:100 1500:0` |
-| 300 ms | `290:100 1500:0` |
-| 700 ms | `690:100 1500:0` |
-| 1200 ms | `1190:100 1500:0` |
+| 300 ms | `300:100 1500:0` |
+| 700 ms | `700:100 1500:0` |
+| 1200 ms | `1200:100 1500:0` |
 
 O DELAY **atrasa a subida e não estende a descida** — a janela útil encurta pelo tempo do
 DELAY. Os 10 ms que faltam em cada linha são o quadro de armar, que a tabela não conta; é o
