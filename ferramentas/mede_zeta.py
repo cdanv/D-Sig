@@ -1,5 +1,6 @@
 # mede_zeta.py — as cenas da secao 6 do MANUAL.md (O ZETA), e as da 5.6
-# (os auto-finalizadores do DELTA, na secao D no fim deste arquivo).
+# (os auto-finalizadores do DELTA, na secao D), e as da 1.0.50 (quem ENCERRA quem
+# pelo DELTA, na secao E no fim deste arquivo).
 #
 # O QUE ESTE BANCO MEDE: as tres relacoes entre MODs — ASSOC, EXCL e BLOQ — com DOIS MODs
 # que de fato emitem, cada um no seu eixo, para que a cena possa falhar.
@@ -234,3 +235,50 @@ ver('D9) o BLOQ congela o relogio do AUTO-FIM: suspenso de 250 a 390, a queda va
     [EST_S, BLQ], PAUSA, [L1B, RY], zeta=[(1, 0, 0, 0b10)])
 ver('D10) controle, o mesmo SEM BLOQ: a queda vem no prazo cheio, em 600',
     [EST_S, BLQ], PAUSA, [L1B, RY])
+
+# =====================================================================================
+# SECAO E — QUEM ENCERRA QUEM, PELO DELTA (1.0.50)
+# =====================================================================================
+# O app passou a avisar que a SAIDA de um MOD encerra outro, quando o botao que ele
+# escreve e gatilho de terceiro em MODO:FINALIZA com FISC+DLT. Afirmacao que nada
+# confere e opiniao, entao aqui esta a medida.
+#
+# O QUE AS CENAS C1-C5 JA MEDIAM E O QUE FALTAVA: as C mediam a borda que a SUSPENSAO
+# fabrica — o destino do MOD suspenso CAI e VOLTA sem dedo nenhum. Falta a forma simples,
+# que nao precisa de suspensao alguma: o emissor simplesmente RESPONDE, o botao SOBE, e o
+# gatilho de terceiro conta aquela subida.
+#
+# POR QUE O GATILHO E UM HOLD APOS, e nao o AFTER das cenas C: o AFTER conta a partir da
+# SOLTURA, e aqui o que interessa e a SUBIDA do destino do emissor. O HOLD APOS dispara
+# com o botao ainda em pe, que e exatamente o estado que um STATIC travado produz.
+EMI_E  = {'d1':1, 'fonte':M.if_('LX'), 'tipo':1, 'dst':[M.id_('R1'),0,0,0]}
+# a vitima: STATIC -> L1, ligada pelo TOGGLE no CIRCLE (fisico, ALTERNA). O gatilho que a
+# mata e outro: HOLD APOS de 50 ms no R1, em FINALIZA, ENXERGANDO O DELTA.
+ALVO_E = {'d1':1, 'tipo':1, 'dst':[M.id_('L1'),0,0,0], 'gTog':M.ib('CIRCLE'),
+          'gHold':M.ib('R1'), 'gHoldT':0, 'gHoldM':0, 'finHold':1, 'veHold':1}
+CTRL_E = dict(ALVO_E, dst=[M.id_('L2'),0,0,0]); del CTRL_E['veHold']   # o mesmo, em FISC
+ALTN_E = dict(ALVO_E, dst=[M.id_('L2'),0,0,0]); ALTN_E['finHold'] = 0  # o mesmo, em ALTERNA
+# 50 CIRCLE liga as vitimas | 250 o LX entra e o emissor trava o R1 | 600 o LX sai
+ORD_E  = ['S 50','I 7 100','S 60','I 7 0','S 140','I 18 80','S 350','I 18 0','S 200']
+# o mesmo, com o LX entrando DUAS vezes: o R1 sobe em 250 e outra vez em 750
+ORD_E2 = ['S 50','I 7 100','S 60','I 7 0','S 140','I 18 80','S 350','I 18 0','S 150',
+          'I 18 80','S 350','I 18 0','S 200']
+
+print()
+print('=== A SAIDA DE UM MOD ENCERRA O OUTRO (ninguem toca no R1) ===')
+ver('E1) HOLD APOS 50ms no R1, FINALIZA + FISC+DLT: o L1 cai em 310, sem dedo nenhum',
+    [EMI_E, ALVO_E, CTRL_E], ORD_E, [R1B, L1B, L2B])
+ver('E2) controle, os dois em FISC: o R1 sobe igual e ninguem cai',
+    [EMI_E, CTRL_E, dict(CTRL_E, dst=[M.id_('L1'),0,0,0])], ORD_E, [R1B, L1B, L2B])
+ver('E3) o mesmo em ALTERNA: cai igual na PRIMEIRA vez — aqui os dois sao indistinguiveis',
+    [EMI_E, ALTN_E], ORD_E, [R1B, L1B, L2B])
+
+# A DISTINCAO QUE JUSTIFICA AVISAR SO NO FINALIZA. Na primeira vez os dois modos dao o
+# mesmo resultado, porque a vitima estava ligada e qualquer um dos dois a desliga. A
+# diferenca aparece no SEGUNDO acionamento: o FINALIZA e de mao unica, o ALTERNA volta.
+print()
+print('=== A DIFERENCA ESTA NO SEGUNDO ACIONAMENTO (o R1 sobe duas vezes) ===')
+ver('E4) FINALIZA: cai em 310 e NAO VOLTA, mesmo o R1 subindo de novo em 750',
+    [EMI_E, ALVO_E], ORD_E2, [R1B, L1B, L2B])
+ver('E5) ALTERNA: cai em 310 e VOLTA em 810, 60 ms depois da segunda subida',
+    [EMI_E, ALTN_E], ORD_E2, [R1B, L1B, L2B])

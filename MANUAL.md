@@ -1748,6 +1748,58 @@ botão de um gatilho em FISC+DLT é escrito, no mesmo domínio, por um MOD que p
 mesmo aviso neles transformaria o aviso em ruído. A verificação do `testa_dom.js` guarda os
 dois lados dessa linha — ela reprova se o aviso sumir e reprova se ele alargar.
 
+#### E a forma simples, que não precisa de suspensão nenhuma
+
+A 6.6 inteira trata da borda que a **suspensão** fabrica. Falta dizer a forma mais comum, e
+ela é mais curta: o emissor apenas **responde**. O botão **sobe**, e um gatilho de terceiro
+com FISC+DLT conta aquela subida como se fosse um dedo. Se esse gatilho está em
+`MODO:FINALIZA`, **a saída de um MOD encerra o outro.**
+
+Isto **não é relação de ZETA**, e é por isso que ninguém a encontra: ela não aparece na tela
+do ZETA, porque não mora lá. Ela mora **entre o DELTA de um MOD e o GAMA do outro** — duas
+telas diferentes, de dois MODs diferentes, e nenhuma das duas mostra a outra ponta.
+
+Medido em 09/12/2026, cenas **E1 a E5** do `mede_zeta.py`. O emissor é um STATIC com ALFA no
+`LX` que trava o `R1`; a vítima é um STATIC que responde no `L1`, ligada por um TOGGLE no
+`CIRCLE`, e cujo **HOLD `APÓS` de 50 ms lê o `R1`** — ninguém toca no `R1` em instante algum:
+
+| cena | o gatilho da vítima | o que saiu |
+|---|---|---|
+| **E1** | FINALIZA + FISC+DLT | o `R1` sobe aos **250**, o `L1` cai aos **310** |
+| **E2** | FINALIZA + **FISC** | o `R1` sobe igual e **ninguém cai** |
+| **E3** | **ALTERNA** + FISC+DLT | cai aos **310** — igual ao E1 |
+
+O **HOLD `APÓS`** é o gatilho da cena porque ele dispara com o botão **ainda em pé**, que é
+exatamente o estado que um STATIC travado produz. O AFTER da 6.6 não serviria aqui: ele
+conta a partir da *soltura*, e o que se mede aqui é a *subida*.
+
+#### O que separa o FINALIZA do ALTERNA é o segundo acionamento
+
+O E3 mostra que na **primeira** vez os dois modos são indistinguíveis: a vítima estava
+ligada, e tanto encerrar quanto alternar a desligam, no mesmo milissegundo. Pondo o `LX` a
+entrar na zona **duas** vezes, a diferença aparece inteira:
+
+| o gatilho da vítima | 1ª subida do `R1` (250) | 2ª subida (750) | |
+|---|---|---|---|
+| **FINALIZA** | cai aos **310** | **não volta** | E4 |
+| **ALTERNA** | cai aos **310** | **volta aos 810** | E5 |
+
+Os 810 são os 750 da subida mais os 50 ms do HOLD mais a volta de 10 ms do VE — a mesma
+conta dos 310. **O FINALIZA é de mão única; o ALTERNA se desfaz no acionamento seguinte.**
+
+**É por isso que o app avisa só no FINALIZA.** Encadear MODs é o que o FISC+DLT existe para
+fazer, e a própria ajuda do app ensina a fazê-lo; acender o aviso no ALTERNA seria acender
+em todo encadeamento, e aviso que acende sempre deixa de ser lido. Desde a 1.0.28/1.0.50 a
+auditoria mostra a relação **pelos dois lados** — *"Encerrado por outro MOD"* na vítima e
+*"Este MOD encerra outro"* no emissor —, nomeando o MOD e o gatilho, porque o conteúdo do
+aviso não é um juízo, é a **lista**. O `testa_dom.js` guarda as duas direções e cinco
+controles, um por cláusula.
+
+**Eixo não entra, e isso é do motor, não recorte do app:** o `Ve_Liga` recusa `b > 13` e o
+`Ler_Fonte` do ALFA lê só `get_ival`, o físico. Nenhum MOD alcança outro por um eixo, nem
+pelo ALFA nem pelo GAMA. `TOUCH` e `SHARE` também ficam fora, porque nenhum MOD escreve
+neles.
+
 ### 6.7 A ordem dentro do quadro
 
 O `Run_Instance_v3` consulta as três em pontos diferentes, e a ordem explica mais de um

@@ -292,4 +292,49 @@ telaCasos.forEach(function(cs){
 });
 console.log(`${'tela e auditoria concordam nos 8 casos'.padEnd(42)} ${String(okpar).padEnd(8)} ${okpar?'sim':'NAO'}`);
 
-process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar ? 0 : 1);
+// 1.0.50: QUEM ENCERRA QUEM, PELO DELTA. Um gatilho com FISC+DLT em MODO:FINALIZA e
+// acionado pela SAIDA de outro MOD. A relacao nao mora no ZETA e nao aparece em nenhuma
+// das duas telas — e por isso que ela e uma observacao e nao um alerta: o que falta nao
+// e um juizo, e a LISTA. Cada controle abaixo derruba UMA clausula.
+// A SEGUNDA METADE desta verificacao e a DIRECAO: o mesmo par visto do outro lado tem de
+// dizer "este MOD encerra outro", e nao "encerrado por". Uma conta so, lida dos dois
+// lados, e a troca dos dois sentidos passaria verde num teste que olhasse um lado.
+const bR1e = w.BOTOES.indexOf('R1'), dR1e = w.DESTINOS.indexOf('R1'),
+      dL1e = w.DESTINOS.indexOf('L1'), dCRe = w.DESTINOS.indexOf('CROSS');
+const VITIMA = {d1:1, tipo:1, dst:[dL1e,0,0,0], gAfter:bR1e, gAfterT:0, finAfter:1, veAfter:1};
+function encCasos(vit, emi){
+  const jx = JSON.parse(JSON.stringify(j));
+  jx.mods[0] = Object.assign(w.modVazio(), VITIMA, vit);
+  jx.mods[1] = Object.assign(w.modVazio(), {d1:1, tipo:1, dst:[dR1e,0,0,0]}, emi);
+  for(let k = 2; k < jx.mods.length; k++) jx.mods[k] = w.modVazio();
+  const v = w.alertas(jx, 0).O.join(' | '), e = w.alertas(jx, 1).O.join(' | ');
+  return { sofre: /Encerrado por outro MOD/.test(v), causa: /Este MOD encerra outro/.test(e),
+           txt: v };
+}
+const encLista = [
+  ['AFTER em FINALIZA com FISC+DLT',        {},                          {},            true ],
+  ['controle: o gatilho em ALTERNA',        {finAfter:0},                {},            false],
+  ['controle: o gatilho em FISC',           {veAfter:0},                 {},            false],
+  ['controle: o emissor noutro dominio',    {},                          {d1:0, d2:1},  false],
+  ['controle: o emissor escreve outro btn', {},                          {dst:[dCRe,0,0,0]}, false],
+  ['controle: o botao e destino da vitima', {dst:[dR1e,0,0,0]},          {},            false],
+  ['a vitima e um BLOK em FINALIZA',        {gAfter:0, gBlok:bR1e, veBlok:1, finBlok:1}, {}, true ],
+  ['controle: o mesmo BLOK em BLOQUEIO',    {gAfter:0, gBlok:bR1e, veBlok:1},           {}, false],
+];
+console.log(`\n${'quem encerra quem, pelo DELTA'.padEnd(42)} ${'sofre'.padEnd(6)} ${'causa'.padEnd(6)} ok`);
+console.log('-'.repeat(64));
+let okenc = true;
+encLista.forEach(function(cs){
+  const r = encCasos(cs[1], cs[2]);
+  // a direcao: os dois lados da MESMA relacao acendem juntos, sempre
+  const ok = r.sofre === cs[3] && r.causa === cs[3];
+  if(!ok) okenc = false;
+  console.log(`${cs[0].padEnd(42)} ${String(r.sofre).padEnd(6)} ${String(r.causa).padEnd(6)} ${ok?'sim':'NAO (esperado '+cs[3]+' nos dois)'}`);
+});
+// e o texto nomeia o MOD e o gatilho, nao so "outro MOD": e a lista que e o conteudo
+const rTxt = encCasos({}, {}).txt;
+const okTxt = /MOD_02 \(AFTER no <em>R1<\/em>\)/.test(rTxt);
+if(!okTxt) okenc = false;
+console.log(`${'o aviso nomeia o MOD e o gatilho'.padEnd(42)} ${String(okTxt).padEnd(13)} ${okTxt?'sim':'NAO'}`);
+
+process.exit(tudo && okv && !g34 && okn && !estouro && oksup && okfan && okraj && oktela && okpar && okenc ? 0 : 1);

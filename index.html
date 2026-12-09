@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.49">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.49">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.50">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.50">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.49" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.50" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.49";
+const string DS_VERSAO    = "D-Sig 1.0.50";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -5937,6 +5937,45 @@ function listaVolatil(m){var v=[];
   if(finReal(m))v.push('modo FINALIZA dos GAMA');
   if(veReal(m))v.push('GAMA que enxerga o DELTA');
   return v}
+// 1.0.50: QUEM ENCERRA QUEM, PELO DELTA. Um gatilho com FISC+DLT em MODO:FINALIZA e
+// acionado pela SAIDA de outro MOD, nao por um dedo — entao um MOD encerra o outro, e
+// nada no ZETA diz isso. E a relacao que o app nao mostrava em lugar nenhum: ela nao
+// mora no ZETA, mora ENTRE o DELTA de um e o GAMA do outro, e por isso nao se le em
+// nenhuma das duas telas.
+// SO FINALIZA, DE PROPOSITO. Com ALTERNA o encadeamento e o uso PRETENDIDO do FISC+DLT
+// — a propria ajuda do app ensina isso —, e avisar nele seria acender sempre. O BLOK em
+// BLOQUEIO suspende e nao encerra: dele quem avisa e o gesto fantasma.
+// EIXO NAO ENTRA, E ISSO E DO MOTOR, nao recorte meu: o Ve_Liga recusa b > 13 e o
+// Ler_Fonte do ALFA le so get_ival, o fisico. Nenhum MOD alcanca outro por um eixo, nem
+// pelo ALFA, nem pelo GAMA. TOUCH e SHARE tambem nao, porque ninguem escreve neles.
+var GFIN=[['g2clk','ve2clk','fin2clk','2CLK'],['gTog','veTog','finTog','TOGGLE'],
+          ['gHold','veHold','finHold','HOLD'],['gAfter','veAfter','finAfter','AFTER'],
+          ['gBlok','veBlok','finBlok','BLOK']];
+// Os dois lados lidos por UMA conta: o elo(v,c) responde "o DELTA de c encerra v?", e o
+// laco pergunta nos dois sentidos. Conta escrita duas vezes diverge na proxima mudanca.
+function encerraPorDelta(j,i){
+  var sofre=[], causa=[];
+  function elo(v,c){
+    var mv=j.mods[v], mc=j.mods[c];
+    if(!nomeMod(j,v)||!nomeMod(j,c))return null;
+    if(![1,2,3,4].some(function(n){return mv['d'+n]&&mc['d'+n]}))return null;
+    var r=[];
+    GFIN.forEach(function(g){
+      var b=mv[g[0]];
+      if(!b||!mv[g[1]]||!mv[g[2]])return;                 // gatilho, VE marcado e FINALIZA
+      var dd=DESTINOS.indexOf(BOTOES[b]);
+      if(dd<0)return;                                     // TOUCH e SHARE nao sao destino
+      if(mv.dst.indexOf(dd)>=0)return;                    // nunca enxerga o proprio DELTA
+      if(mc.dst.indexOf(dd)<0)return;
+      r.push(g[3]+' no <em>'+BOTOES[b]+'</em>')});
+    return r.length?r:null}
+  j.mods.forEach(function(o,k){
+    if(k===i)return;
+    var a=elo(i,k);
+    if(a)sofre.push('MOD_'+String(k+1).padStart(2,'0')+' ('+a.join(', ')+')');
+    var b=elo(k,i);
+    if(b)causa.push('MOD_'+String(k+1).padStart(2,'0')+' ('+b.join(', ')+')')});
+  return {sofre:sofre, causa:causa}}
 function temDestino(m){return m.dst.some(function(d){return d>0})}
 // Destino de EIXO: LX, LY, RX, RY (indices 11 a 14 em DESTINOS).
 function eixoDst(d){return d>=11&&d<=14}
@@ -6414,6 +6453,20 @@ function alertas(j,i){
     'isso chega aqui como uma soltura e depois um aperto, <em>sem ninguém tocar no botão</em>. '+
     'O AFTER e o HOLD ATÉ reagem à soltura; o 2CLK, o TOGGLE, o HOLD APÓS e o BLOK, ao aperto. '+
     'Querendo ler só o dedo, troque este gatilho para FISC.');
+
+  // 1.0.50: os dois lados da mesma relacao. Observacao, nao alerta: encadear MODs e o que
+  // o FISC+DLT existe para fazer, e o que falta nao e um juizo, e a LISTA — quem encerra
+  // quem, que nao se le nem na tela do DELTA nem na do GAMA.
+  var ed=encerraPorDelta(j,i);
+  if(ed.sofre.length)O.push('<b>Encerrado por outro MOD:</b> '+ed.sofre.join('; ')+
+    '. Esses gatilhos estão em <em>MODO:FINALIZA</em> com <em>FISC+DLT</em>, então a '+
+    '<em>saída</em> desses MODs encerra este — sem ninguém tocar no botão. Isto não é '+
+    'relação de ZETA e não aparece lá: mora entre o DELTA de um e o GAMA do outro. '+
+    'Querendo que só o dedo encerre, troque o gatilho para FISC; querendo que ele ligue '+
+    'e desligue em vez de encerrar, troque o MODO para ALTERNA.');
+  if(ed.causa.length)O.push('<b>Este MOD encerra outro:</b> '+ed.causa.join('; ')+
+    '. O destino deste MOD é gatilho desses MODs em <em>MODO:FINALIZA</em> com '+
+    '<em>FISC+DLT</em> — cada vez que este MOD responde, eles são encerrados.');
   return{A:A,O:O}}
 // v7m: o corte em 2047ms acabou — o resto da espera passou a ser guardado em RAM e o
 // combo cumpre o tempo cheio (ate 3s de espera, ate 3,75s de pausa). Nao ha mais o que avisar.
@@ -6879,7 +6932,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.49" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.50" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7483,7 +7536,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.49" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.50" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+

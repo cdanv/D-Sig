@@ -1415,6 +1415,82 @@ configurações sem ALFA sorteadas batem com um modelo independente; o órfão, 
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
 
+### 1.0.50 — quem encerra quem, pelo DELTA (09/12/2026)
+
+Pedido do Daniel: *"nos apps os aviso de mods que sao finalizados por outros mods nos
+botoes/gatilhos/eixo no DLT"*.
+
+**A relacao que o app nao mostrava em lugar nenhum.** Um gatilho com FISC+DLT em
+`MODO:FINALIZA` e acionado pela SAIDA de outro MOD, nao por um dedo — entao um MOD encerra
+o outro. E isso **nao e relacao de ZETA**: nao aparece na tela do ZETA porque nao mora la.
+Mora **entre o DELTA de um MOD e o GAMA do outro**, duas telas de dois MODs diferentes, e
+nenhuma das duas mostra a outra ponta.
+
+**EIXO NAO ENTRA, E ISSO E DO MOTOR, nao recorte meu.** O `Ve_Liga` recusa `b > 13` e o
+`Ler_Fonte` do ALFA le so `get_ival`, o fisico. Nenhum MOD alcanca outro por um eixo, nem
+pelo ALFA nem pelo GAMA. TOUCH e SHARE tambem ficam fora, porque ninguem escreve neles.
+Conferido no fonte antes de escrever uma linha de aviso.
+
+#### Medido antes de o app afirmar
+
+Afirmacao que nada confere e opiniao. Cenas **E1 a E5** novas no `mede_zeta.py`, iguais nas
+duas linhas. Emissor: STATIC com ALFA no `LX`, trava o `R1`. Vitima: STATIC no `L1`, ligada
+por TOGGLE no `CIRCLE`, com **HOLD APOS de 50 ms lendo o `R1`**. Ninguem toca no `R1`.
+
+| cena | o gatilho da vitima | o que saiu |
+|---|---|---|
+| **E1** | FINALIZA + FISC+DLT | `R1` sobe aos 250, o `L1` cai aos **310** |
+| **E2** | FINALIZA + **FISC** | o `R1` sobe igual e **ninguem cai** |
+| **E3** | **ALTERNA** + FISC+DLT | cai aos **310** — indistinguivel do E1 |
+
+O **HOLD APOS** e o gatilho da cena porque dispara com o botao **ainda em pe**, que e o
+estado que um STATIC travado produz. O AFTER das cenas C nao serviria: ele conta da
+*soltura*, e aqui o que se mede e a *subida*.
+
+#### O E3 mudou o recorte do aviso
+
+Eu ia avisar no FINALIZA por intuicao. O E3 mostrou que na primeira vez o ALTERNA faz
+exatamente o mesmo — a vitima estava ligada, e os dois a desligam no mesmo milissegundo.
+Entao a distincao teve de ser medida no SEGUNDO acionamento, com o `R1` subindo duas vezes:
+
+| o gatilho da vitima | 1a subida (250) | 2a subida (750) | |
+|---|---|---|---|
+| **FINALIZA** | cai aos **310** | **nao volta** | E4 |
+| **ALTERNA** | cai aos **310** | **volta aos 810** | E5 |
+
+Os 810 sao 750 + 50 ms do HOLD + 10 ms da volta do VE: a mesma conta dos 310. **O FINALIZA
+e de mao unica; o ALTERNA se desfaz no acionamento seguinte** — e e o encadeamento que o
+FISC+DLT existe para fazer, ensinado pela propria ajuda do app. Avisar nele seria acender em
+todo encadeamento, e aviso que acende sempre deixa de ser lido. **So FINALIZA.**
+
+#### Observacao, nao alerta, e pelos DOIS lados
+
+O que falta a quem monta a cadeia nao e um juizo, e a **lista**: qual MOD, por qual gatilho,
+em qual botao. Por isso `O.push` e nao `A.push`, e por isso os dois sentidos — *"Encerrado
+por outro MOD"* na vitima e *"Este MOD encerra outro"* no emissor. Quem edita um dos dois
+nao tem como ler isso na tela do outro.
+
+Uma conta so, o `elo(v, c)`, consultada nos dois sentidos pelo mesmo laco: conta escrita
+duas vezes diverge na proxima mudanca.
+
+#### O portao e as quatro sabotagens
+
+Oito casos novos no `testa_dom.js`, com **cinco controles**, e cada caso exige que os DOIS
+lados acendam juntos. Vistas falhar, com as funcoes de pe:
+
+| sabotagem | o que reprovou |
+|---|---|
+| tirar a clausula `FINALIZA` | o controle do ALTERNA e o do BLOK em BLOQUEIO |
+| tirar a conferencia de dominio | o controle do emissor noutro dominio |
+| tirar a recusa do proprio DELTA | o controle do botao que e destino da vitima |
+| **trocar as duas direcoes** | os dois casos positivos, nos dois lados |
+
+A quarta e a que guarda a metade nova: um teste que olhasse so a vitima passaria verde com
+os sentidos invertidos.
+
+**O script nao mudou**, so a string da versao. Os Builds do Zen Studio da 1.0.49 continuam
+valendo.
+
 ### 1.0.49 — o ultimo rotulo divergente (09/12/2026)
 
 O campo `VE` de cada gatilho do GAMA tinha **tres palavras para dois valores**: o app

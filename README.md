@@ -107,7 +107,7 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.49.** **O campo `VE` diz as mesmas palavras no celular e no aparelho.**
+**Versão 1.0.50.** **O campo `VE` diz as mesmas palavras no celular e no aparelho.**
 
 O `VE` de cada gatilho do GAMA tinha **três palavras para dois valores**. O app oferecia
 `FISICO` e `FISICO + DELTA`; o OLED, ao lado do mesmo campo, escrevia `FISICO` e `+DELTA`.

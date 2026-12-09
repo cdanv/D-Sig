@@ -211,6 +211,29 @@ Dois comportamentos que valem registro:
   a *resposta* de um terceiro, que só fica pronta no fim da volta; o BLOK lê o *botão*, que
   já está lá. **Desde a 1.0.23/1.0.44 o app avisa** — "Gesto fantasma" na auditoria do MOD,
   e só para quem pode ser **suspenso**: desligar não devolve, e não produz o par.
+- **E não precisa de suspensão nenhuma.** As cenas C mediram a borda que a *suspensão*
+  fabrica; falta a forma simples, e ela é a mais comum: o emissor apenas **responde**, o
+  botão **sobe**, e um gatilho de terceiro com **FISC+DLT** conta aquela subida. Se esse
+  gatilho está em **`MODO:FINALIZA`**, a saída de um MOD **encerra o outro** — e isso não é
+  relação de ZETA: não aparece na tela do ZETA, porque mora entre o **DELTA de um** e o
+  **GAMA do outro**. Medido em 09/12/2026 (cenas E1 a E5 do `mede_zeta.py`): um STATIC que
+  trava o `R1` mata, aos **310 ms**, um MOD cujo HOLD `APÓS` de 50 ms lê o `R1` em FINALIZA
+  com FISC+DLT — e **os dois em `FISC` deixam todo mundo de pé**.
+- **E o que separa o FINALIZA do ALTERNA é o *segundo* acionamento, não o primeiro.** Na
+  primeira vez os dois são indistinguíveis, porque a vítima estava ligada e qualquer um dos
+  dois a desliga — aos mesmos 310 ms (cena E3). Com o `R1` subindo **duas** vezes a
+  diferença aparece inteira:
+
+  | o gatilho da vítima | primeira subida (250) | segunda subida (750) |
+  |---|---|---|
+  | **FINALIZA** | cai aos **310** | **não volta** (cena E4) |
+  | **ALTERNA** | cai aos **310** | **volta aos 810** (cena E5) |
+
+  É por isso que **o app avisa só no FINALIZA**: o ALTERNA é o encadeamento que o FISC+DLT
+  existe para fazer, e ele se desfaz sozinho no acionamento seguinte. O FINALIZA é de mão
+  única. **Desde a 1.0.28/1.0.50** a auditoria mostra a relação **pelos dois lados** —
+  *"encerrado por outro MOD"* na vítima e *"este MOD encerra outro"* no emissor —, porque
+  quem edita um dos dois não tem como ler isso na tela do outro.
 
 ### 7. O domínio e o menu
 
