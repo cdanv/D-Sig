@@ -107,7 +107,38 @@ palavras** — 60 para os 20 MODs, 3 para a permutação, 1 para o selo.
 
 ## Estado
 
-**Versão 1.0.48.** **O app avisa do gesto fantasma.**
+**Versão 1.0.49.** **O campo `VE` diz as mesmas palavras no celular e no aparelho.**
+
+O `VE` de cada gatilho do GAMA tinha **três palavras para dois valores**. O app oferecia
+`FISICO` e `FISICO + DELTA`; o OLED, ao lado do mesmo campo, escrevia `FISICO` e `+DELTA`.
+Quem configurava no celular e conferia no Cronus lia uma coisa aqui e outra ali — e este
+é um app para ser usado **com o controle numa mão e o celular na outra**.
+
+Agora os dois dizem `FISC` e `FISC+DLT`, que é o que o MANUAL, o COMPORTAMENTO e a tabela
+de campos deste próprio README **já diziam**: a documentação estava certa, o app e o
+aparelho é que tinham ficado atrás. São as mesmas oito letras da linha RAM, que as provou
+no aparelho — a `x=68`, `FISC+DLT` termina em **124** dos 128px da tela.
+
+E a regra ganhou portão nesta linha. O `testa_tabelas.py` passou a comparar, par por par,
+os rótulos do app com as `const string` do script, e a medir se cada palavra impressa cabe
+na largura do OLED:
+
+| campo | app | script |
+|---|---|---|
+| **VE** do GAMA | `VEOP` | `GTL_VE_FIS` · `GTL_VE_DLT` |
+| **MODO** do ALFA | `MODOP` | `F1_ATIVO` · `F1_PASSIV` |
+| **MODO** do GAMA | `GATMODO` | `GTL_ALT` · `GTL_FIN` |
+| **MODO** do BLOK | `BLOKMODO` | `GTL_BLQ` · `GTL_FIN` |
+
+A lista `MODOP` **não existia**: as palavras batiam, mas eram literal solta no app e por
+isso ficavam fora da regra. Nomeá-la foi o que a trouxe para dentro.
+
+O portão é o mesmo da linha RAM, onde existe desde a 1.0.1 — ele **não podia** entrar aqui
+antes, porque reprovava na hora. Era o último rótulo divergente entre as duas linhas.
+
+### 1.0.45 — o app avisa do gesto fantasma
+
+**O app avisa do gesto fantasma.**
 
 Suspender um MOD **derruba o destino dele, e devolvê-lo o levanta**. Se esse destino é um
 botão, e outro MOD lê esse botão com **FISC+DLT**, chega lá uma soltura e depois um

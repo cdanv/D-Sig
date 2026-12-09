@@ -312,6 +312,59 @@ else:
               else 'divergem: ' + '; '.join(f'idx {i}: app {x}, script {y}' for i, x, y in _d[:5])))
 
 print()
+print('--- ROTULOS: as mesmas palavras no app e no OLED ---')
+# POR QUE ISTO EXISTE. O BUG 1 da auditoria foi um campo do GAMA que existia no app e nao
+# tinha tela no aparelho. Esta e a versao mais branda do mesmo problema: o campo existe
+# nos dois lados e mostra PALAVRAS DIFERENTES. A pessoa configura "FISICO" no celular e
+# procura "FISICO" no OLED, que diz outra coisa. Para uma ferramenta de acessibilidade,
+# usada com o controle numa mao e o celular na outra, isso e defeito.
+# 1.0.49: PORTADO DA LINHA RAM, onde esta regra existe desde a 1.0.1. Aqui ele nao podia
+# entrar antes porque reprovava na hora: o VE dizia FISICO/+DELTA no aparelho e
+# FISICO/"FISICO + DELTA" no app. Provado contra sabotagem: devolver qualquer um dos dois
+# ao que era, so num dos lados, reprova aqui.
+ROTULOS = [
+    ('MODOP', ['F1_ATIVO', 'F1_PASSIV'],      'MODO do ALFA (ATIVO/PASSIVO)'),
+    ('VEOP',  ['GTL_VE_FIS', 'GTL_VE_DLT'],   'VE do GAMA (FISC/FISC+DLT)'),
+    # 1.0.44: os dois campos de MODO. O do BLOK e novo; o dos outros quatro
+    # gatilhos era literal solta no app desde a v7 e nunca esteve sob esta regra.
+    ('GATMODO',  ['GTL_ALT', 'GTL_FIN'],   'MODO do GAMA (ALTERNA/FINALIZA)'),
+    ('BLOKMODO', ['GTL_BLQ', 'GTL_FIN'],   'MODO do BLOK (BLOQUEIO/FINALIZA)'),
+]
+_cs = dict(re.findall(r'const string\s+(\w+)\s*=\s*"([^"]*)"', g))
+for nome_app, nomes_gpc, desc in ROTULOS:
+    va = tab_app(nome_app)
+    if va is None:
+        diz(f'{nome_app} existe no app', False, 'lista nao encontrada')
+        continue
+    faltam = [n for n in nomes_gpc if n not in _cs]
+    if faltam:
+        diz(f'{desc}: existe no script', False, 'sem const string: ' + ', '.join(faltam))
+        continue
+    vg = [_cs[n] for n in nomes_gpc]
+    diz(f'{nome_app} x {" + ".join(nomes_gpc)} ({desc})', va == vg,
+        f'{va} nos dois' if va == vg else f'app {va}, script {vg}')
+
+print()
+print('--- LARGURA: toda string impressa cabe nos 128px do OLED ---')
+# A v7i perdeu o "A" do FINALIZA: 8 caracteres a x=75 terminam em 131. O conserto foi mover
+# a coluna para x=68, anotado num comentario — que nao compila. O FISC+DLT da 1.0.49 chega
+# a 4px dessa mesma borda: 8 caracteres a x=68 terminam em 124, e FISC+DLTA, com um A a
+# mais, terminaria em 131 — o mesmo numero que ja custou um rotulo nesta linha.
+# Agora o portao mede. 7px por caractere e a largura que a v7i comprovou no aparelho: a 6px
+# o FINALIZA a x=75 teria cabido, e ele nao cabia.
+LARG_CHAR, OLED_W = 7, 128
+_estouros = []
+for m in re.finditer(r'print\(\s*(\d+)\s*,\s*[^,]+,\s*0\s*,\s*1\s*,\s*(\w+)\[0\]\s*\)', g):
+    x, nome = int(m.group(1)), m.group(2)
+    if nome not in _cs:
+        continue
+    fim = x + len(_cs[nome]) * LARG_CHAR
+    if fim > OLED_W:
+        _estouros.append(f'{nome} ("{_cs[nome]}", {len(_cs[nome])} chars) a x={x} termina em {fim}')
+diz(f'nenhuma string de fonte 1 passa dos {OLED_W}px', not _estouros,
+    'todas cabem' if not _estouros else '; '.join(sorted(set(_estouros))[:4]))
+
+print()
 print('--- 1.0.43: o menu de configuracao suprime TUDO, nao 14 das 24 entradas ---')
 # A REGRA DOS DOIS MENUS, do Daniel: o de STATUS congela os MODs e deixa o controle
 # normal; o de CONFIGURACAO suprime TUDO. O segundo zerava so os catorze botoes de

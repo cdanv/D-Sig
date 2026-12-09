@@ -32,7 +32,7 @@ ferramentas/        nada disto vai ao ar; é a bancada
 | `ferramentas/limpar.py` | o removedor de comentários e a lista das 11 âncoras que o app usa |
 | `ferramentas/testa_sim.py` | o portão de comportamento: 37 verificações que **executam** o script |
 | `ferramentas/gera_molde.py` | **gera o molde sintético do portão** e declara os 34 itens de cobertura que ele tem de sustentar |
-| `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor |
+| `ferramentas/testa_tabelas.py` | confere tabela por tabela entre o app e o script, por valor; confere tambem que os **rotulos** dizem as mesmas palavras nos dois lados, e mede se cada um cabe nos 128px do OLED |
 | `ferramentas/medir.py` | **o banco de medição.** Não é teste e não reprova nada: diz em quantos milissegundos cada função responde. Nove baterias; `python3 medir.py` roda todas. O que ele mediu está em [`COMPORTAMENTO.md`](../COMPORTAMENTO.md) |
 | `ferramentas/casos.js` | monta a configuração de uma medição chamando o `spvars()` do app, para o banco medir o par app+script e não o script sozinho |
 | `ferramentas/sim/banco.c` | o instrumento do banco: recebe configuração e roteiro de entrada, devolve cada transição de saída com a hora. Conta também as chamadas de função por quadro |
@@ -1414,6 +1414,67 @@ resultado da 1.0.23; boot, EEPROM e 800 mil voltas de fuzz por jogo, idem; 240
 configurações sem ALFA sorteadas batem com um modelo independente; o órfão, o
 autoencerramento com valor pequeno e o teto de 100 conferidos à parte; e 1,6 milhão de
 voltas com 20 MODs sem ALFA sorteados, sem saída fora da faixa nem gravação na EEPROM.
+
+### 1.0.49 — o ultimo rotulo divergente (09/12/2026)
+
+O campo `VE` de cada gatilho do GAMA tinha **tres palavras para dois valores**: o app
+oferecia `FISICO` e `FISICO + DELTA`, e o OLED, ao lado do mesmo campo, escrevia `FISICO`
+e `+DELTA`. Era o que o Daniel resumiu assim: *usada com o controle numa mao e o celular
+na outra, isso e defeito.*
+
+**Nao havia escolha a fazer, e foi isso que decidiu a direcao.** O `MANUAL.md` e o
+`COMPORTAMENTO.md` sao byte-identicos entre as duas linhas e dizem `FISC` e `FISC+DLT` em
+**18 linhas** (11 no MANUAL, 7 no COMPORTAMENTO); a tabela de campos do `README.md` **desta** linha ja dizia
+`| **VE** | FISC · FISC+DLT |`, e o texto dela ja mandava "troque o gatilho para `FISC`".
+A documentacao estava certa; o app e o OLED e que tinham ficado atras. Alinhar pelo OLED
+antigo exigiria desdizer os tres documentos e separar as duas linhas.
+
+| onde | antes | agora |
+|---|---|---|
+| `GTL_VE_FIS` / `GTL_VE_DLT` no script | `FISICO` / `+DELTA` | `FISC` / `FISC+DLT` |
+| `VEOP` no app | `FISICO` / `FISICO + DELTA` | `FISC` / `FISC+DLT` |
+| a ajuda do app | `Marcando "FISICO + DELTA"` | `Marcando "FISC+DLT"` |
+
+As mesmas oito letras da linha RAM, que as provou no aparelho: o `print` e a `x=68` nas
+duas linhas, e `FISC+DLT` termina em **124** dos 128px.
+
+**E a regra ganhou portao aqui — era o motivo pelo qual ela nao podia ter entrado antes.**
+O `ROTULOS` do `testa_tabelas.py` existe na linha RAM desde a 1.0.1 e nunca foi portado
+para ca porque **reprovava na hora**, no proprio `VEOP`. Com o rotulo acertado, ele entra:
+
+| campo | lista no app | `const string` no script |
+|---|---|---|
+| **VE** do GAMA | `VEOP` | `GTL_VE_FIS` · `GTL_VE_DLT` |
+| **MODO** do ALFA | `MODOP` | `F1_ATIVO` · `F1_PASSIV` |
+| **MODO** do GAMA | `GATMODO` | `GTL_ALT` · `GTL_FIN` |
+| **MODO** do BLOK | `BLOKMODO` | `GTL_BLQ` · `GTL_FIN` |
+
+O `MODOP` **nao existia**. As palavras batiam (`ATIVO`/`PASSIVO` nos dois lados), mas eram
+literal solta dentro da chamada do `sel()`, e por isso ficavam fora da regra — exatamente
+como os dois `MODO` ficaram ate a 1.0.44. Nomear a lista foi o que a trouxe para dentro.
+
+Veio junto o `LARGURA`, que mede se cada string de fonte 1 impressa cabe nos 128px, a 7px
+por caractere — a largura que a v7i comprovou no aparelho quando perdeu o **A** do
+`FINALIZA` (8 caracteres a `x=75` terminam em 131). Ele e necessario porque o `FISC+DLT`
+para a **4px** da mesma borda.
+
+**As tres sabotagens, vistas falhar:**
+
+| sabotagem | o que o portao disse |
+|---|---|
+| o par inteiro **como era na 1.0.48** | `2 divergencia(s): MODOP existe no app; VEOP x GTL_VE_FIS + GTL_VE_DLT` |
+| devolver `+DELTA` **so no script** | `1 divergencia(s): VEOP x GTL_VE_FIS + GTL_VE_DLT` |
+| devolver o antigo **so no app** | `1 divergencia(s): VEOP x GTL_VE_FIS + GTL_VE_DLT` |
+| `FISC+DLTA` nos **dois** lados (concordam e nao cabem) | `GTL_VE_DLT ("FISC+DLTA", 9 chars) a x=68 termina em 131` |
+
+A ultima e a que justifica o `LARGURA` existir ao lado do `ROTULOS`: com as duas pontas
+concordando, o `ROTULOS` passa verde, e a palavra nao cabe na tela. O numero que ela
+devolve, **131**, e o mesmo que ja custou um rotulo nesta linha.
+
+**O MOTOR MUDOU NESTA VERSAO.** As duas `const string` sao codigo: o `D-Sig.gpc` tem os
+mesmos 200.330 bytes, porque `FISICO`->`FISC` perde duas letras e `+DELTA`->`FISC+DLT`
+ganha duas, mas o sha256 passou de `408f5f20` a `ad55292a`. **O Build do Zen Studio da
+1.0.48 nao serve para a 1.0.49** — este e o primeiro desta sequencia que pede recompilacao.
 
 ### 1.0.48 — a guarda de linha na sincronizacao (09/12/2026)
 

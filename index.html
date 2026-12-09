@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="D-Sig">
-<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.48">
-<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.48">
+<link rel="icon" type="image/png" href="./icone-192.png?v=1.0.49">
+<link rel="apple-touch-icon" href="./icone-192.png?v=1.0.49">
 <style>
 :root{
   --bg:#0d1117; --panel:#151b23; --panel2:#1c242e; --line:#2a3440;
@@ -125,7 +125,7 @@ textarea{width:100%;height:190px;background:#0a0e14;border:1px solid var(--line)
 <body>
 <header>
   <button class="btn sm" id="volta" style="display:none" aria-label="Voltar">‹</button>
-  <img id="logo" src="./icone-192.png?v=1.0.48" alt="" width="34" height="34">
+  <img id="logo" src="./icone-192.png?v=1.0.49" alt="" width="34" height="34">
   <h1 id="titulo">D-Sig<span class="sub" id="subtitulo"></span></h1>
 </header>
 <div class="wrap" id="app"></div>
@@ -168,7 +168,7 @@ const image DS_TIMBRE[] = {
 const string DS_N1 = "1"; const string DS_N2 = "2";
 const string DS_N3 = "3"; const string DS_N4 = "4";
 const string DS_TITULO    = "D-Sig";
-const string DS_VERSAO    = "D-Sig 1.0.48";
+const string DS_VERSAO    = "D-Sig 1.0.49";
 const string DS_NOVO      = "[+] NOVA";
 const string DS_RAM       = "[RAM]";
 const string DS_EEP       = "[EEP]";
@@ -275,8 +275,8 @@ const string GTL_ALT     = "ALTERNA";
 const string GTL_BLQ     = "BLOQUEIO";
 const string GTL_FIN     = "FINALIZA";
 const string GTL_VE_L    = "VE:";
-const string GTL_VE_FIS  = "FISICO";
-const string GTL_VE_DLT  = "+DELTA";
+const string GTL_VE_FIS  = "FISC";
+const string GTL_VE_DLT  = "FISC+DLT";
 const string FN_ATIVO    = "*";
 const string NAV_FN      = "X_CONFIG LR_PAG";
 const string MOD_EXCL_L  = "MOD_EXCL:";
@@ -6879,7 +6879,7 @@ function telaCat(A){
   var noZen=D.jogos.filter(function(j){return j.noZen}).length;
   if(!D.jogos.length){var v=document.createElement('div');v.className='vazio';
     // 1.0.26: a tela vazia e onde a mascote tem espaco. O icone do app continua o D.
-    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.48" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
+    v.innerHTML='<img class="masc" src="./mascote.png?v=1.0.49" alt="A mascote do D-Sig: uma vespa-marinha sorrindo, com um raio no peito e quatro tentáculos" width="168" height="168">'+
       'Nenhum jogo cadastrado.';A.appendChild(v)}
   // v7m: a lista pode ficar na ordem que voce arrastou (manual) ou em ordem alfabetica.
   // A escolha fica gravada junto com o catalogo. Na ordem A-Z as setas somem, porque quem
@@ -7142,7 +7142,10 @@ function telaMod(A){
   sa.appendChild(fld('Entrada',sel(m.fonte,FONTES,function(v){m.fonte=v;up()})));
   // v7n: o campo passou a se chamar MODO, com ATIVO/PASSIVO — as mesmas palavras do OLED e
   // do script. O valor gravado continua o mesmo bit: indice 0 = ATIVO, 1 = PASSIVO.
-  sa.appendChild(fld('Modo',sel(m.passivo?1:0,['ATIVO','PASSIVO'],function(v){m.passivo=v;up()})));
+  // 1.0.49: a lista era literal solta aqui e por isso ficava fora da regra dos rotulos,
+  // ainda que as palavras batessem. Nomeada, ela entra no ROTULOS do testa_tabelas.py.
+  var MODOP=['ATIVO','PASSIVO'];
+  sa.appendChild(fld('Modo',sel(m.passivo?1:0,MODOP,function(v){m.passivo=v;up()})));
   sa.appendChild(fld('Delay',sel(m.delay,TDELAY,function(v){m.delay=v;up()})));
   A.appendChild(sa);
 
@@ -7222,7 +7225,10 @@ function telaMod(A){
     return d}
   // O campo "· enxerga" de cada gatilho. A chave so e gravada quando ligada, e e apagada
   // quando volta ao fisico — ver VE: MOD sem a opcao nao pode mudar de JSON.
-  var VEOP=['FISICO','FISICO + DELTA'];
+  // 1.0.49: dizia FISICO e "FISICO + DELTA" aqui, e o OLED dizia FISICO e "+DELTA".
+  // Tres palavras para dois valores. Agora sao as mesmas do script e as mesmas da linha
+  // RAM, e o portao as compara: ver ROTULOS no testa_tabelas.py.
+  var VEOP=['FISC','FISC+DLT'];
   // 1.0.44: estas duas eram literais soltas em cinco campos. Nomeadas, elas entram na
   // lista ROTULOS do testa_tabelas.py, que e a regra que o Daniel resumiu assim: o app
   // e o aparelho nao podem dizer palavras diferentes para o mesmo campo, porque ele usa
@@ -7477,7 +7483,7 @@ function telaInfo(A){
   // 1.0.26: a mascote, e por que ela.
   var sm=document.createElement('section');
   sm.innerHTML='<h2>A mascote</h2>'+
-    '<img class="masc peq" src="./mascote.png?v=1.0.48" alt="" width="120" height="120">'+
+    '<img class="masc peq" src="./mascote.png?v=1.0.49" alt="" width="120" height="120">'+
     '<div style="padding:9px 0;font-size:14px;line-height:1.55;color:var(--dim)">'+
     '<b style="color:var(--txt)">Vespa-marinha</b><br>Uma água-viva em forma de cubo: quatro lados, e os tentáculos saem dos '+
     'quatro cantos — os <b>quatro destinos</b> de um MOD e os <b>quatro domínios</b>. Ela não tem cérebro central: são quatro '+
@@ -7575,7 +7581,7 @@ function telaInfo(A){
      'sequência a REINICIA do primeiro passo; quem cancela é um gatilho em FINALIZA ou um ZETA EXCL. Com ZETA ASSOC, '+
      'o toque dado com o alvo parado é descartado — não fica armado — e a sequência interrompida não retoma. '+
      'TURBO contínuo, STATIC e DIRECT seguem alternando e ficam armados sob ASSOC.'],
-    ['Gatilho que enxerga o DELTA','Todo gatilho do GAMA lê o botão FÍSICO. Marcando "FISICO + DELTA" num gatilho, ele '+
+    ['Gatilho que enxerga o DELTA','Todo gatilho do GAMA lê o botão FÍSICO. Marcando "FISC+DLT" num gatilho, ele '+
      'passa a contar também o que OUTRO MOD escreve naquele botão — o AFTER no R2 que derruba a mira depois de um tiro '+
      'disparado por um MOD, por exemplo. Vale com uma volta (10 ms) de atraso; um MOD nunca enxerga o próprio DELTA; e '+
      'TOUCH e SHARE não entram, porque nenhum MOD escreve neles. Desde a 1.0.28 o campo também aparece no OLED, '+
